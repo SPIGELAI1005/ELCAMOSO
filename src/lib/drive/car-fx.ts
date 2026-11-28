@@ -90,7 +90,9 @@ export const CAR_FX: Readonly<Record<string, CarFxConfig>> = {
   "farting-car": car([[188, 468, 13, 16], [566, 478, 56, 36]], [[759, 636, 102, 134], [1245, 627, 70, 116]]),
   "flat-six-sport": car([[196, 467, 40, 51], [695, 486, 68, 48]], [[907, 615, 92, 143], [1477, 592, 60, 120]]),
   "fusion-mechanical-symphony": car([[286, 520, 12, 20], [564, 521, 20, 26]], [[746, 602, 120, 150], [1523, 544, 105, 150]]),
-  "fusion-midnight-boost": car([[134, 576, 24, 20], [467, 581, 116, 20]], [[805, 603, 98, 133], [1407, 568, 75, 133], [1569, 545, 70, 120]]),
+  // Coords are for the Drive still `/hero/genres/darkrave.png` (PROFILE_HERO_SRC_OVERRIDES),
+  // not `public/hero/sound-profiles/fusion-midnight-boost.png`.
+  "fusion-midnight-boost": car([[214, 551, 24, 30], [650, 559, 148, 32]], [[1000, 585, 102, 116], [1400, 595, 70, 80]]),
   "fusion-future-pulse": car([[327, 519, 98, 8], [637, 519, 65, 8]], [[866, 653, 65, 49], [1364, 596, 41, 41]]),
   "fusion-road-anthem": car([[376, 625, 15, 28], [725, 603, 27, 31]], [[990, 657, 92, 130], [1514, 606, 60, 107]]),
   "ge-squared": car([[310, 444, 12, 10], [637, 441, 40, 18]], [[874, 612, 98, 131], [1352, 588, 57, 106]]),
