@@ -16,18 +16,18 @@
  *   woman: "Fiare vechi. Fiare vechi luăm"
  *   man:   "Fiare vechi, frigidere vechi, calorifere, electronice luăm"
  *
- * TEST ONLY in this branch: the runtime m4a overlays are cut from George's
- * Suno song “Fiare Vechi Luam” (https://suno.com/s/vVWzRwhQvHSreHOw), made on
- * the free plan. Free-plan Output is not licensed for commercial use, and
- * upgrading later does not grant retroactive rights (see Suno help
- * https://help.suno.com/en/articles/2425729). These files must be replaced by
- * a paid-plan regeneration or the Piper v2 fallback in
- * assets/caravan-carriage/fiare-vechi-*-piper-v2.* before this is merged.
+ * Runtime m4a overlays are cut from George's Suno Pro song “Fiare Vechi”
+ * (https://suno.com/s/MvPhIM4SdV2EY0rr, song id
+ * c870708e-1503-4b27-bd55-a95747900ac2). New file URLs
+ * (fiare-vechi-*-pro.m4a) replace the earlier free-plan cuts; those older
+ * files are left in the folder unused. A pitched bed/drone under the vocals
+ * starts about 2.4 s into the source and is present in both clips. The
+ * profile stays admin-only until George has listened and approved a merge.
  *
- * Piper v2 fallback (kept in assets): official ro_RO-mihai-medium (CC0). There
- * is no official commercially licensed female Romanian Piper voice (third-party
- * female voices such as Lili/Sanda/Raluca are CC BY-NC 4.0 and were not used).
- * The clips have not been checked by ear.
+ * Piper v2 fallback (kept in assets, not used at runtime): official
+ * ro_RO-mihai-medium (CC0). There is no official commercially licensed female
+ * Romanian Piper voice (third-party female voices such as Lili/Sanda/Raluca
+ * are CC BY-NC 4.0 and were not used). The clips have not been checked by ear.
  */
 import { fetchBytesWithRetry } from "@/lib/sound/fetch-bytes";
 import type { DriveState } from "@/lib/drive/model";
@@ -54,8 +54,8 @@ export type StreetCallKind = keyof typeof STREET_CALL_TEXT;
 
 const BASE = "/sample-packs/caravan-carriage";
 export const STREET_CALL_URLS: Record<StreetCallKind, string> = {
-  woman: `${BASE}/fiare-vechi-woman.m4a`,
-  man: `${BASE}/fiare-vechi-man.m4a`,
+  woman: `${BASE}/fiare-vechi-woman-pro.m4a`,
+  man: `${BASE}/fiare-vechi-man-pro.m4a`,
 };
 
 /** Seconds and km/h. */
@@ -216,13 +216,13 @@ export class CaravanStreetCalls {
 
 export const STREET_CALL_CREDITS: RecordedCredit[] = [
   {
-    title: "Piper Romanian voice ro_RO-mihai-medium",
-    author: "Piper / OHF-Voice (Mihai dataset; rdh base)",
-    licence: "CC0 1.0",
-    licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
-    sourceUrl: "https://huggingface.co/rhasspy/piper-voices/tree/main/ro/ro_RO/mihai/medium",
+    title: "Fiare Vechi",
+    author: "george_m_neacsu / SpiegelAI, generated with Suno Pro",
+    licence: "Suno Pro terms",
+    licenceUrl: "https://suno.com/terms",
+    sourceUrl: "https://suno.com/s/MvPhIM4SdV2EY0rr",
     usedIn: "Caravan Carriage (street calls “Fiare vechi. Fiare vechi luăm” and “Fiare vechi, frigidere vechi, calorifere, electronice luăm”)",
     attribution:
-      "TEST ONLY: the runtime street-call overlays are currently cut from the Suno song “Fiare Vechi Luam” (https://suno.com/s/vVWzRwhQvHSreHOw), created on Suno’s free plan. Under Suno’s terms, free-tier Output may only be used for lawful, personal and non-commercial purposes, and starting a paid subscription later does not grant a retroactive commercial licence for songs made on the free plan (https://help.suno.com/en/articles/2425729, https://suno.com/terms). These files must be replaced by a paid-plan regeneration or the Piper v2 fallback (assets/caravan-carriage/fiare-vechi-*-piper-v2.*, official ro_RO-mihai-medium, CC0) before this profile is merged or shipped. The clips have not been checked by ear.",
+      "Runtime street-call overlays are cut from the Suno Pro song “Fiare Vechi” (https://suno.com/s/MvPhIM4SdV2EY0rr, song id c870708e-1503-4b27-bd55-a95747900ac2). The Piper v2 fallback remains in assets/caravan-carriage/fiare-vechi-*-piper-v2.* (official ro_RO-mihai-medium, CC0) but is not used at runtime. The clips have not been checked by ear.",
   },
 ];
