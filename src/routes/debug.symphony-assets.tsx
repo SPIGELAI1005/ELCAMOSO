@@ -1,8 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { auditSymphonyAssets, listSymphonyPacks } from "@/lib/symphony";
 import { beatDurationSec, barDurationSec, loopDurationSec } from "@/lib/symphony/music-clock";
 
 export const Route = createFileRoute("/debug/symphony-assets")({
+  beforeLoad: () => {
+    if (!import.meta.env.DEV) throw redirect({ to: "/" });
+  },
   component: SymphonyAssetsDebug,
   head: () => ({
     meta: [{ title: "Symphony assets (dev) | ELCAMOSO" }],

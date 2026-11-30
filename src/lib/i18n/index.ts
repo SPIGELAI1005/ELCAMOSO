@@ -38,6 +38,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "account.signInTitle": "Sign in",
     "account.signInBody":
       "Sign in to sync your plan, save Dynamic Drive Preview, and pick up where you left off.",
+    "account.ageConfirm": "I confirm that I am at least 16 years old.",
+    "account.ageConfirmHint": "Required to create a new account. Existing accounts can sign in as usual.",
+    "account.ageRequired": "Please confirm that you are at least 16 years old.",
     "account.profileTitle": "Your account",
     "account.signOut": "Sign out",
     "account.signingOut": "Signing out…",
@@ -63,6 +66,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "settings.knots": "Themed speed units for boats, planes and space",
     "settings.knotsHint":
       "Boats and aircraft show knots (1 kn = 1.852 km/h). Space Ship, UFO and Space Drive show a fraction of light speed, like 5.6 × 10⁻⁸ c. Turn off to keep km/h or mph.",
+    "pricing.orderAndPay": "Subscribe and pay",
+    "pricing.orderAndPayOnce": "Order and pay",
+    "pricing.musicTrialThenPay": "After the {months}-month trial you will be charged {price}.",
     "pricing.earlyAccessTitle": "Early access — test drive ELCAMOSO for free",
     "pricing.earlyAccessBody":
       "We're fine-tuning every sound profile on real roads before launch. Racing V10, American Muscle V8, Dracula Carriage and Latino Fiesta are free to drive now. Help shape the final experience.",
@@ -118,6 +124,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "account.signInTitle": "Anmelden",
     "account.signInBody":
       "Melde dich an, um deinen Plan zu synchronisieren und Dynamic Drive Preview zu speichern.",
+    "account.ageConfirm": "Ich bestaetige, dass ich mindestens 16 Jahre alt bin.",
+    "account.ageConfirmHint": "Erforderlich, um ein neues Konto zu erstellen. Bestehende Konten koennen sich wie gewohnt anmelden.",
+    "account.ageRequired": "Bitte bestaetige, dass du mindestens 16 Jahre alt bist.",
     "account.profileTitle": "Dein Konto",
     "account.signOut": "Abmelden",
     "account.signingOut": "Abmelden…",
@@ -138,6 +147,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "settings.knots": "Themen-Einheiten fuer Boote, Flugzeuge und Weltraum",
     "settings.knotsHint":
       "Boote und Flugzeuge zeigen Knoten (1 kn = 1,852 km/h). Space Ship, UFO und Space Drive zeigen einen Bruchteil der Lichtgeschwindigkeit, z. B. 5,6 × 10⁻⁸ c. Ausschalten fuer km/h oder mph.",
+    "pricing.orderAndPay": "Zahlungspflichtig bestellen",
+    "pricing.orderAndPayOnce": "Zahlungspflichtig bestellen",
+    "pricing.musicTrialThenPay": "Nach {months} Monaten Probezeit wird {price} berechnet.",
     "pricing.earlyAccessTitle": "Early Access — ELCAMOSO kostenlos testen",
     "pricing.earlyAccessBody":
       "Wir feilen noch an jedem Soundprofil auf echten Strassen vor dem Launch. Racing V10, American Muscle V8, Dracula Carriage und Latino Fiesta sind kostenlos. Hilf mit, das finale Erlebnis zu formen.",
@@ -194,6 +206,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "account.signInTitle": "Autentificare",
     "account.signInBody":
       "Autentifica-te pentru a-ti sincroniza planul si a salva Dynamic Drive Preview.",
+    "account.ageConfirm": "Confirm ca am cel putin 16 ani.",
+    "account.ageConfirmHint": "Necesar pentru a crea un cont nou. Conturile existente se pot autentifica ca de obicei.",
+    "account.ageRequired": "Te rugam sa confirmi ca ai cel putin 16 ani.",
     "account.profileTitle": "Contul tau",
     "account.signOut": "Deconectare",
     "account.signingOut": "Deconectare…",
@@ -214,6 +229,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "settings.knots": "Unitati tematice pentru barci, avioane si spatiu",
     "settings.knotsHint":
       "Barcile si avioanele afiseaza noduri (1 kn = 1,852 km/h). Space Ship, UFO si Space Drive afiseaza o fractiune din viteza luminii, de ex. 5,6 × 10⁻⁸ c. Dezactiveaza pentru km/h sau mph.",
+    "pricing.orderAndPay": "Comandă cu obligație de plată",
+    "pricing.orderAndPayOnce": "Comandă cu obligație de plată",
+    "pricing.musicTrialThenPay": "După cele {months} luni de probă vei plăti {price}.",
     "pricing.earlyAccessTitle": "Acces early — testeaza ELCAMOSO gratuit",
     "pricing.earlyAccessBody":
       "Rafinam fiecare profil de sunet pe drumuri reale inainte de lansare. Racing V10, American Muscle V8, Dracula Carriage si Latino Fiesta sunt gratuite. Ajuta-ne sa modelam experienta finala.",

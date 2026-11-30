@@ -27,7 +27,7 @@ export const LEGAL_OPERATOR: LegalOperator = {
   country: "Germany",
   email: "support@elcamoso.com",
   website: "https://elcamoso.com",
-  lastUpdated: "2026-11-09",
+  lastUpdated: "2026-11-30",
 };
 
 export function operatorAddressLines(): string[] {
@@ -44,4 +44,5 @@ export const LEGAL_LINKS = [
   { to: "/legal/cancel" as const, label: "Cancel contract" },
   { to: "/legal/rewards" as const, label: "Founders, Crew & Rewards Terms" },
   { to: "/legal/accessibility" as const, label: "Accessibility" },
+  { to: "/legal/report" as const, label: "Report content" },
 ];

@@ -134,6 +134,20 @@
       "when": 1804000000000,
       "tag": "0018_smile_level_peak",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1805000000000,
+      "tag": "0019_smile_ledger_revoke",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1806000000000,
+      "tag": "0020_auth_rate_limits",
+      "breakpoints": true
     }
   ]
 }

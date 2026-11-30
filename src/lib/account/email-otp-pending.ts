@@ -9,6 +9,7 @@ interface PendingEmailOtp {
   email: string;
   returnTo: string;
   expiresAt: number;
+  ageConfirmed?: boolean;
 }
 
 const pendingByEmail = new Map<string, PendingEmailOtp>();
@@ -17,12 +18,18 @@ export function resetEmailOtpPendingForTests(): void {
   pendingByEmail.clear();
 }
 
-export function savePendingEmailOtp(email: string, returnTo: string, now = Date.now()): void {
+export function savePendingEmailOtp(
+  email: string,
+  returnTo: string,
+  now = Date.now(),
+  ageConfirmed = false,
+): void {
   const normalized = email.trim().toLowerCase();
   pendingByEmail.set(hashEmailForRateLimit(normalized), {
     email: normalized,
     returnTo: sanitizeReturnTo(returnTo),
     expiresAt: now + EMAIL_OTP_PENDING_TTL_MS,
+    ageConfirmed,
   });
 }
 

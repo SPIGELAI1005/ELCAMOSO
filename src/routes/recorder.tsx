@@ -249,6 +249,7 @@ function DriveRecorderPage() {
         throw new Error("This browser cannot compress the file. Use Download instead.");
       const res = await fetch(`/api/drive-logs?id=${encodeURIComponent(log.id)}`, {
         method: "POST",
+        credentials: "same-origin",
         headers: { "content-type": "application/gzip" },
         body,
       });

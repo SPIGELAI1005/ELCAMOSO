@@ -2,6 +2,13 @@
 @source "../src";
 @import "tw-animate-css";
 
+@import "@fontsource/outfit/latin-200.css";
+@import "@fontsource/outfit/latin-300.css";
+@import "@fontsource/outfit/latin-400.css";
+@import "@fontsource/outfit/latin-ext-200.css";
+@import "@fontsource/outfit/latin-ext-300.css";
+@import "@fontsource/outfit/latin-ext-400.css";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

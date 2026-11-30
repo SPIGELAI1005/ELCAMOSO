@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
+
+import { assertWindowedRateLimit } from "@/lib/account/rate-limit-store.server";
 
 import { getAccountSession } from "@/lib/account/auth-service";
 import { AccountsError, hasAccountsDb, redeemPromo } from "@/lib/accounts/accounts.server";
 import { jsonResponse, readAccountSessionToken } from "@/lib/billing/checkout-http";
-
-const tries = new Map<string, number[]>();
 
 export const Route = createFileRoute("/api/account/promo")({
   server: {
@@ -14,10 +15,20 @@ export const Route = createFileRoute("/api/account/promo")({
         const session = token ? getAccountSession(token) : null;
         if (!session) return jsonResponse({ error: "Sign in to redeem codes" }, 401);
         if (!hasAccountsDb()) return jsonResponse({ error: "Codes are not available yet" }, 503);
-        const now = Date.now();
-        const list = (tries.get(session.userId) ?? []).filter((t) => now - t < 10 * 60_000);
-        if (list.length >= 10) return jsonResponse({ error: "Too many attempts, try later" }, 429);
-        tries.set(session.userId, [...list, now]);
+        try {
+          await assertWindowedRateLimit({
+            scope: "promo-redeem",
+            keyHash: createHash("sha256").update(session.userId).digest("hex").slice(0, 32),
+            max: 10,
+            windowMs: 10 * 60_000,
+            message: "Too many attempts, try later",
+          });
+        } catch (error) {
+          if (error instanceof Error && /too many attempts/i.test(error.message)) {
+            return jsonResponse({ error: error.message }, 429);
+          }
+          throw error;
+        }
         const b = (await request.json().catch(() => null)) as { code?: string } | null;
         try {
           const r = await redeemPromo(session.userId, String(b?.code ?? ""));

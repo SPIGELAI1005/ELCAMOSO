@@ -21,5 +21,5 @@ export const OG_ENDPOINTS = {
 export const OG_FONT_FILES = {
   light: "assets/fonts/Outfit-Light.ttf",
   regular: "assets/fonts/Outfit-Regular.ttf",
-  license: "SIL Open Font License 1.1 (fontsource / Google Fonts Outfit)",
+  license: "SIL Open Font License 1.1 (self-hosted Fontsource Outfit)",
 } as const;

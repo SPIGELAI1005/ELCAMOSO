@@ -19,9 +19,10 @@ export const Route = createFileRoute("/auth/account/google/start")({
         const url = new URL(request.url);
         const returnTo = url.searchParams.get("returnTo") ?? "/drive";
         const origin = url.origin;
+        const ageConfirmed = url.searchParams.get("ageConfirmed") === "1";
 
         const { beginGoogleSignIn } = await import("@/lib/account/auth-service");
-        const started = beginGoogleSignIn(returnTo, origin);
+        const started = beginGoogleSignIn(returnTo, origin, { ageConfirmed });
 
         if (!started.available || !started.authorizeUrl || !started.pendingCookie) {
           const target = new URL("/drive", origin);

@@ -13,6 +13,8 @@ import {
 import { useAccount } from "@/lib/account/AccountProvider";
 import { sanitizeReturnTo } from "@/lib/account/return-to";
 import { useReducedMotion } from "@/lib/drive/useReducedMotion";
+import { useSettings } from "@/lib/drive/useSettings";
+import { t } from "@/lib/i18n";
 import {
   Dialog,
   DialogContent,
@@ -44,9 +46,11 @@ export function AccountSignInDialog({
   description = "Sign in to sync your plan and preferences. Free Sound Profiles stay available without an account.",
 }: AccountSignInDialogProps) {
   const reducedMotion = useReducedMotion();
+  const { settings } = useSettings();
   const { saveSession, refresh } = useAccount();
   const emailFieldId = useId();
   const codeFieldId = useId();
+  const ageFieldId = useId();
   const codeInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>("email");
@@ -61,6 +65,7 @@ export function AccountSignInDialog({
   const [message, setMessage] = useState<string | null>(null);
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +99,7 @@ export function AccountSignInDialog({
       setStep("email");
       setCode("");
       setResendIn(0);
+      setAgeConfirmed(false);
     }
   }, [open]);
 
@@ -111,6 +117,12 @@ export function AccountSignInDialog({
     }
   }, [open, step]);
 
+  function requireAgeConfirmation(): boolean {
+    if (ageConfirmed) return true;
+    setError(t(settings.language, "account.ageRequired"));
+    return false;
+  }
+
   async function sendOtp(nextEmail: string) {
     setBusy(true);
     setError(null);
@@ -122,6 +134,7 @@ export function AccountSignInDialog({
           email: nextEmail,
           returnTo,
           clientKey: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 80) : null,
+          ageConfirmed,
         },
       });
       setMessage(result.message);
@@ -156,6 +169,7 @@ export function AccountSignInDialog({
 
   async function handleEmailSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!requireAgeConfirmation()) return;
     if (otpAvailable) {
       await sendOtp(email);
       return;
@@ -169,7 +183,7 @@ export function AccountSignInDialog({
     setError(null);
     try {
       const result = await verifyEmailOtpFn({
-        data: { email, code, returnTo },
+        data: { email, code, returnTo, ageConfirmed },
       });
       saveSession({
         userId: result.userId,
@@ -198,6 +212,7 @@ export function AccountSignInDialog({
   }
 
   async function handleGoogleSignIn() {
+    if (!requireAgeConfirmation()) return;
     setGoogleBusy(true);
     setError(null);
     setMessage(null);
@@ -212,6 +227,7 @@ export function AccountSignInDialog({
       }
       const start = new URL("/auth/account/google/start", window.location.origin);
       start.searchParams.set("returnTo", sanitizeReturnTo(returnTo));
+      if (ageConfirmed) start.searchParams.set("ageConfirmed", "1");
       window.location.assign(start.toString());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start Google sign-in.");
@@ -261,6 +277,21 @@ export function AccountSignInDialog({
         <div className="space-y-5 px-6 py-6">
           {step === "email" ? (
             <>
+              <label htmlFor={ageFieldId} className="flex items-start gap-3 text-sm leading-relaxed text-muted-foreground">
+                <input
+                  id={ageFieldId}
+                  type="checkbox"
+                  checked={ageConfirmed}
+                  onChange={(event) => setAgeConfirmed(event.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-border"
+                />
+                <span>
+                  {t(settings.language, "account.ageConfirm")}
+                  <span className="mt-1 block text-[11px] text-muted-foreground">
+                    {t(settings.language, "account.ageConfirmHint")}
+                  </span>
+                </span>
+              </label>
               {googleAvailable ? (
                 <div className="space-y-4">
                   <button

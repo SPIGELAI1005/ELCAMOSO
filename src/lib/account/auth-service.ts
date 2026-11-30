@@ -25,6 +25,8 @@ import {
 } from "@/lib/account/google-oauth";
 import { mintAccountSessionTicket, verifyAccountSessionTicket } from "@/lib/account/session-ticket";
 import { sanitizeReturnTo } from "@/lib/account/return-to";
+import { assertAgeConfirmedForNewAccount } from "@/lib/account/age-confirmation";
+import { assertAllowedAuthOrigin } from "@/lib/billing/checkout-origin";
 import { isEmailOtpConfigured, readSupabaseAuthConfig } from "@/lib/account/supabase-config";
 import {
   buildSupabaseGoogleAuthorizeUrl,
@@ -61,6 +63,8 @@ export interface RequestSignInResult {
   message: string;
   /** Development-only instant verification URL. */
   verifyUrl?: string;
+  /** Always false today: this path does not send email. */
+  sent?: boolean;
 }
 
 export interface VerifyMagicLinkResult {
@@ -226,6 +230,7 @@ export async function requestEmailOtp(input: {
   returnTo?: string | undefined;
   clientKey?: string | null | undefined;
   now?: number | undefined;
+  ageConfirmed?: boolean | undefined;
 }): Promise<RequestEmailOtpResult> {
   const now = input.now ?? Date.now();
   const normalized = normalizeAccountEmail(input.email);
@@ -236,7 +241,7 @@ export async function requestEmailOtp(input: {
     throw new Error("Email code sign-in is not configured on this server.");
   }
 
-  const limited = assertEmailOtpSendAllowed({
+  const limited = await assertEmailOtpSendAllowed({
     email: normalized,
     clientKey: input.clientKey,
     now,
@@ -247,7 +252,7 @@ export async function requestEmailOtp(input: {
     );
   }
 
-  savePendingEmailOtp(normalized, input.returnTo ?? "/drive", now);
+  savePendingEmailOtp(normalized, input.returnTo ?? "/drive", now, Boolean(input.ageConfirmed));
 
   try {
     await getEmailOtpProvider().sendOtp(normalized);
@@ -272,6 +277,7 @@ export async function verifyEmailOtp(input: {
   code: string;
   returnTo?: string | undefined;
   now?: number | undefined;
+  ageConfirmed?: boolean | undefined;
 }): Promise<VerifyEmailOtpResult> {
   const now = input.now ?? Date.now();
   const normalized = normalizeAccountEmail(input.email);
@@ -287,7 +293,7 @@ export async function verifyEmailOtp(input: {
     throw new Error("Email code sign-in is not configured on this server.");
   }
 
-  const limited = assertEmailOtpVerifyAllowed({ email: normalized, now });
+  const limited = await assertEmailOtpVerifyAllowed({ email: normalized, now });
   if (!limited.ok) {
     throw new Error(
       `Too many attempts. Wait ${secondsRemaining(limited.retryAfterMs)}s and try again.`,
@@ -297,21 +303,28 @@ export async function verifyEmailOtp(input: {
   try {
     const verified = await getEmailOtpProvider().verifyOtp(normalized, code);
     // Identity comes from the provider after verification — never from an unverified client claim alone.
+    const pending = readPendingEmailOtp(normalized, now);
+    await assertAgeConfirmedForNewAccount(
+      verified.email,
+      Boolean(pending?.ageConfirmed || input.ageConfirmed),
+    );
     await syncDurableUserIdForEmail(verified.email);
     const session = createSessionFromVerifiedEmail(verified.email, now);
-    clearEmailOtpVerifyFailures(normalized);
-    const pending = readPendingEmailOtp(normalized, now);
+    await clearEmailOtpVerifyFailures(normalized);
     clearPendingEmailOtp(normalized);
     const returnTo = sanitizeReturnTo(pending?.returnTo ?? input.returnTo ?? "/drive");
     return { ...session, returnTo };
   } catch (error) {
-    recordEmailOtpVerifyFailure(normalized, now);
+    if (error instanceof Error && error.message === "Please confirm that you are at least 16 years old.") {
+      throw error;
+    }
+    await recordEmailOtpVerifyFailure(normalized, now);
     if (error instanceof EmailOtpProviderError && error.code === "invalid_or_expired") {
       throw new Error("That code is invalid or has expired.");
     }
     if (
       error instanceof Error &&
-      /six-digit|valid email|not configured|Too many/i.test(error.message)
+      /six-digit|valid email|not configured|Too many|at least 16/i.test(error.message)
     ) {
       throw error;
     }
@@ -324,10 +337,23 @@ export function requestAccountSignIn(
   returnTo: string,
   origin: string,
   now = Date.now(),
+  trustedHost?: string | null,
 ): RequestSignInResult {
   const normalized = normalizeAccountEmail(email);
   if (!isValidAccountEmail(normalized)) {
     throw new Error("Enter a valid email address");
+  }
+
+  const safeOrigin = assertAllowedAuthOrigin(origin, trustedHost);
+  const isDev = (process.env["ELCAMOSO_ENV"] ?? "development") === "development";
+
+  // This path does not send email. Never tell the user a message was sent.
+  if (!isDev) {
+    return {
+      ok: true,
+      sent: false,
+      message: "Email sign-in with a link is not available. Please use the six-digit code instead.",
+    };
   }
 
   const token = createMagicLinkToken();
@@ -340,15 +366,13 @@ export function requestAccountSignIn(
   });
 
   const verifyPath = `/auth/account/callback?token=${encodeURIComponent(token)}&returnTo=${encodeURIComponent(sanitizeReturnTo(returnTo))}`;
-  const verifyUrl = `${origin.replace(/\/$/, "")}${verifyPath}`;
+  const verifyUrl = `${safeOrigin.replace(/\/$/, "")}${verifyPath}`;
 
-  const isDev = (process.env["ELCAMOSO_ENV"] ?? "development") === "development";
   return {
     ok: true,
-    message: isDev
-      ? "Use the secure link below to continue."
-      : "Check your email for a secure sign-in link.",
-    ...(isDev ? { verifyUrl } : {}),
+    sent: false,
+    message: "Use the secure link below to continue. This link was not emailed.",
+    verifyUrl,
   };
 }
 
@@ -366,10 +390,16 @@ export function getGoogleSignInAvailability(): { available: boolean } {
   return { available: isGoogleOAuthConfigured() || readSupabaseAuthConfig() != null };
 }
 
-export function beginGoogleSignIn(returnTo: string, origin?: string): BeginGoogleSignInResult {
+export function beginGoogleSignIn(
+  returnTo: string,
+  origin?: string,
+  options?: { ageConfirmed?: boolean },
+): BeginGoogleSignInResult {
   // Fallback: Google via Supabase Auth (provider configured in the Supabase dashboard).
   if (!isGoogleOAuthConfigured() && readSupabaseAuthConfig() && origin) {
-    const { state, codeChallenge, pending } = createGoogleOAuthState(sanitizeReturnTo(returnTo));
+    const { state, codeChallenge, pending } = createGoogleOAuthState(sanitizeReturnTo(returnTo), {
+      ageConfirmed: Boolean(options?.ageConfirmed),
+    });
     pending.provider = "supabase";
     return {
       available: true,
@@ -385,6 +415,7 @@ export function beginGoogleSignIn(returnTo: string, origin?: string): BeginGoogl
   }
   const { state, codeChallenge, nonce, pending } = createGoogleOAuthState(
     sanitizeReturnTo(returnTo),
+    { ageConfirmed: Boolean(options?.ageConfirmed) },
   );
   return {
     available: true,
@@ -410,6 +441,7 @@ export async function completeGoogleSignIn(
 
   if (pending.provider === "supabase") {
     const email = await exchangeSupabasePkceCode(code, pending.codeVerifier);
+    await assertAgeConfirmedForNewAccount(email, Boolean(pending.ageConfirmed));
     await syncDurableUserIdForEmail(email);
     return { ...createSessionForEmail(email, now), returnTo: pending.returnTo };
   }
@@ -419,6 +451,7 @@ export async function completeGoogleSignIn(
   const idToken = tokens.id_token;
   if (!idToken) throw new Error("Google token response missing id_token.");
   const claims = await verifyExchangedGoogleIdToken(idToken, pending.nonce);
+  await assertAgeConfirmedForNewAccount(claims.email, Boolean(pending.ageConfirmed));
   await syncDurableUserIdForEmail(claims.email);
   const session = createSessionForEmail(claims.email, now);
   return {

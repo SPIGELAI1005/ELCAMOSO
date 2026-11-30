@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { isProductionRuntime } from "@/lib/account/session-cookie";
 import type { AccountSession } from "@/lib/account/session-store";
 
 interface SessionTicketPayload {
@@ -17,6 +18,12 @@ function readSessionSigningSecret(): string {
   const google = (process.env["GOOGLE_CLIENT_SECRET"] ?? "").trim();
   if (google.length >= 16) return `elcamoso-account:${google}`;
   // Local/dev fallback so signed cookies still round-trip in a single process.
+  if (isProductionRuntime()) {
+    console.error(
+      "[elcamoso] Account session signing secret is not configured. Set ELCAMOSO_ACCOUNT_SESSION_SECRET (or GOOGLE_CLIENT_SECRET as a fallback). Refusing the hardcoded development secret in production.",
+    );
+    throw new Error("Account sessions are not configured.");
+  }
   return "elcamoso-dev-account-session-secret";
 }
 

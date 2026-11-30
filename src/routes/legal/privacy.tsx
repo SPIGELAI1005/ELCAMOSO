@@ -165,10 +165,43 @@ function Privacy() {
 
       <LegalSection title="7. Recipients and transfers">
         <p>
-          We do not sell personal information. Processors may include hosting, CDN, email, and (if
-          configured) AI API providers. If personal data is transferred outside the EU/EEA/UK, we
-          rely on an adequacy decision or appropriate safeguards such as Standard Contractual
-          Clauses, unless an exception applies.
+          We do not sell personal information. Depending on the features you use, we may share
+          limited personal data with the following processors:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong className="font-normal text-foreground">Vercel Inc.</strong> (United States) —
+            website hosting, content delivery, and optional file storage (Vercel Blob). If you
+            choose Accept on the cookie bar, we also load Vercel Analytics for privacy-oriented
+            traffic measurement. Essential only does not load it.
+          </li>
+          <li>
+            <strong className="font-normal text-foreground">Supabase</strong> — database and
+            authentication infrastructure for account, billing and related records, and for
+            sending the email sign-in code when you request one. Optional phone pairing also uses
+            Supabase.
+          </li>
+          <li>
+            <strong className="font-normal text-foreground">Stripe</strong> — payment processing
+            when you start checkout or manage a subscription.
+          </li>
+          <li>
+            <strong className="font-normal text-foreground">Google</strong> — only if you choose
+            “Continue with Google” to sign in (Google sign-in / Google Identity).
+          </li>
+          <li>
+            <strong className="font-normal text-foreground">OpenAI</strong> — only if you use
+            optional Cloud features that request a language-model response. A normal Drive session
+            does not use OpenAI.
+          </li>
+        </ul>
+        <p>
+          The Outfit typeface is self-hosted on this site and is not loaded from Google Fonts.
+          This policy is also reachable at /datenschutz, which redirects here.
+        </p>
+        <p>
+          If personal data is transferred outside the EU/EEA/UK, we rely on an adequacy decision or
+          appropriate safeguards such as Standard Contractual Clauses, unless an exception applies.
         </p>
       </LegalSection>
 

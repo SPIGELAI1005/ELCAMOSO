@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CalibrateRouteImport } from './routes/calibrate'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as CrewRouteImport } from './routes/crew'
+import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as DebugRouteImport } from './routes/debug'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DriveRouteImport } from './routes/drive'
@@ -69,8 +70,10 @@ import { Route as LegalIndexRouteImport } from './routes/legal/index'
 import { Route as LegalAccessibilityRouteImport } from './routes/legal/accessibility'
 import { Route as LegalCancelRouteImport } from './routes/legal/cancel'
 import { Route as LegalCookiesRouteImport } from './routes/legal/cookies'
+import { Route as LegalDatenschutzRouteImport } from './routes/legal/datenschutz'
 import { Route as LegalImpressumRouteImport } from './routes/legal/impressum'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
+import { Route as LegalReportRouteImport } from './routes/legal/report'
 import { Route as LegalRewardsRouteImport } from './routes/legal/rewards'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
 import { Route as LegalWithdrawalRouteImport } from './routes/legal/withdrawal'
@@ -125,6 +128,11 @@ const CreditsRoute = CreditsRouteImport.update({
 const CrewRoute = CrewRouteImport.update({
   id: '/crew',
   path: '/crew',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DatenschutzRoute = DatenschutzRouteImport.update({
+  id: '/datenschutz',
+  path: '/datenschutz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DebugRoute = DebugRouteImport.update({
@@ -397,6 +405,11 @@ const LegalCookiesRoute = LegalCookiesRouteImport.update({
   path: '/cookies',
   getParentRoute: () => LegalRouteRoute,
 } as any)
+const LegalDatenschutzRoute = LegalDatenschutzRouteImport.update({
+  id: '/datenschutz',
+  path: '/datenschutz',
+  getParentRoute: () => LegalRouteRoute,
+} as any)
 const LegalImpressumRoute = LegalImpressumRouteImport.update({
   id: '/impressum',
   path: '/impressum',
@@ -405,6 +418,11 @@ const LegalImpressumRoute = LegalImpressumRouteImport.update({
 const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => LegalRouteRoute,
+} as any)
+const LegalReportRoute = LegalReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => LegalRouteRoute,
 } as any)
 const LegalRewardsRoute = LegalRewardsRouteImport.update({
@@ -542,6 +560,7 @@ export interface FileRoutesByFullPath {
   '/calibrate': typeof CalibrateRoute
   '/credits': typeof CreditsRoute
   '/crew': typeof CrewRoute
+  '/datenschutz': typeof DatenschutzRoute
   '/debug': typeof DebugRouteWithChildren
   '/demo': typeof DemoRoute
   '/drive': typeof DriveRoute
@@ -594,8 +613,10 @@ export interface FileRoutesByFullPath {
   '/legal/accessibility': typeof LegalAccessibilityRoute
   '/legal/cancel': typeof LegalCancelRoute
   '/legal/cookies': typeof LegalCookiesRoute
+  '/legal/datenschutz': typeof LegalDatenschutzRoute
   '/legal/impressum': typeof LegalImpressumRoute
   '/legal/privacy': typeof LegalPrivacyRoute
+  '/legal/report': typeof LegalReportRoute
   '/legal/rewards': typeof LegalRewardsRoute
   '/legal/terms': typeof LegalTermsRoute
   '/legal/withdrawal': typeof LegalWithdrawalRoute
@@ -630,6 +651,7 @@ export interface FileRoutesByTo {
   '/calibrate': typeof CalibrateRoute
   '/credits': typeof CreditsRoute
   '/crew': typeof CrewRoute
+  '/datenschutz': typeof DatenschutzRoute
   '/debug': typeof DebugRouteWithChildren
   '/demo': typeof DemoRoute
   '/drive': typeof DriveRoute
@@ -682,8 +704,10 @@ export interface FileRoutesByTo {
   '/legal/accessibility': typeof LegalAccessibilityRoute
   '/legal/cancel': typeof LegalCancelRoute
   '/legal/cookies': typeof LegalCookiesRoute
+  '/legal/datenschutz': typeof LegalDatenschutzRoute
   '/legal/impressum': typeof LegalImpressumRoute
   '/legal/privacy': typeof LegalPrivacyRoute
+  '/legal/report': typeof LegalReportRoute
   '/legal/rewards': typeof LegalRewardsRoute
   '/legal/terms': typeof LegalTermsRoute
   '/legal/withdrawal': typeof LegalWithdrawalRoute
@@ -720,6 +744,7 @@ export interface FileRoutesById {
   '/calibrate': typeof CalibrateRoute
   '/credits': typeof CreditsRoute
   '/crew': typeof CrewRoute
+  '/datenschutz': typeof DatenschutzRoute
   '/debug': typeof DebugRouteWithChildren
   '/demo': typeof DemoRoute
   '/drive': typeof DriveRoute
@@ -772,8 +797,10 @@ export interface FileRoutesById {
   '/legal/accessibility': typeof LegalAccessibilityRoute
   '/legal/cancel': typeof LegalCancelRoute
   '/legal/cookies': typeof LegalCookiesRoute
+  '/legal/datenschutz': typeof LegalDatenschutzRoute
   '/legal/impressum': typeof LegalImpressumRoute
   '/legal/privacy': typeof LegalPrivacyRoute
+  '/legal/report': typeof LegalReportRoute
   '/legal/rewards': typeof LegalRewardsRoute
   '/legal/terms': typeof LegalTermsRoute
   '/legal/withdrawal': typeof LegalWithdrawalRoute
@@ -811,6 +838,7 @@ export interface FileRouteTypes {
     | '/calibrate'
     | '/credits'
     | '/crew'
+    | '/datenschutz'
     | '/debug'
     | '/demo'
     | '/drive'
@@ -863,8 +891,10 @@ export interface FileRouteTypes {
     | '/legal/accessibility'
     | '/legal/cancel'
     | '/legal/cookies'
+    | '/legal/datenschutz'
     | '/legal/impressum'
     | '/legal/privacy'
+    | '/legal/report'
     | '/legal/rewards'
     | '/legal/terms'
     | '/legal/withdrawal'
@@ -899,6 +929,7 @@ export interface FileRouteTypes {
     | '/calibrate'
     | '/credits'
     | '/crew'
+    | '/datenschutz'
     | '/debug'
     | '/demo'
     | '/drive'
@@ -951,8 +982,10 @@ export interface FileRouteTypes {
     | '/legal/accessibility'
     | '/legal/cancel'
     | '/legal/cookies'
+    | '/legal/datenschutz'
     | '/legal/impressum'
     | '/legal/privacy'
+    | '/legal/report'
     | '/legal/rewards'
     | '/legal/terms'
     | '/legal/withdrawal'
@@ -988,6 +1021,7 @@ export interface FileRouteTypes {
     | '/calibrate'
     | '/credits'
     | '/crew'
+    | '/datenschutz'
     | '/debug'
     | '/demo'
     | '/drive'
@@ -1040,8 +1074,10 @@ export interface FileRouteTypes {
     | '/legal/accessibility'
     | '/legal/cancel'
     | '/legal/cookies'
+    | '/legal/datenschutz'
     | '/legal/impressum'
     | '/legal/privacy'
+    | '/legal/report'
     | '/legal/rewards'
     | '/legal/terms'
     | '/legal/withdrawal'
@@ -1078,6 +1114,7 @@ export interface RootRouteChildren {
   CalibrateRoute: typeof CalibrateRoute
   CreditsRoute: typeof CreditsRoute
   CrewRoute: typeof CrewRoute
+  DatenschutzRoute: typeof DatenschutzRoute
   DebugRoute: typeof DebugRouteWithChildren
   DemoRoute: typeof DemoRoute
   DriveRoute: typeof DriveRoute
@@ -1183,6 +1220,13 @@ declare module '@tanstack/react-router' {
       path: '/crew'
       fullPath: '/crew'
       preLoaderRoute: typeof CrewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/datenschutz': {
+      id: '/datenschutz'
+      path: '/datenschutz'
+      fullPath: '/datenschutz'
+      preLoaderRoute: typeof DatenschutzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/debug': {
@@ -1563,6 +1607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalCookiesRouteImport
       parentRoute: typeof LegalRouteRoute
     }
+    '/legal/datenschutz': {
+      id: '/legal/datenschutz'
+      path: '/datenschutz'
+      fullPath: '/legal/datenschutz'
+      preLoaderRoute: typeof LegalDatenschutzRouteImport
+      parentRoute: typeof LegalRouteRoute
+    }
     '/legal/impressum': {
       id: '/legal/impressum'
       path: '/impressum'
@@ -1575,6 +1626,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/legal/privacy'
       preLoaderRoute: typeof LegalPrivacyRouteImport
+      parentRoute: typeof LegalRouteRoute
+    }
+    '/legal/report': {
+      id: '/legal/report'
+      path: '/report'
+      fullPath: '/legal/report'
+      preLoaderRoute: typeof LegalReportRouteImport
       parentRoute: typeof LegalRouteRoute
     }
     '/legal/rewards': {
@@ -1759,8 +1817,10 @@ interface LegalRouteRouteChildren {
   LegalAccessibilityRoute: typeof LegalAccessibilityRoute
   LegalCancelRoute: typeof LegalCancelRoute
   LegalCookiesRoute: typeof LegalCookiesRoute
+  LegalDatenschutzRoute: typeof LegalDatenschutzRoute
   LegalImpressumRoute: typeof LegalImpressumRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
+  LegalReportRoute: typeof LegalReportRoute
   LegalRewardsRoute: typeof LegalRewardsRoute
   LegalTermsRoute: typeof LegalTermsRoute
   LegalWithdrawalRoute: typeof LegalWithdrawalRoute
@@ -1771,8 +1831,10 @@ const LegalRouteRouteChildren: LegalRouteRouteChildren = {
   LegalAccessibilityRoute: LegalAccessibilityRoute,
   LegalCancelRoute: LegalCancelRoute,
   LegalCookiesRoute: LegalCookiesRoute,
+  LegalDatenschutzRoute: LegalDatenschutzRoute,
   LegalImpressumRoute: LegalImpressumRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
+  LegalReportRoute: LegalReportRoute,
   LegalRewardsRoute: LegalRewardsRoute,
   LegalTermsRoute: LegalTermsRoute,
   LegalWithdrawalRoute: LegalWithdrawalRoute,
@@ -1835,6 +1897,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalibrateRoute: CalibrateRoute,
   CreditsRoute: CreditsRoute,
   CrewRoute: CrewRoute,
+  DatenschutzRoute: DatenschutzRoute,
   DebugRoute: DebugRouteWithChildren,
   DemoRoute: DemoRoute,
   DriveRoute: DriveRoute,

@@ -582,3 +582,20 @@ export const founderSoundPicks = pgTable(
   },
   (table) => [primaryKey({ columns: [table.accountId, table.soundId] })],
 );
+
+/** Durable auth/promo/drive-log rate limits (server uses DATABASE_URL; RLS deny-all). */
+export const authRateLimits = pgTable(
+  "auth_rate_limits",
+  {
+    scope: text("scope").notNull(),
+    keyHash: text("key_hash").notNull(),
+    eventsJson: jsonb("events_json")
+      .$type<number[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    lastAt: timestamp("last_at", { withTimezone: true, mode: "date" }),
+    lockedUntil: timestamp("locked_until", { withTimezone: true, mode: "date" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.scope, table.keyHash] })],
+);
