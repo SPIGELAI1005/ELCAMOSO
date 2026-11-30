@@ -9,7 +9,6 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Analytics } from "@vercel/analytics/react";
 import { BrandNav } from "@/components/BrandNav";
 import { PrimaryBottomNav } from "@/components/PrimaryBottomNav";
 import { MiniPlayer } from "@/components/MiniPlayer";
@@ -22,6 +21,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { TelemetryBridge } from "@/components/TelemetryBridge";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CookieConsent } from "@/components/CookieConsent";
+import { VercelAnalytics } from "@/components/VercelAnalytics";
 import { DynamicDriveSessionBridge } from "@/components/DynamicDriveSessionBridge";
 import { DynamicDriveTrialBridge } from "@/components/DynamicDriveTrialBridge";
 import { EntitlementEnforcer } from "@/components/EntitlementEnforcer";
@@ -115,12 +115,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ...(isSeoPreviewDeployment() ? [{ name: "robots", content: "noindex, nofollow" }] : []),
     ],
     links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400&display=swap",
-      },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
@@ -165,7 +159,6 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         {children}
         <script dangerouslySetInnerHTML={{ __html: DESKTOP_NAV_DISMISS_SCRIPT }} />
-        <Analytics />
         <Scripts />
       </body>
     </html>
@@ -208,6 +201,7 @@ function RootComponent() {
             {onRumoso ? null : <BrandNav />}
             <AppChrome showMiniPlayer={showMiniPlayer} standalone={onRumoso} />
             <CookieConsent />
+            <VercelAnalytics />
           </div>
         </EntitlementsProvider>
       </AccountProvider>

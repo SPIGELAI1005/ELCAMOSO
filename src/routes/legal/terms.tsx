@@ -81,6 +81,21 @@ function Terms() {
           example custom Garage takes), and grant us a limited licence to host and process that
           content as needed to provide features you use (including optional share links).
         </p>
+        <p>
+          If you believe user-generated content (including shares, Garage snippets, or Smiles
+          cards) is illegal or infringes your rights, please report it using the form at{" "}
+          <Link to="/legal/report" className="text-foreground underline-offset-2 hover:underline">
+            /legal/report
+          </Link>{" "}
+          or by emailing{" "}
+          <a
+            className="text-foreground underline-offset-2 hover:underline"
+            href={`mailto:${LEGAL_OPERATOR.email}`}
+          >
+            {LEGAL_OPERATOR.email}
+          </a>
+          . We review notices and take action as required under the EU Digital Services Act (DSA).
+        </p>
       </LegalSection>
 
       <LegalSection title="7. Drive+ subscriptions (when offered)">

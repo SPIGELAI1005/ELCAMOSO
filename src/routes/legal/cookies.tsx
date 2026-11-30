@@ -46,6 +46,12 @@ function Cookies() {
           analytics / crash reporting without uploading raw motion trails.
         </p>
         <p>
+          <strong className="font-normal text-foreground">Vercel Analytics</strong> - only if you
+          choose Accept on the cookie bar. This is a privacy-oriented traffic measurement service
+          from Vercel, our hosting provider. It is not loaded if you choose Essential only or if
+          you have not yet made a choice. You can reset that choice below.
+        </p>
+        <p>
           <strong className="font-normal text-foreground">ELCAMOSO Cloud</strong> - only if you
           enable Cloud sync. Uses network requests authenticated by your local account identifier;
           not an advertising cookie.

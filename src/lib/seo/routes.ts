@@ -286,6 +286,15 @@ export const INDEXABLE_ROUTE_POLICIES: SeoRoutePolicy[] = [
     image: IMG,
     imageAlt: ALT,
   },
+  {
+    path: "/legal/report",
+    indexable: true,
+    title: "Report content | ELCAMOSO",
+    description:
+      "Report illegal or infringing user content on ELCAMOSO (shares, snippets, or Smiles cards) under the EU Digital Services Act.",
+    image: IMG,
+    imageAlt: ALT,
+  },
 ];
 
 /** App / functional / ephemeral routes - noindex (still may have social OG). */

@@ -43,7 +43,9 @@ export function CookieConsent() {
           <p className="text-[11px] tracking-[0.28em] text-muted-foreground uppercase">Cookies</p>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             We use essential storage so ELCAMOSO can save your settings on this device. Optional
-            Usage insights stay off until you enable them in Settings. See our{" "}
+            Usage insights stay off until you enable them in Settings. Accept also allows Vercel
+            Analytics, a privacy-friendly traffic measurement tool from our host. Essential only
+            does not load it. See our{" "}
             <Link
               to="/legal/cookies"
               className="text-foreground underline-offset-2 hover:underline"

@@ -6,6 +6,8 @@ import { useAccount } from "@/lib/account/AccountProvider";
 import { SOUND_PACKAGE_LABEL, type SoundPackage } from "@/lib/drive/sound-share";
 import { useBillingPublicConfig } from "@/lib/billing/use-billing-public-config";
 import { getProfile } from "@/lib/sound/profiles";
+import { useSettings } from "@/lib/drive/useSettings";
+import { t } from "@/lib/i18n";
 
 const BTN =
   "inline-flex h-12 items-center justify-center rounded-full bg-primary px-8 text-[11px] tracking-[0.2em] text-primary-foreground uppercase transition-opacity hover:opacity-90";
@@ -23,6 +25,7 @@ export function SoundPackageCallout({
   lifetimeAvailable: boolean;
 }) {
   const { isAuthenticated, isLoading } = useAccount();
+  const { settings } = useSettings();
   const billingQuery = useBillingPublicConfig();
   const [signIn, setSignIn] = useState(false);
   const label = SOUND_PACKAGE_LABEL[plan];
@@ -67,7 +70,7 @@ export function SoundPackageCallout({
               <DrivePlusCheckoutButton
                 plan={plan === "drive-music" ? "drive_music" : "drive_plus"}
                 interval="yearly"
-                label={`Get ${label}`}
+                label={t(settings.language, "pricing.orderAndPay")}
                 source="sound-share"
                 returnTo={returnTo}
                 className={BTN}
@@ -75,7 +78,7 @@ export function SoundPackageCallout({
               {lifetimeAvailable ? (
                 <DrivePlusCheckoutButton
                   interval="lifetime"
-                  label="Lifetime · both"
+                  label={t(settings.language, "pricing.orderAndPayOnce")}
                   source="sound-share"
                   returnTo={returnTo}
                   className="inline-flex h-12 items-center rounded-full border border-foreground/20 px-6 text-[11px] tracking-[0.2em] uppercase"

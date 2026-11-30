@@ -88,4 +88,33 @@ describe("account auth service", () => {
       else process.env["DATABASE_URL"] = previous;
     }
   });
+
+  it("rejects an untrusted magic-link origin", () => {
+    expect(() =>
+      requestAccountSignIn("driver@example.com", "/drive", "https://evil.example"),
+    ).toThrow(/origin/i);
+  });
+
+  it("does not claim that a magic-link email was sent in production", () => {
+    const previous = process.env["ELCAMOSO_ENV"];
+    process.env["ELCAMOSO_ENV"] = "production";
+    try {
+      const result = requestAccountSignIn(
+        "driver@example.com",
+        "/drive",
+        "https://www.elcamoso.com",
+        Date.now(),
+        "www.elcamoso.com",
+      );
+      expect(result.ok).toBe(true);
+      expect(result.sent).toBe(false);
+      expect(result.verifyUrl).toBeUndefined();
+      expect(result.message.toLowerCase()).not.toMatch(/check your email/);
+      expect(result.message.toLowerCase()).toMatch(/not available|six-digit/);
+    } finally {
+      if (previous === undefined) delete process.env["ELCAMOSO_ENV"];
+      else process.env["ELCAMOSO_ENV"] = previous;
+    }
+  });
+
 });

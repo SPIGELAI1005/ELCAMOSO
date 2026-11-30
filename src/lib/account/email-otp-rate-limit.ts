@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
 
+import {
+  loadRateLimit,
+  resetRateLimitStoreForTests,
+  saveRateLimit,
+  type RateLimitRecord,
+} from "@/lib/account/rate-limit-store.server";
+
 /** Server-side abuse controls — a disabled resend button alone is insufficient. */
 
 export const EMAIL_OTP_RESEND_COOLDOWN_MS = 60_000;
@@ -8,24 +15,12 @@ export const EMAIL_OTP_MAX_SENDS_PER_WINDOW = 5;
 export const EMAIL_OTP_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 export const EMAIL_OTP_MAX_VERIFY_ATTEMPTS = 8;
 
-interface SendBucket {
-  timestamps: number[];
-  lastSentAt: number;
-}
-
-interface VerifyBucket {
-  failures: number[];
-  lockedUntil: number;
-}
-
-const sendByEmail = new Map<string, SendBucket>();
-const sendByIp = new Map<string, SendBucket>();
-const verifyByEmail = new Map<string, VerifyBucket>();
+const SEND_SCOPE = "email-otp-send";
+const SEND_IP_SCOPE = "email-otp-send-ip";
+const VERIFY_SCOPE = "email-otp-verify";
 
 export function resetEmailOtpRateLimitsForTests(): void {
-  sendByEmail.clear();
-  sendByIp.clear();
-  verifyByEmail.clear();
+  resetRateLimitStoreForTests();
 }
 
 export function hashEmailForRateLimit(email: string): string {
@@ -37,91 +32,95 @@ function prune(timestamps: number[], now: number, windowMs: number): number[] {
 }
 
 function touchSend(
-  map: Map<string, SendBucket>,
-  key: string,
+  rec: RateLimitRecord,
   now: number,
 ): { allowed: boolean; retryAfterMs: number } {
-  const bucket = map.get(key) ?? { timestamps: [], lastSentAt: 0 };
-  bucket.timestamps = prune(bucket.timestamps, now, EMAIL_OTP_SEND_WINDOW_MS);
-
-  const sinceLast = now - bucket.lastSentAt;
-  if (bucket.lastSentAt > 0 && sinceLast < EMAIL_OTP_RESEND_COOLDOWN_MS) {
+  rec.events = prune(rec.events, now, EMAIL_OTP_SEND_WINDOW_MS);
+  const lastSentAt = rec.lastAt ?? 0;
+  const sinceLast = now - lastSentAt;
+  if (lastSentAt > 0 && sinceLast < EMAIL_OTP_RESEND_COOLDOWN_MS) {
     return { allowed: false, retryAfterMs: EMAIL_OTP_RESEND_COOLDOWN_MS - sinceLast };
   }
-  if (bucket.timestamps.length >= EMAIL_OTP_MAX_SENDS_PER_WINDOW) {
-    const oldest = bucket.timestamps[0] ?? now;
+  if (rec.events.length >= EMAIL_OTP_MAX_SENDS_PER_WINDOW) {
+    const oldest = rec.events[0] ?? now;
     return { allowed: false, retryAfterMs: Math.max(1000, EMAIL_OTP_SEND_WINDOW_MS - (now - oldest)) };
   }
-
-  bucket.timestamps.push(now);
-  bucket.lastSentAt = now;
-  map.set(key, bucket);
+  rec.events.push(now);
+  rec.lastAt = now;
   return { allowed: true, retryAfterMs: 0 };
 }
 
-export function assertEmailOtpSendAllowed(input: {
+function rollbackSend(rec: RateLimitRecord): void {
+  rec.events.pop();
+  rec.lastAt = rec.events[rec.events.length - 1] ?? null;
+}
+
+export async function assertEmailOtpSendAllowed(input: {
   email: string;
   clientKey?: string | null | undefined;
   now?: number | undefined;
-}): { ok: true } | { ok: false; retryAfterMs: number; code: "rate_limited" } {
+}): Promise<{ ok: true } | { ok: false; retryAfterMs: number; code: "rate_limited" }> {
   const now = input.now ?? Date.now();
   const emailKey = hashEmailForRateLimit(input.email);
-  const emailResult = touchSend(sendByEmail, emailKey, now);
+  const emailRec = await loadRateLimit(SEND_SCOPE, emailKey);
+  const emailResult = touchSend(emailRec, now);
   if (!emailResult.allowed) {
     return { ok: false, retryAfterMs: emailResult.retryAfterMs, code: "rate_limited" };
   }
   const ip = input.clientKey?.trim();
   if (ip) {
-    const ipResult = touchSend(sendByIp, `ip:${ip}`, now);
+    const ipKey = hashEmailForRateLimit(`ip:${ip}`);
+    const ipRec = await loadRateLimit(SEND_IP_SCOPE, ipKey);
+    const ipResult = touchSend(ipRec, now);
     if (!ipResult.allowed) {
-      // Roll back email stamp so a shared IP cannot burn the email budget forever.
-      const bucket = sendByEmail.get(emailKey);
-      if (bucket) {
-        bucket.timestamps.pop();
-        bucket.lastSentAt = bucket.timestamps[bucket.timestamps.length - 1] ?? 0;
-        sendByEmail.set(emailKey, bucket);
-      }
+      rollbackSend(emailRec);
+      await saveRateLimit(SEND_SCOPE, emailKey, emailRec);
       return { ok: false, retryAfterMs: ipResult.retryAfterMs, code: "rate_limited" };
     }
+    await saveRateLimit(SEND_IP_SCOPE, ipKey, ipRec);
   }
+  await saveRateLimit(SEND_SCOPE, emailKey, emailRec);
   return { ok: true };
 }
 
-export function assertEmailOtpVerifyAllowed(input: {
+export async function assertEmailOtpVerifyAllowed(input: {
   email: string;
   now?: number;
-}): { ok: true } | { ok: false; retryAfterMs: number; code: "rate_limited" } {
+}): Promise<{ ok: true } | { ok: false; retryAfterMs: number; code: "rate_limited" }> {
   const now = input.now ?? Date.now();
   const key = hashEmailForRateLimit(input.email);
-  const bucket = verifyByEmail.get(key) ?? { failures: [], lockedUntil: 0 };
-  if (bucket.lockedUntil > now) {
-    return { ok: false, retryAfterMs: bucket.lockedUntil - now, code: "rate_limited" };
+  const rec = await loadRateLimit(VERIFY_SCOPE, key);
+  if ((rec.lockedUntil ?? 0) > now) {
+    return { ok: false, retryAfterMs: (rec.lockedUntil ?? 0) - now, code: "rate_limited" };
   }
-  bucket.failures = prune(bucket.failures, now, EMAIL_OTP_VERIFY_WINDOW_MS);
-  if (bucket.failures.length >= EMAIL_OTP_MAX_VERIFY_ATTEMPTS) {
-    bucket.lockedUntil = now + EMAIL_OTP_RESEND_COOLDOWN_MS;
-    verifyByEmail.set(key, bucket);
+  rec.events = prune(rec.events, now, EMAIL_OTP_VERIFY_WINDOW_MS);
+  if (rec.events.length >= EMAIL_OTP_MAX_VERIFY_ATTEMPTS) {
+    rec.lockedUntil = now + EMAIL_OTP_RESEND_COOLDOWN_MS;
+    await saveRateLimit(VERIFY_SCOPE, key, rec);
     return { ok: false, retryAfterMs: EMAIL_OTP_RESEND_COOLDOWN_MS, code: "rate_limited" };
   }
-  verifyByEmail.set(key, bucket);
+  await saveRateLimit(VERIFY_SCOPE, key, rec);
   return { ok: true };
 }
 
-export function recordEmailOtpVerifyFailure(email: string, now = Date.now()): void {
+export async function recordEmailOtpVerifyFailure(email: string, now = Date.now()): Promise<void> {
   const key = hashEmailForRateLimit(email);
-  const bucket = verifyByEmail.get(key) ?? { failures: [], lockedUntil: 0 };
-  bucket.failures = prune(bucket.failures, now, EMAIL_OTP_VERIFY_WINDOW_MS);
-  bucket.failures.push(now);
-  if (bucket.failures.length >= EMAIL_OTP_MAX_VERIFY_ATTEMPTS) {
-    bucket.lockedUntil = now + EMAIL_OTP_RESEND_COOLDOWN_MS;
+  const rec = await loadRateLimit(VERIFY_SCOPE, key);
+  rec.events = prune(rec.events, now, EMAIL_OTP_VERIFY_WINDOW_MS);
+  rec.events.push(now);
+  if (rec.events.length >= EMAIL_OTP_MAX_VERIFY_ATTEMPTS) {
+    rec.lockedUntil = now + EMAIL_OTP_RESEND_COOLDOWN_MS;
   }
-  verifyByEmail.set(key, bucket);
+  rec.lastAt = now;
+  await saveRateLimit(VERIFY_SCOPE, key, rec);
 }
 
-export function clearEmailOtpVerifyFailures(email: string): void {
-  verifyByEmail.delete(hashEmailForRateLimit(email));
+export async function clearEmailOtpVerifyFailures(email: string): Promise<void> {
+  const key = hashEmailForRateLimit(email);
+  await saveRateLimit(VERIFY_SCOPE, key, { events: [], lastAt: null, lockedUntil: null });
 }
 
 export function secondsRemaining(retryAfterMs: number): number {
   return Math.max(1, Math.ceil(retryAfterMs / 1000));
 }
+

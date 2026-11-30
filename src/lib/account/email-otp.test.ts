@@ -83,7 +83,9 @@ describe("email OTP auth", () => {
   it("sends OTP without disclosing account existence", async () => {
     const provider = mockProvider();
     setEmailOtpProviderForTests(provider);
-    const result = await requestEmailOtp({ email: "New.User@Example.com", returnTo: "/garage" });
+    const result = await requestEmailOtp({ email: "New.User@Example.com", returnTo: "/garage",
+      ageConfirmed: true,
+    });
     expect(result.ok).toBe(true);
     expect(result.message.toLowerCase()).toMatch(/code|email/);
     expect(provider.sent).toEqual(["new.user@example.com"]);
@@ -91,7 +93,9 @@ describe("email OTP auth", () => {
 
   it("creates a session for a new account after verifyOtp", async () => {
     setEmailOtpProviderForTests(mockProvider());
-    await requestEmailOtp({ email: "fresh@example.com", returnTo: "/sounds" });
+    await requestEmailOtp({ email: "fresh@example.com", returnTo: "/sounds",
+      ageConfirmed: true,
+    });
     const verified = await verifyEmailOtp({
       email: "fresh@example.com",
       code: "123456",
@@ -106,7 +110,9 @@ describe("email OTP auth", () => {
     const existingId = "22222222-2222-4222-8222-222222222222";
     registerUserEmail("paid@example.com", existingId);
     setEmailOtpProviderForTests(mockProvider());
-    await requestEmailOtp({ email: "paid@example.com", returnTo: "/settings" });
+    await requestEmailOtp({ email: "paid@example.com", returnTo: "/settings",
+      ageConfirmed: true,
+    });
     const verified = await verifyEmailOtp({
       email: "paid@example.com",
       code: "654321",
@@ -137,7 +143,9 @@ describe("email OTP auth", () => {
 
   it("rejects reused / invalid codes from the provider", async () => {
     setEmailOtpProviderForTests(mockProvider());
-    await requestEmailOtp({ email: "reuse@example.com" });
+    await requestEmailOtp({ email: "reuse@example.com",
+      ageConfirmed: true,
+    });
     await expect(
       verifyEmailOtp({ email: "reuse@example.com", code: "111111" }),
     ).rejects.toThrow(/invalid or has expired/i);
@@ -145,8 +153,12 @@ describe("email OTP auth", () => {
 
   it("enforces resend cooldown server-side", async () => {
     setEmailOtpProviderForTests(mockProvider());
-    await requestEmailOtp({ email: "cooldown@example.com" });
-    await expect(requestEmailOtp({ email: "cooldown@example.com" })).rejects.toThrow(
+    await requestEmailOtp({ email: "cooldown@example.com",
+      ageConfirmed: true,
+    });
+    await expect(requestEmailOtp({ email: "cooldown@example.com",
+      ageConfirmed: true,
+    })).rejects.toThrow(
       /wait \d+s/i,
     );
   });
@@ -155,7 +167,9 @@ describe("email OTP auth", () => {
     setEmailOtpProviderForTests(
       mockProvider({ verifiedEmail: "real@example.com" }),
     );
-    await requestEmailOtp({ email: "real@example.com" });
+    await requestEmailOtp({ email: "real@example.com",
+      ageConfirmed: true,
+    });
     // Client could try another casing / alias — provider email wins after verify.
     const verified = await verifyEmailOtp({
       email: "real@example.com",
@@ -166,12 +180,37 @@ describe("email OTP auth", () => {
 
   it("blocks cross-user access: session A cannot become user B via email claim", async () => {
     setEmailOtpProviderForTests(mockProvider());
-    await requestEmailOtp({ email: "alice@example.com" });
+    await requestEmailOtp({ email: "alice@example.com",
+      ageConfirmed: true,
+    });
     const alice = await verifyEmailOtp({ email: "alice@example.com", code: "123456" });
-    await requestEmailOtp({ email: "bob@example.com" });
+    await requestEmailOtp({ email: "bob@example.com",
+      ageConfirmed: true,
+    });
     const bob = await verifyEmailOtp({ email: "bob@example.com", code: "123456" });
     expect(alice.userId).not.toBe(bob.userId);
     expect(getAccountSession(alice.sessionToken)?.email).toBe("alice@example.com");
     expect(getAccountSession(bob.sessionToken)?.email).toBe("bob@example.com");
   });
+
+  it("rejects a new account without age confirmation after a valid code", async () => {
+    setEmailOtpProviderForTests(mockProvider());
+    await requestEmailOtp({ email: "minor@example.com", returnTo: "/drive" });
+    await expect(
+      verifyEmailOtp({ email: "minor@example.com", code: "123456" }),
+    ).rejects.toThrow(/at least 16/i);
+  });
+
+  it("lets an existing account sign in without a new age confirmation", async () => {
+    const existingId = "33333333-3333-4333-8333-333333333333";
+    registerUserEmail("elder@example.com", existingId);
+    setEmailOtpProviderForTests(mockProvider());
+    await requestEmailOtp({ email: "elder@example.com", returnTo: "/settings" });
+    const verified = await verifyEmailOtp({
+      email: "elder@example.com",
+      code: "654321",
+    });
+    expect(verified.userId).toBe(existingId);
+  });
+
 });

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 
 export const getAccountSessionFn = createServerFn({ method: "POST" })
   .inputValidator((data: { sessionToken?: string | null } = {}) => data)
@@ -31,7 +32,14 @@ export const requestAccountSignInFn = createServerFn({ method: "POST" })
   .inputValidator((data: { email: string; returnTo?: string; origin: string }) => data)
   .handler(async ({ data }) => {
     const { requestAccountSignIn } = await import("@/lib/account/auth-service");
-    return requestAccountSignIn(data.email, data.returnTo ?? "/drive?activateTrial=1", data.origin);
+    const host = getRequestHeader("host");
+    return requestAccountSignIn(
+      data.email,
+      data.returnTo ?? "/drive?activateTrial=1",
+      data.origin,
+      Date.now(),
+      host,
+    );
   });
 
 export const verifyAccountMagicLinkFn = createServerFn({ method: "POST" })
@@ -54,11 +62,13 @@ export const getGoogleSignInStatusFn = createServerFn({ method: "GET" }).handler
 });
 
 export const beginGoogleSignInFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { returnTo?: string }) => data)
+  .inputValidator((data: { returnTo?: string; ageConfirmed?: boolean }) => data)
   .handler(async ({ data }) => {
     const { beginGoogleSignIn } = await import("@/lib/account/auth-service");
     const { setGoogleOAuthPendingCookie } = await import("@/lib/account/session-cookies.server");
-    const started = beginGoogleSignIn(data.returnTo ?? "/drive?activateTrial=1");
+    const started = beginGoogleSignIn(data.returnTo ?? "/drive?activateTrial=1", undefined, {
+      ageConfirmed: Boolean(data.ageConfirmed),
+    });
     if (started.available && started.pendingCookie) {
       setGoogleOAuthPendingCookie(started.pendingCookie);
     }
@@ -106,18 +116,19 @@ export const getEmailOtpStatusFn = createServerFn({ method: "GET" }).handler(asy
 });
 
 export const requestEmailOtpFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { email: string; returnTo?: string; clientKey?: string | null }) => data)
+  .inputValidator((data: { email: string; returnTo?: string; clientKey?: string | null; ageConfirmed?: boolean }) => data)
   .handler(async ({ data }) => {
     const { requestEmailOtp } = await import("@/lib/account/auth-service");
     return requestEmailOtp({
       email: data.email,
       returnTo: data.returnTo ?? "/drive",
       clientKey: data.clientKey ?? null,
+      ageConfirmed: Boolean(data.ageConfirmed),
     });
   });
 
 export const verifyEmailOtpFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { email: string; code: string; returnTo?: string }) => data)
+  .inputValidator((data: { email: string; code: string; returnTo?: string; ageConfirmed?: boolean }) => data)
   .handler(async ({ data }) => {
     const { verifyEmailOtp } = await import("@/lib/account/auth-service");
     const { setAccountSessionCookie } = await import("@/lib/account/session-cookies.server");
@@ -125,6 +136,7 @@ export const verifyEmailOtpFn = createServerFn({ method: "POST" })
       email: data.email,
       code: data.code,
       returnTo: data.returnTo ?? "/drive",
+      ageConfirmed: Boolean(data.ageConfirmed),
     });
     setAccountSessionCookie(verified.sessionToken, verified.expiresAt);
     // Never return sessionToken to the browser — cookie is the session.

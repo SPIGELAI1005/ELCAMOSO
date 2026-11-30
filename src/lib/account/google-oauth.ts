@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { readGoogleOAuthConfig } from "@/lib/account/google-oauth-config";
+import { isProductionRuntime } from "@/lib/account/session-cookie";
 import { verifyGoogleIdToken, type GoogleIdTokenClaims } from "@/lib/account/google-id-token";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -14,6 +15,7 @@ export interface PendingGoogleOAuthState {
   nonce: string;
   /** "supabase" when Google runs through Supabase Auth instead of a direct client. */
   provider?: "google" | "supabase";
+  ageConfirmed?: boolean;
 }
 
 export interface GoogleTokenResponse {
@@ -44,6 +46,12 @@ function oauthPendingSecret(): string {
   if (dedicated.length >= 16) return dedicated;
   const google = (process.env["GOOGLE_CLIENT_SECRET"] ?? "").trim();
   if (google.length >= 16) return `elcamoso-oauth:${google}`;
+  if (isProductionRuntime()) {
+    console.error(
+      "[elcamoso] Google OAuth pending-cookie secret is not configured. Set ELCAMOSO_ACCOUNT_SESSION_SECRET (or GOOGLE_CLIENT_SECRET as a fallback). Refusing the hardcoded development secret in production.",
+    );
+    throw new Error("Google sign-in is not configured.");
+  }
   return "elcamoso-dev-google-oauth-pending";
 }
 
@@ -62,7 +70,10 @@ export function resetGoogleOAuthStateForTests(): void {
   pendingStates.clear();
 }
 
-export function createGoogleOAuthState(returnTo: string): {
+export function createGoogleOAuthState(
+  returnTo: string,
+  options?: { ageConfirmed?: boolean },
+): {
   state: string;
   codeChallenge: string;
   nonce: string;
@@ -78,6 +89,7 @@ export function createGoogleOAuthState(returnTo: string): {
     createdAt: Date.now(),
     codeVerifier,
     nonce,
+    ageConfirmed: Boolean(options?.ageConfirmed),
   };
   pendingStates.set(state, pending);
   return { state, codeChallenge, nonce, pending };

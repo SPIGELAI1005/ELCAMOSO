@@ -31,3 +31,10 @@ export function clearCookieConsent() {
     /* ignore */
   }
 }
+
+/** Vercel Analytics and similar optional cookies only after explicit "Accept". */
+export function allowsOptionalAnalytics(
+  choice: CookieConsentChoice | null = readCookieConsent(),
+): boolean {
+  return choice === "all";
+}

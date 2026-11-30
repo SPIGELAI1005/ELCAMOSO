@@ -223,9 +223,20 @@ export async function redeemPromo(userId: string, rawCode: string) {
   if (p.maxRedemptions != null && p.redemptions >= p.maxRedemptions)
     throw new AccountsError("This code has been fully redeemed", 410);
   await ensureUserRow(userId);
-  const ins = await db.insert(promoRedemptions).values({ code, userId }).onConflictDoNothing().returning();
-  if (!ins.length) throw new AccountsError("You already redeemed this code", 409);
-  await db.update(promoCodes).set({ redemptions: sql`${promoCodes.redemptions} + 1` }).where(eq(promoCodes.code, code));
+  await db.transaction(async (tx) => {
+    const ins = await tx.insert(promoRedemptions).values({ code, userId }).onConflictDoNothing().returning();
+    if (!ins.length) throw new AccountsError("You already redeemed this code", 409);
+    const cap =
+      p.maxRedemptions == null
+        ? eq(promoCodes.code, code)
+        : and(eq(promoCodes.code, code), sql`${promoCodes.redemptions} < ${p.maxRedemptions}`);
+    const updated = await tx
+      .update(promoCodes)
+      .set({ redemptions: sql`${promoCodes.redemptions} + 1` })
+      .where(cap)
+      .returning({ code: promoCodes.code });
+    if (!updated.length) throw new AccountsError("This code has been fully redeemed", 410);
+  });
   const exp = daysFromNow(p.grantDays);
   for (const profileId of p.profileIds) await upsertGrant(userId, "promo_profile", { profileId }, exp, `promo:${code}`);
   if (p.drivePlusDays)
