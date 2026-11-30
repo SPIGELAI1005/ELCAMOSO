@@ -21,8 +21,10 @@
  * c870708e-1503-4b27-bd55-a95747900ac2). New file URLs
  * (fiare-vechi-*-pro.m4a) replace the earlier free-plan cuts; those older
  * files are left in the folder unused. A pitched bed/drone under the vocals
- * starts about 2.4 s into the source and is present in both clips. The
- * profile stays admin-only until George has listened and approved a merge.
+ * starts about 2.4 s into the source and remains under later phrases; a
+ * 0.7 s drone-only gap in the man's first take was cut out so the voice
+ * stays continuous. The profile stays admin-only until George has listened
+ * and approved a merge.
  *
  * Piper v2 fallback (kept in assets, not used at runtime): official
  * ro_RO-mihai-medium (CC0). There is no official commercially licensed female

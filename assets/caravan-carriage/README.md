@@ -15,8 +15,9 @@ are cuts from George’s Suno Pro song “Fiare Vechi”
 (https://suno.com/s/MvPhIM4SdV2EY0rr, song id
 c870708e-1503-4b27-bd55-a95747900ac2). The earlier free-plan cuts
 (`fiare-vechi-{woman,man}.m4a`) are left in that folder unused. A pitched
-bed/drone under the vocals starts about 2.4 s into the source and is present
-in both clips. The clips have not been checked by ear. The profile stays
+bed/drone under the vocals starts about 2.4 s into the source and remains
+under later phrases; a 0.7 s drone-only gap in the man's first take was
+cut out so the voice stays continuous. The clips have not been checked by ear. The profile stays
 admin-only until George has listened and approved a merge.
 
 The Piper v2 fallback below is kept here but is not used at runtime.
