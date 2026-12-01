@@ -33,10 +33,21 @@ export function createMagicLinkToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
+const deletedUserIds = new Set<string>();
+
 export function resetAccountAuthStoreForTests(): void {
   sessions.clear();
   magicLinks.clear();
   usersByEmail.clear();
+  deletedUserIds.clear();
+}
+
+export function markAccountDeleted(userId: string): void {
+  deletedUserIds.add(userId);
+}
+
+export function isAccountDeleted(userId: string): boolean {
+  return deletedUserIds.has(userId);
 }
 
 export function registerUserEmail(email: string, userId: string): void {

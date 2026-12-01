@@ -62,12 +62,15 @@ export const getGoogleSignInStatusFn = createServerFn({ method: "GET" }).handler
 });
 
 export const beginGoogleSignInFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { returnTo?: string; ageConfirmed?: boolean }) => data)
+  .inputValidator((data: { returnTo?: string; ageConfirmed?: boolean; termsAccepted?: boolean; turnstileToken?: string | null }) => data)
   .handler(async ({ data }) => {
     const { beginGoogleSignIn } = await import("@/lib/account/auth-service");
     const { setGoogleOAuthPendingCookie } = await import("@/lib/account/session-cookies.server");
+    const { assertTurnstileIfConfigured } = await import("@/lib/account/turnstile.server");
+    await assertTurnstileIfConfigured(data.turnstileToken);
     const started = beginGoogleSignIn(data.returnTo ?? "/drive?activateTrial=1", undefined, {
       ageConfirmed: Boolean(data.ageConfirmed),
+      termsAccepted: Boolean(data.termsAccepted),
     });
     if (started.available && started.pendingCookie) {
       setGoogleOAuthPendingCookie(started.pendingCookie);
@@ -116,7 +119,7 @@ export const getEmailOtpStatusFn = createServerFn({ method: "GET" }).handler(asy
 });
 
 export const requestEmailOtpFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { email: string; returnTo?: string; clientKey?: string | null; ageConfirmed?: boolean }) => data)
+  .inputValidator((data: { email: string; returnTo?: string; clientKey?: string | null; ageConfirmed?: boolean; termsAccepted?: boolean; turnstileToken?: string | null }) => data)
   .handler(async ({ data }) => {
     const { requestEmailOtp } = await import("@/lib/account/auth-service");
     return requestEmailOtp({
@@ -124,11 +127,13 @@ export const requestEmailOtpFn = createServerFn({ method: "POST" })
       returnTo: data.returnTo ?? "/drive",
       clientKey: data.clientKey ?? null,
       ageConfirmed: Boolean(data.ageConfirmed),
+      termsAccepted: Boolean(data.termsAccepted),
+      turnstileToken: data.turnstileToken ?? null,
     });
   });
 
 export const verifyEmailOtpFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { email: string; code: string; returnTo?: string; ageConfirmed?: boolean }) => data)
+  .inputValidator((data: { email: string; code: string; returnTo?: string; ageConfirmed?: boolean; termsAccepted?: boolean }) => data)
   .handler(async ({ data }) => {
     const { verifyEmailOtp } = await import("@/lib/account/auth-service");
     const { setAccountSessionCookie } = await import("@/lib/account/session-cookies.server");
@@ -137,6 +142,7 @@ export const verifyEmailOtpFn = createServerFn({ method: "POST" })
       code: data.code,
       returnTo: data.returnTo ?? "/drive",
       ageConfirmed: Boolean(data.ageConfirmed),
+      termsAccepted: Boolean(data.termsAccepted),
     });
     setAccountSessionCookie(verified.sessionToken, verified.expiresAt);
     // Never return sessionToken to the browser — cookie is the session.
@@ -146,4 +152,34 @@ export const verifyEmailOtpFn = createServerFn({ method: "POST" })
       expiresAt: verified.expiresAt,
       returnTo: verified.returnTo,
     };
+  });
+
+export const exportAccountDataFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { getAccountSession, resolveSessionUserId } = await import("@/lib/account/auth-service");
+  const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
+  const { exportAccountData } = await import("@/lib/account/delete-account.server");
+  const token = tryResolveRequestSessionToken();
+  const session = token ? getAccountSession(token) : null;
+  if (!token || !session) throw new Error("Sign in to export your data.");
+  const userId = await resolveSessionUserId(session);
+  return exportAccountData({ userId, email: session.email });
+});
+
+export const deleteAccountDataFn = createServerFn({ method: "POST" })
+  .inputValidator((data: { confirm?: string } = {}) => data)
+  .handler(async ({ data }) => {
+    if (data.confirm !== "DELETE") {
+      throw new Error("Type DELETE to confirm that you want to erase this account.");
+    }
+    const { getAccountSession, resolveSessionUserId } = await import("@/lib/account/auth-service");
+    const { tryResolveRequestSessionToken, clearAccountSessionCookie } =
+      await import("@/lib/account/session-cookies.server");
+    const { deleteAccountData } = await import("@/lib/account/delete-account.server");
+    const token = tryResolveRequestSessionToken();
+    const session = token ? getAccountSession(token) : null;
+    if (!token || !session) throw new Error("Sign in to delete your data.");
+    const userId = await resolveSessionUserId(session);
+    const result = await deleteAccountData({ userId, sessionToken: token });
+    if (result.ok) clearAccountSessionCookie();
+    return result;
   });

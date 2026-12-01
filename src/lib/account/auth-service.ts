@@ -7,6 +7,7 @@ import {
   createUserForEmail,
   registerUserEmail,
   deleteAccountSession,
+  isAccountDeleted,
   hashToken,
   readAccountSession,
   resolveUserIdForEmail,
@@ -25,7 +26,9 @@ import {
 } from "@/lib/account/google-oauth";
 import { mintAccountSessionTicket, verifyAccountSessionTicket } from "@/lib/account/session-ticket";
 import { sanitizeReturnTo } from "@/lib/account/return-to";
-import { assertAgeConfirmedForNewAccount } from "@/lib/account/age-confirmation";
+import { assertSignupConsentsForNewAccount } from "@/lib/account/age-confirmation";
+import { readTurnstileSiteKey } from "@/lib/account/turnstile";
+import { assertTurnstileIfConfigured } from "@/lib/account/turnstile.server";
 import { assertAllowedAuthOrigin } from "@/lib/billing/checkout-origin";
 import { isEmailOtpConfigured, readSupabaseAuthConfig } from "@/lib/account/supabase-config";
 import {
@@ -207,10 +210,15 @@ function createSessionForEmail(email: string, now = Date.now()): VerifyMagicLink
   return createSessionFromVerifiedEmail(email, now);
 }
 
-export function getEmailOtpAvailability(): { available: boolean; resendCooldownSeconds: number } {
+export function getEmailOtpAvailability(): {
+  available: boolean;
+  resendCooldownSeconds: number;
+  turnstileSiteKey: string | null;
+} {
   return {
     available: isEmailOtpConfigured(),
     resendCooldownSeconds: Math.ceil(EMAIL_OTP_RESEND_COOLDOWN_MS / 1000),
+    turnstileSiteKey: readTurnstileSiteKey(),
   };
 }
 
@@ -231,6 +239,8 @@ export async function requestEmailOtp(input: {
   clientKey?: string | null | undefined;
   now?: number | undefined;
   ageConfirmed?: boolean | undefined;
+  termsAccepted?: boolean | undefined;
+  turnstileToken?: string | null | undefined;
 }): Promise<RequestEmailOtpResult> {
   const now = input.now ?? Date.now();
   const normalized = normalizeAccountEmail(input.email);
@@ -240,6 +250,8 @@ export async function requestEmailOtp(input: {
   if (!isEmailOtpConfigured()) {
     throw new Error("Email code sign-in is not configured on this server.");
   }
+
+  await assertTurnstileIfConfigured(input.turnstileToken);
 
   const limited = await assertEmailOtpSendAllowed({
     email: normalized,
@@ -252,7 +264,10 @@ export async function requestEmailOtp(input: {
     );
   }
 
-  savePendingEmailOtp(normalized, input.returnTo ?? "/drive", now, Boolean(input.ageConfirmed));
+  savePendingEmailOtp(normalized, input.returnTo ?? "/drive", now, {
+    ageConfirmed: Boolean(input.ageConfirmed),
+    termsAccepted: Boolean(input.termsAccepted),
+  });
 
   try {
     await getEmailOtpProvider().sendOtp(normalized);
@@ -278,6 +293,7 @@ export async function verifyEmailOtp(input: {
   returnTo?: string | undefined;
   now?: number | undefined;
   ageConfirmed?: boolean | undefined;
+  termsAccepted?: boolean | undefined;
 }): Promise<VerifyEmailOtpResult> {
   const now = input.now ?? Date.now();
   const normalized = normalizeAccountEmail(input.email);
@@ -304,10 +320,10 @@ export async function verifyEmailOtp(input: {
     const verified = await getEmailOtpProvider().verifyOtp(normalized, code);
     // Identity comes from the provider after verification — never from an unverified client claim alone.
     const pending = readPendingEmailOtp(normalized, now);
-    await assertAgeConfirmedForNewAccount(
-      verified.email,
-      Boolean(pending?.ageConfirmed || input.ageConfirmed),
-    );
+    await assertSignupConsentsForNewAccount(verified.email, {
+      ageConfirmed: Boolean(pending?.ageConfirmed || input.ageConfirmed),
+      termsAccepted: Boolean(pending?.termsAccepted || input.termsAccepted),
+    });
     await syncDurableUserIdForEmail(verified.email);
     const session = createSessionFromVerifiedEmail(verified.email, now);
     await clearEmailOtpVerifyFailures(normalized);
@@ -315,7 +331,11 @@ export async function verifyEmailOtp(input: {
     const returnTo = sanitizeReturnTo(pending?.returnTo ?? input.returnTo ?? "/drive");
     return { ...session, returnTo };
   } catch (error) {
-    if (error instanceof Error && error.message === "Please confirm that you are at least 16 years old.") {
+    if (
+      error instanceof Error &&
+      (error.message === "Please confirm that you are at least 16 years old." ||
+        error.message === "Please accept the Terms of Use and Privacy Policy.")
+    ) {
       throw error;
     }
     await recordEmailOtpVerifyFailure(normalized, now);
@@ -324,7 +344,7 @@ export async function verifyEmailOtp(input: {
     }
     if (
       error instanceof Error &&
-      /six-digit|valid email|not configured|Too many|at least 16/i.test(error.message)
+      /six-digit|valid email|not configured|Too many|at least 16|Terms of Use/i.test(error.message)
     ) {
       throw error;
     }
@@ -386,19 +406,23 @@ export async function verifyAccountMagicLink(
   return createSessionForEmail(pending.email, now);
 }
 
-export function getGoogleSignInAvailability(): { available: boolean } {
-  return { available: isGoogleOAuthConfigured() || readSupabaseAuthConfig() != null };
+export function getGoogleSignInAvailability(): { available: boolean; turnstileSiteKey: string | null } {
+  return {
+    available: isGoogleOAuthConfigured() || readSupabaseAuthConfig() != null,
+    turnstileSiteKey: readTurnstileSiteKey(),
+  };
 }
 
 export function beginGoogleSignIn(
   returnTo: string,
   origin?: string,
-  options?: { ageConfirmed?: boolean },
+  options?: { ageConfirmed?: boolean; termsAccepted?: boolean },
 ): BeginGoogleSignInResult {
   // Fallback: Google via Supabase Auth (provider configured in the Supabase dashboard).
   if (!isGoogleOAuthConfigured() && readSupabaseAuthConfig() && origin) {
     const { state, codeChallenge, pending } = createGoogleOAuthState(sanitizeReturnTo(returnTo), {
       ageConfirmed: Boolean(options?.ageConfirmed),
+      termsAccepted: Boolean(options?.termsAccepted),
     });
     pending.provider = "supabase";
     return {
@@ -415,7 +439,7 @@ export function beginGoogleSignIn(
   }
   const { state, codeChallenge, nonce, pending } = createGoogleOAuthState(
     sanitizeReturnTo(returnTo),
-    { ageConfirmed: Boolean(options?.ageConfirmed) },
+    { ageConfirmed: Boolean(options?.ageConfirmed), termsAccepted: Boolean(options?.termsAccepted) },
   );
   return {
     available: true,
@@ -441,7 +465,10 @@ export async function completeGoogleSignIn(
 
   if (pending.provider === "supabase") {
     const email = await exchangeSupabasePkceCode(code, pending.codeVerifier);
-    await assertAgeConfirmedForNewAccount(email, Boolean(pending.ageConfirmed));
+    await assertSignupConsentsForNewAccount(email, {
+      ageConfirmed: Boolean(pending.ageConfirmed),
+      termsAccepted: Boolean(pending.termsAccepted),
+    });
     await syncDurableUserIdForEmail(email);
     return { ...createSessionForEmail(email, now), returnTo: pending.returnTo };
   }
@@ -451,7 +478,10 @@ export async function completeGoogleSignIn(
   const idToken = tokens.id_token;
   if (!idToken) throw new Error("Google token response missing id_token.");
   const claims = await verifyExchangedGoogleIdToken(idToken, pending.nonce);
-  await assertAgeConfirmedForNewAccount(claims.email, Boolean(pending.ageConfirmed));
+  await assertSignupConsentsForNewAccount(claims.email, {
+    ageConfirmed: Boolean(pending.ageConfirmed),
+    termsAccepted: Boolean(pending.termsAccepted),
+  });
   await syncDurableUserIdForEmail(claims.email);
   const session = createSessionForEmail(claims.email, now);
   return {
@@ -464,10 +494,13 @@ export function getAccountSession(sessionToken: string, now = Date.now()): Accou
   if (!sessionToken.trim()) return null;
   const fromTicket = verifyAccountSessionTicket(sessionToken, now);
   if (fromTicket) {
+    if (isAccountDeleted(fromTicket.userId)) return null;
     saveAccountSession(fromTicket);
     return fromTicket;
   }
-  return readAccountSession(sessionToken, now);
+  const stored = readAccountSession(sessionToken, now);
+  if (stored && isAccountDeleted(stored.userId)) return null;
+  return stored;
 }
 
 export function requireAccountSession(sessionToken: string, now = Date.now()): AccountSession {

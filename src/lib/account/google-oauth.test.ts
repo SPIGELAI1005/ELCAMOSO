@@ -70,11 +70,11 @@ describe("Google account OAuth", () => {
     delete process.env.GOOGLE_CLIENT_SECRET;
     delete process.env.GOOGLE_REDIRECT_URI;
     expect(getGoogleSignInAvailability().available).toBe(false);
-    expect(beginGoogleSignIn("/drive", undefined, { ageConfirmed: true }).available).toBe(false);
+    expect(beginGoogleSignIn("/drive", undefined, { ageConfirmed: true, termsAccepted: true }).available).toBe(false);
   });
 
   it("builds a Google authorize URL with state, PKCE, and nonce", () => {
-    const started = beginGoogleSignIn("/drive?activateTrial=1", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/drive?activateTrial=1", undefined, { ageConfirmed: true, termsAccepted: true });
     expect(started.available).toBe(true);
     expect(started.pendingCookie).toBeTruthy();
     const url = new URL(started.authorizeUrl!);
@@ -89,7 +89,7 @@ describe("Google account OAuth", () => {
   });
 
   it("completes sign-in and issues a durable signed session ticket", async () => {
-    const started = beginGoogleSignIn("/settings", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/settings", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     const nonce = new URL(started.authorizeUrl!).searchParams.get("nonce")!;
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -119,7 +119,7 @@ describe("Google account OAuth", () => {
   });
 
   it("accepts Google tokeninfo claims when exp/email_verified are strings", async () => {
-    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     const nonce = new URL(started.authorizeUrl!).searchParams.get("nonce")!;
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -144,7 +144,7 @@ describe("Google account OAuth", () => {
   });
 
   it("completes sign-in using the pending OAuth cookie when memory state is gone", async () => {
-    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     const nonce = new URL(started.authorizeUrl!).searchParams.get("nonce")!;
     const pendingCookie = started.pendingCookie!;
@@ -178,7 +178,7 @@ describe("Google account OAuth", () => {
   });
 
   it("rejects Google OAuth token errors", async () => {
-    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     vi.stubGlobal(
       "fetch",
@@ -195,7 +195,7 @@ describe("Google account OAuth", () => {
   });
 
   it("rejects invalid ID tokens", async () => {
-    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     const nonce = new URL(started.authorizeUrl!).searchParams.get("nonce")!;
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -212,7 +212,7 @@ describe("Google account OAuth", () => {
   });
 
   it("rejects unverified Google emails", async () => {
-    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true });
+    const started = beginGoogleSignIn("/drive", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     const nonce = new URL(started.authorizeUrl!).searchParams.get("nonce")!;
     const nowSeconds = Math.floor(Date.now() / 1000);

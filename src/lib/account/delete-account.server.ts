@@ -1,0 +1,152 @@
+import { eq, sql } from "drizzle-orm";
+
+import { deleteCloud } from "@/lib/cloud/store";
+import { hasAccountsDb } from "@/lib/accounts/accounts.server";
+import { signOutAccount } from "@/lib/account/auth-service";
+import { markAccountDeleted } from "@/lib/account/session-store";
+import { hydrateUserBillingState } from "@/lib/billing/durable-state.server";
+import { hasActiveLifetimeGrant } from "@/lib/billing/lifetime-store";
+import { getSubscriptionForUser, type UserSubscriptionRecord } from "@/lib/billing/subscription-store";
+import { getDb } from "@/lib/db/client";
+import { driveSpecialUsage, founderSoundPicks, smilesCards, users } from "@/lib/db/schema";
+
+export const ACTIVE_SUBSCRIPTION_BLOCKS_DELETE =
+  "An active or past-due subscription must be cancelled first. Use Cancel contract, then delete your data.";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type AccountDeletionBlockReason = "active_subscription";
+
+export interface AccountExport {
+  exportedAt: string;
+  userId: string;
+  email: string | null;
+  subscription: {
+    plan: string;
+    status: string;
+    interval: string | null;
+    lifetime: boolean;
+    cancelAtPeriodEnd?: boolean;
+    currentPeriodEnd?: string | null;
+  } | null;
+  founderSoundPicks: { soundId: string; pickedAt: string | null }[];
+}
+
+function recurringBillingBlocksDeletion(record: UserSubscriptionRecord | null): boolean {
+  if (!record) return false;
+  if (record.lifetime) return false;
+  return (
+    record.status === "active" ||
+    record.status === "trialing" ||
+    record.status === "past_due" ||
+    record.status === "paused"
+  );
+}
+
+export async function loadAccountBillingForDeletion(userId: string): Promise<UserSubscriptionRecord | null> {
+  if (hasAccountsDb()) {
+    try {
+      await hydrateUserBillingState(userId);
+    } catch (error) {
+      console.error(
+        "[elcamoso] Could not hydrate billing before account delete/export",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+  return getSubscriptionForUser(userId);
+}
+
+export function accountDeletionBlock(
+  record: UserSubscriptionRecord | null,
+): AccountDeletionBlockReason | null {
+  return recurringBillingBlocksDeletion(record) ? "active_subscription" : null;
+}
+
+async function loadFounderPicks(userId: string): Promise<AccountExport["founderSoundPicks"]> {
+  if (!hasAccountsDb() || !UUID_RE.test(userId)) return [];
+  try {
+    const db = getDb();
+    const rows = await db
+      .select({
+        soundId: founderSoundPicks.soundId,
+        pickedAt: founderSoundPicks.pickedAt,
+      })
+      .from(founderSoundPicks)
+      .where(eq(founderSoundPicks.accountId, userId));
+    return rows.map((row) => ({
+      soundId: row.soundId,
+      pickedAt: row.pickedAt ? row.pickedAt.toISOString() : null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function exportAccountData(input: {
+  userId: string;
+  email: string | null;
+}): Promise<AccountExport> {
+  const subscription = await loadAccountBillingForDeletion(input.userId);
+  const picks = await loadFounderPicks(input.userId);
+  return {
+    exportedAt: new Date().toISOString(),
+    userId: input.userId,
+    email: input.email,
+    subscription: subscription
+      ? {
+          plan: subscription.plan,
+          status: subscription.status,
+          interval: subscription.interval,
+          lifetime: Boolean(subscription.lifetime || hasActiveLifetimeGrant(input.userId)),
+          ...(subscription.cancelAtPeriodEnd != null
+            ? { cancelAtPeriodEnd: subscription.cancelAtPeriodEnd }
+            : {}),
+          currentPeriodEnd: subscription.currentPeriodEnd
+            ? subscription.currentPeriodEnd.toISOString()
+            : null,
+        }
+      : null,
+    founderSoundPicks: picks,
+  };
+}
+
+export async function deleteAccountData(input: {
+  userId: string;
+  sessionToken: string;
+}): Promise<
+  | { ok: true }
+  | { ok: false; reason: AccountDeletionBlockReason; message: string }
+> {
+  const subscription = await loadAccountBillingForDeletion(input.userId);
+  const block = accountDeletionBlock(subscription);
+  if (block) {
+    return { ok: false, reason: block, message: ACTIVE_SUBSCRIPTION_BLOCKS_DELETE };
+  }
+
+  deleteCloud(input.userId);
+
+  if (hasAccountsDb() && UUID_RE.test(input.userId)) {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      // Tables without a proven ON DELETE CASCADE still need an explicit wipe.
+      try {
+        await tx.delete(smilesCards).where(eq(smilesCards.userId, input.userId));
+        await tx.delete(founderSoundPicks).where(eq(founderSoundPicks.accountId, input.userId));
+        await tx.delete(driveSpecialUsage).where(eq(driveSpecialUsage.accountId, input.userId));
+      } catch {
+        /* table may not exist in older test DBs */
+      }
+      try {
+        await tx.execute(sql`delete from smile_ledger where user_id = ${input.userId}`);
+      } catch {
+        /* optional ledger */
+      }
+      await tx.delete(users).where(eq(users.id, input.userId));
+    });
+  }
+
+  markAccountDeleted(input.userId);
+  signOutAccount(input.sessionToken);
+  return { ok: true };
+}

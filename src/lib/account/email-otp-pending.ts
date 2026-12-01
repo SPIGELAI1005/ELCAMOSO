@@ -5,11 +5,17 @@ import { sanitizeReturnTo } from "@/lib/account/return-to";
 
 export const EMAIL_OTP_PENDING_TTL_MS = 20 * 60 * 1000;
 
+export interface SignupConsents {
+  ageConfirmed?: boolean;
+  termsAccepted?: boolean;
+}
+
 interface PendingEmailOtp {
   email: string;
   returnTo: string;
   expiresAt: number;
   ageConfirmed?: boolean;
+  termsAccepted?: boolean;
 }
 
 const pendingByEmail = new Map<string, PendingEmailOtp>();
@@ -22,14 +28,15 @@ export function savePendingEmailOtp(
   email: string,
   returnTo: string,
   now = Date.now(),
-  ageConfirmed = false,
+  consents: SignupConsents = {},
 ): void {
   const normalized = email.trim().toLowerCase();
   pendingByEmail.set(hashEmailForRateLimit(normalized), {
     email: normalized,
     returnTo: sanitizeReturnTo(returnTo),
     expiresAt: now + EMAIL_OTP_PENDING_TTL_MS,
-    ageConfirmed,
+    ageConfirmed: Boolean(consents.ageConfirmed),
+    termsAccepted: Boolean(consents.termsAccepted),
   });
 }
 

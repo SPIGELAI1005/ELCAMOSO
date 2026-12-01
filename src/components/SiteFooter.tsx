@@ -75,9 +75,9 @@ export function SiteFooter() {
           attentively and obey local traffic law.
         </p>
         <p className="mt-3 max-w-xl text-[11px] leading-relaxed text-muted-foreground">
-          All vehicle images are illustrative and for orientation only. ELCAMOSO is an independent
+          All vehicle images are AI-generated, illustrative and for orientation only. ELCAMOSO is an independent
           project and is not affiliated with, endorsed by or sponsored by any brand or car
-          manufacturer. All brand and model names are trademarks of their respective owners.
+          manufacturer. All brand and model names are trademarks of their respective owners. Optional Find a sound or prompt helpers may use an AI model; engine drives themselves are not labelled as AI-generated.
         </p>
       </div>
     </footer>

@@ -98,6 +98,16 @@ function Terms() {
         </p>
       </LegalSection>
 
+      <LegalSection title="6a. AI-generated content">
+        <p>
+          Vehicle images on this site are AI-generated (created with a generative image model) and
+          are illustrative only. Some optional helpers, such as Find a sound, may send your prompt
+          to an AI model to refine a match. Those features are labelled where they appear.
+          AI-generated media is not a photograph of a particular production vehicle and does not
+          imply endorsement by any manufacturer.
+        </p>
+      </LegalSection>
+
       <LegalSection title="7. Drive+ subscriptions (when offered)">
         <p>
           Optional Drive+, Drive the Music and Drive Unlimited are paid subscriptions for extended

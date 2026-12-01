@@ -155,12 +155,32 @@ function Privacy() {
       </LegalSection>
 
       <LegalSection title="6. Retention">
-        <p>
-          On-device data remains until you clear site data, use in-app reset, or uninstall the PWA.
-          Cloud documents are retained while your account remains active or until you delete them.
-          Server logs are retained only as long as needed for security and operations, then deleted
-          or anonymised.
-        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            On-device settings, garage and session data remain until you clear site data, use
+            in-app reset, or uninstall the PWA.
+          </li>
+          <li>
+            Account records and optional Cloud documents are kept while your account remains
+            active. You can export or delete them in Settings → Privacy, or email us. After a
+            confirmed deletion we erase account records we control; we do not cancel an active
+            Stripe subscription for you.
+          </li>
+          <li>Guest free-minute IP hashes are deleted within 24 hours.</li>
+          <li>
+            Authentication rate-limit records are kept only for short protection windows (typically
+            under 24 hours) and then expire.
+          </li>
+          <li>
+            Hosting and security logs are typically kept for up to 30 days, then deleted or
+            anonymised, unless a longer period is required to investigate abuse or to meet a legal
+            obligation.
+          </li>
+          <li>
+            Payment records are processed by Stripe and retained there as required for payment,
+            tax and accounting (in Germany, invoices may need to be kept for up to 10 years).
+          </li>
+        </ul>
       </LegalSection>
 
       <LegalSection title="7. Recipients and transfers">
@@ -191,8 +211,16 @@ function Privacy() {
           </li>
           <li>
             <strong className="font-normal text-foreground">OpenAI</strong> — only if you use
-            optional Cloud features that request a language-model response. A normal Drive session
-            does not use OpenAI.
+            optional Cloud features that request a language-model response (for example Find a
+            sound). A normal Drive session does not use OpenAI. By default, OpenAI does not use API
+            inputs or outputs to train or improve its models. We have not opted in to that
+            training. OpenAI may retain API data for up to 30 days for abuse monitoring, unless a
+            longer period is required by law. Do not include personal data or location in prompts.
+          </li>
+          <li>
+            <strong className="font-normal text-foreground">OpenFreeMap</strong> — only if you use
+            the Rumoso map. Your device loads map styles and tiles from tiles.openfreemap.org,
+            which may process your IP address in order to deliver those tiles.
           </li>
         </ul>
         <p>
@@ -211,6 +239,13 @@ function Privacy() {
           port, and object to processing, and to withdraw consent at any time. You may lodge a
           complaint with your local supervisory authority (in Germany, typically your state data
           protection authority / BfDI context as applicable).
+        </p>
+        <p>
+          You can also export or delete your account data in{" "}
+          <Link to="/settings" className="text-foreground underline-offset-2 hover:underline">
+            Settings → Privacy
+          </Link>{" "}
+          when you are signed in.
         </p>
         <p>
           Contact:{" "}

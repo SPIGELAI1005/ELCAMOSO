@@ -16,6 +16,7 @@ export interface PendingGoogleOAuthState {
   /** "supabase" when Google runs through Supabase Auth instead of a direct client. */
   provider?: "google" | "supabase";
   ageConfirmed?: boolean;
+  termsAccepted?: boolean;
 }
 
 export interface GoogleTokenResponse {
@@ -72,7 +73,7 @@ export function resetGoogleOAuthStateForTests(): void {
 
 export function createGoogleOAuthState(
   returnTo: string,
-  options?: { ageConfirmed?: boolean },
+  options?: { ageConfirmed?: boolean; termsAccepted?: boolean },
 ): {
   state: string;
   codeChallenge: string;
@@ -90,6 +91,7 @@ export function createGoogleOAuthState(
     codeVerifier,
     nonce,
     ageConfirmed: Boolean(options?.ageConfirmed),
+    termsAccepted: Boolean(options?.termsAccepted),
   };
   pendingStates.set(state, pending);
   return { state, codeChallenge, nonce, pending };

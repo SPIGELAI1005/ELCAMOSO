@@ -20,9 +20,19 @@ export const Route = createFileRoute("/auth/account/google/start")({
         const returnTo = url.searchParams.get("returnTo") ?? "/drive";
         const origin = url.origin;
         const ageConfirmed = url.searchParams.get("ageConfirmed") === "1";
+        const termsAccepted = url.searchParams.get("termsAccepted") === "1";
+        const turnstileToken = url.searchParams.get("turnstileToken");
 
         const { beginGoogleSignIn } = await import("@/lib/account/auth-service");
-        const started = beginGoogleSignIn(returnTo, origin, { ageConfirmed });
+        const { assertTurnstileIfConfigured } = await import("@/lib/account/turnstile.server");
+        try {
+          await assertTurnstileIfConfigured(turnstileToken);
+        } catch {
+          const target = new URL("/drive", origin);
+          target.searchParams.set("googleAuth", "failed");
+          return Response.redirect(target.toString(), 302);
+        }
+        const started = beginGoogleSignIn(returnTo, origin, { ageConfirmed, termsAccepted });
 
         if (!started.available || !started.authorizeUrl || !started.pendingCookie) {
           const target = new URL("/drive", origin);
