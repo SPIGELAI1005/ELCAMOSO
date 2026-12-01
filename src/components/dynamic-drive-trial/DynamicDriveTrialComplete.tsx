@@ -1,6 +1,13 @@
 import { DrivePlusCheckoutButton } from "@/components/DrivePlusCheckoutButton";
 import { useMonetizationEnabled } from "@/lib/billing/use-billing-public-config";
-import { getDrivePlusLifetimeDisplay, getDrivePlusYearlyDisplay } from "@/lib/billing/plan-display";
+import {
+  EARLY_ADOPTER_END_LABEL,
+  getDrivePlusLifetimeDisplay,
+  getDrivePlusYearlyDisplay,
+  isEarlyAdopterOfferActive,
+} from "@/lib/billing/plan-display";
+import { t } from "@/lib/i18n";
+import { useSettings } from "@/lib/drive/useSettings";
 import { dismissDynamicDriveTrialComplete } from "@/lib/dynamic-drive-trial/trial-ui-store";
 import { useDynamicDriveTrialUi } from "@/lib/dynamic-drive-trial/use-dynamic-drive-trial-ui";
 
@@ -19,8 +26,10 @@ interface DynamicDriveTrialCompleteProps {
 export function DynamicDriveTrialComplete({ className = "" }: DynamicDriveTrialCompleteProps) {
   const { showComplete } = useDynamicDriveTrialUi();
   const monetizationEnabled = useMonetizationEnabled();
+  const { settings } = useSettings();
   const yearly = getDrivePlusYearlyDisplay();
   const lifetime = getDrivePlusLifetimeDisplay();
+  const earlyAdopter = isEarlyAdopterOfferActive();
 
   if (!showComplete || !monetizationEnabled) return null;
 
@@ -50,7 +59,10 @@ export function DynamicDriveTrialComplete({ className = "" }: DynamicDriveTrialC
           returnTo="/drive"
         />
         <p className="text-center text-xs text-muted-foreground">
-          {yearly.equivalentMonthly} per month, billed yearly · {yearly.badge?.slice(1)} off {yearly.listAmount}
+          {yearly.equivalentMonthly} per month, billed yearly
+          {earlyAdopter
+            ? ` · ${t(settings.language, "pricing.earlyAdopterPrice").replace("{date}", EARLY_ADOPTER_END_LABEL)}`
+            : ""}
         </p>
         <DrivePlusCheckoutButton
           interval="lifetime"

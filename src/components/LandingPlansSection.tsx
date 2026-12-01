@@ -50,40 +50,19 @@ interface PlansOverviewProps {
   purchaseActions?: PlanPurchaseActions;
 }
 
-function StrikethroughPrice({ amount, className }: { amount: string; className?: string }) {
-  return (
-    <span className={cn("relative w-fit text-muted-foreground", className)}>
-      {amount}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-[52%] left-0 h-[2px] w-full -translate-y-1/2 bg-[#e53935]"
-      />
-    </span>
-  );
-}
-
 function PlanPrice({
-  listAmount,
   amount,
   suffix,
   size = "large",
-  badge,
 }: {
-  listAmount?: string | undefined;
   amount: string;
   suffix?: string;
   size?: "large" | "compact";
-  /** e.g. "-14%" next to the struck-through full price. */
-  badge?: string | undefined;
 }) {
   const priceClass = size === "compact" ? "text-2xl" : "text-3xl";
-  const listClass = size === "compact" ? "text-lg" : "text-xl";
-
-  const showList = Boolean(listAmount && listAmount !== amount);
 
   return (
     <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      {showList && listAmount ? <StrikethroughPrice amount={listAmount} className={listClass} /> : null}
       <p className={`font-light ${priceClass}`}>
         {amount}
         {suffix ? (
@@ -93,15 +72,16 @@ function PlanPrice({
           </span>
         ) : null}
       </p>
-      {badge ? (
-        <span
-          className="self-center rounded-full bg-[#e53935] px-2 py-0.5 text-[11px] font-medium tracking-[0.08em] text-white"
-          data-testid="discount-badge"
-        >
-          {badge}
-        </span>
-      ) : null}
     </div>
+  );
+}
+
+function EarlyAdopterPriceLabel({ language }: { language: Locale }) {
+  if (!isEarlyAdopterOfferActive()) return null;
+  return (
+    <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase" data-testid="early-adopter-price">
+      {t(language, "pricing.earlyAdopterPrice").replace("{date}", EARLY_ADOPTER_END_LABEL)}
+    </p>
   );
 }
 
@@ -149,8 +129,8 @@ export function PlansBillingIntervalToggle({
         })}
       </div>
       {earlyAdopter ? (
-        <p className="text-xs text-[#e53935]">
-          {t(settings.language, "pricing.earlyAdopterLimited").replace(
+        <p className="text-xs text-muted-foreground" data-testid="early-adopter-price">
+          {t(settings.language, "pricing.earlyAdopterPrice").replace(
             "{date}",
             EARLY_ADOPTER_END_LABEL,
           )}
@@ -232,19 +212,11 @@ export function PlansOverview({
           <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">Drive+</p>
           <p className="mt-3 text-2xl font-light">Every engine sound.</p>
           <PlanPrice
-            listAmount={drivePlus.listAmount}
             amount={drivePlus.amount}
             suffix={drivePlusSuffix}
             size={compact ? "compact" : "large"}
-            badge={drivePlus.badge}
           />
-          {drivePlus.badge ? (
-            <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-              {t(language, "pricing.earlyAdopterOff")
-                .replace("{percent}", drivePlus.badge.slice(1))
-                .replace("{date}", EARLY_ADOPTER_END_LABEL)}
-            </p>
-          ) : null}
+          <EarlyAdopterPriceLabel language={language} />
           <p className="mt-2 text-sm text-muted-foreground">
             {interval === "monthly"
               ? "Billed monthly. Cancel anytime."
@@ -273,19 +245,11 @@ export function PlansOverview({
           </div>
           <p className="mt-3 text-2xl font-light">Every music profile.</p>
           <PlanPrice
-            listAmount={music.listAmount}
             amount={music.amount}
             suffix={drivePlusSuffix}
             size={compact ? "compact" : "large"}
-            badge={music.badge}
           />
-          {music.badge ? (
-            <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-              {t(language, "pricing.earlyAdopterOff")
-                .replace("{percent}", music.badge.slice(1))
-                .replace("{date}", EARLY_ADOPTER_END_LABEL)}
-            </p>
-          ) : null}
+          <EarlyAdopterPriceLabel language={language} />
           {musicTrial ? (
             <p className="mt-2 text-sm text-muted-foreground">
               Start before {BLACK_FRIDAY_LABEL} and the first {MUSIC_TRIAL_MONTHS} months are free.
@@ -319,12 +283,11 @@ export function PlansOverview({
           </p>
           <p className="mt-3 text-2xl font-light">Every engine. Every song.</p>
           <PlanPrice
-            listAmount={unlimited.listAmount}
             amount={unlimited.amount}
             suffix={drivePlusSuffix}
             size={compact ? "compact" : "large"}
-            badge={unlimited.badge}
           />
+          <EarlyAdopterPriceLabel language={language} />
           <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
             Drive+ and Drive the Music together
           </p>
@@ -348,17 +311,11 @@ export function PlansOverview({
           </p>
           <p className="mt-3 text-2xl font-light">{t(language, "pricing.lifetimeTagline")}</p>
           <PlanPrice
-            listAmount={lifetime.listAmount}
             amount={lifetime.amount}
             suffix={t(language, "pricing.lifetimeOnce")}
             size={compact ? "compact" : "large"}
-            badge={lifetime.badge}
           />
-          {lifetime.badge ? (
-            <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-              {t(language, "pricing.lifetimeDiscount").replace("{date}", EARLY_ADOPTER_END_LABEL)}
-            </p>
-          ) : null}
+          <EarlyAdopterPriceLabel language={language} />
           <p className="mt-4 text-sm text-muted-foreground">
             {t(language, "pricing.lifetimeBody")}
           </p>

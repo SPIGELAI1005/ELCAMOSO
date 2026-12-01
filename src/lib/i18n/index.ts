@@ -85,9 +85,7 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "pricing.lifetimeLabel": "Lifetime",
     "pricing.lifetimeTagline": "Pay once. Drive+ and Drive the Music forever.",
     "pricing.lifetimeOnce": "once",
-    "pricing.lifetimeDiscount": "14% off for early adopters until {date}",
-    "pricing.earlyAdopterLimited": "Limited offer for early adopters until {date}.",
-    "pricing.earlyAdopterOff": "{percent} off for early adopters until {date}",
+    "pricing.earlyAdopterPrice": "Early-adopter price until {date}",
     "pricing.lifetimeBody":
       "Both packages: every engine sound and every music profile, with no subscription and no renewals.",
     "pricing.lifetimeCta": "Lifetime · €59.67 once",
@@ -170,9 +168,7 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "pricing.lifetimeLabel": "Lifetime",
     "pricing.lifetimeTagline": "Einmal zahlen. Drive+ und Drive the Music für immer.",
     "pricing.lifetimeOnce": "einmalig",
-    "pricing.lifetimeDiscount": "14 % Rabatt für Early Adopter bis {date}",
-    "pricing.earlyAdopterLimited": "Befristetes Angebot für Early Adopter bis {date}.",
-    "pricing.earlyAdopterOff": "{percent} Rabatt für Early Adopter bis {date}",
+    "pricing.earlyAdopterPrice": "Early-Adopter-Preis bis {date}",
     "pricing.lifetimeBody":
       "Beide Pakete: alle Motor-Sounds und alle Musikprofile, ohne Abo und ohne Verlängerung.",
     "pricing.lifetimeCta": "Lifetime · €59.67 einmalig",
@@ -256,9 +252,7 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "pricing.lifetimeLabel": "Lifetime",
     "pricing.lifetimeTagline": "Platesti o data. Drive+ si Drive the Music pentru totdeauna.",
     "pricing.lifetimeOnce": "o singura data",
-    "pricing.lifetimeDiscount": "14% reducere pentru early adopters până pe {date}",
-    "pricing.earlyAdopterLimited": "Ofertă limitată pentru early adopters până pe {date}.",
-    "pricing.earlyAdopterOff": "{percent} reducere pentru early adopters până pe {date}",
+    "pricing.earlyAdopterPrice": "Preț early adopter până la {date}",
     "pricing.lifetimeBody":
       "Ambele pachete: toate sunetele de motor si toate profilurile muzicale, fara abonament si fara reinnoiri.",
     "pricing.lifetimeCta": "Lifetime · €59.67 o singura data",
