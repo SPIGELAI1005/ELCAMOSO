@@ -63,7 +63,6 @@ function EarlyAccessBanner() {
   return (
     <aside
       className="mx-auto w-full max-w-2xl px-6 pt-10 sm:px-10"
-      role="status"
       data-testid="early-access-banner"
     >
       <div className="rounded-2xl border border-border bg-muted/40 px-5 py-5 sm:px-6 sm:py-6">

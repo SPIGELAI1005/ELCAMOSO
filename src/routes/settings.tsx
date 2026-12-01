@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createSeoHeadFromPath } from "@/lib/seo";
 import { useSettings } from "@/lib/drive/useSettings";
+import { AccountPrivacyControls } from "@/components/AccountPrivacyControls";
 import {
   clearStoredSettings,
   exportSettingsFile,
@@ -905,6 +906,10 @@ function PrivacyWorkspace({
           Speed and motion data are processed on this device. ELCAMOSO does not upload your driving
           route in this MVP.
         </p>
+      </Block>
+
+      <Block title="Your data">
+        <AccountPrivacyControls />
       </Block>
     </div>
   );

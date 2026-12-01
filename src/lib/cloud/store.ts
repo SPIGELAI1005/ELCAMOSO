@@ -29,6 +29,10 @@ export function readCloud(accountId: string): CloudDocument | null {
   return memory.get(accountId) ?? null;
 }
 
+export function deleteCloud(accountId: string): void {
+  memory.delete(accountId);
+}
+
 export function coachCopy(aggregates: TraceAggregates): { summary: string; suggestion: string } {
   const kmh = Math.round(aggregates.meanSpeedMps * 3.6);
   const peak = Math.round(aggregates.maxSpeedMps * 3.6);

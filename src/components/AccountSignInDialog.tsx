@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 
 import { ElcamosoMark } from "@/components/ElcamosoLogo";
 import {
@@ -14,7 +15,8 @@ import { useAccount } from "@/lib/account/AccountProvider";
 import { sanitizeReturnTo } from "@/lib/account/return-to";
 import { useReducedMotion } from "@/lib/drive/useReducedMotion";
 import { useSettings } from "@/lib/drive/useSettings";
-import { t } from "@/lib/i18n";
+import { t, type Locale } from "@/lib/i18n";
+import { TurnstileField } from "@/components/TurnstileField";
 import {
   Dialog,
   DialogContent,
@@ -66,6 +68,10 @@ export function AccountSignInDialog({
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const termsFieldId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -77,6 +83,7 @@ export function AccountSignInDialog({
         setGoogleAvailable(google.available);
         setOtpAvailable(otp.available);
         setResendCooldownSeconds(otp.resendCooldownSeconds);
+        setTurnstileSiteKey(otp.turnstileSiteKey ?? google.turnstileSiteKey ?? null);
       } catch {
         if (!cancelled) {
           setGoogleAvailable(false);
@@ -100,6 +107,8 @@ export function AccountSignInDialog({
       setCode("");
       setResendIn(0);
       setAgeConfirmed(false);
+      setTermsAccepted(false);
+      setTurnstileToken("");
     }
   }, [open]);
 
@@ -117,10 +126,20 @@ export function AccountSignInDialog({
     }
   }, [open, step]);
 
-  function requireAgeConfirmation(): boolean {
-    if (ageConfirmed) return true;
-    setError(t(settings.language, "account.ageRequired"));
-    return false;
+  function requireSignupConsents(): boolean {
+    if (!ageConfirmed) {
+      setError(t(settings.language, "account.ageRequired"));
+      return false;
+    }
+    if (!termsAccepted) {
+      setError(t(settings.language, "account.termsRequired"));
+      return false;
+    }
+    if (turnstileSiteKey && !turnstileToken) {
+      setError(t(settings.language, "account.turnstileRequired"));
+      return false;
+    }
+    return true;
   }
 
   async function sendOtp(nextEmail: string) {
@@ -135,6 +154,8 @@ export function AccountSignInDialog({
           returnTo,
           clientKey: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 80) : null,
           ageConfirmed,
+          termsAccepted,
+          turnstileToken: turnstileToken || null,
         },
       });
       setMessage(result.message);
@@ -169,7 +190,7 @@ export function AccountSignInDialog({
 
   async function handleEmailSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!requireAgeConfirmation()) return;
+    if (!requireSignupConsents()) return;
     if (otpAvailable) {
       await sendOtp(email);
       return;
@@ -183,7 +204,7 @@ export function AccountSignInDialog({
     setError(null);
     try {
       const result = await verifyEmailOtpFn({
-        data: { email, code, returnTo, ageConfirmed },
+        data: { email, code, returnTo, ageConfirmed, termsAccepted },
       });
       saveSession({
         userId: result.userId,
@@ -212,7 +233,7 @@ export function AccountSignInDialog({
   }
 
   async function handleGoogleSignIn() {
-    if (!requireAgeConfirmation()) return;
+    if (!requireSignupConsents()) return;
     setGoogleBusy(true);
     setError(null);
     setMessage(null);
@@ -228,6 +249,8 @@ export function AccountSignInDialog({
       const start = new URL("/auth/account/google/start", window.location.origin);
       start.searchParams.set("returnTo", sanitizeReturnTo(returnTo));
       if (ageConfirmed) start.searchParams.set("ageConfirmed", "1");
+      if (termsAccepted) start.searchParams.set("termsAccepted", "1");
+      if (turnstileToken) start.searchParams.set("turnstileToken", turnstileToken);
       window.location.assign(start.toString());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start Google sign-in.");
@@ -258,7 +281,7 @@ export function AccountSignInDialog({
               reducedMotion={reducedMotion}
               className="h-16 w-auto text-foreground sm:h-[4.5rem]"
             />
-            <p className="mt-5 text-[10px] tracking-[0.32em] text-muted-foreground uppercase">
+            <p className="mt-5 text-[11px] tracking-[0.32em] text-foreground/80 uppercase">
               E L C A M O S O
             </p>
             <DialogHeader className="mt-5 space-y-2">
@@ -277,7 +300,7 @@ export function AccountSignInDialog({
         <div className="space-y-5 px-6 py-6">
           {step === "email" ? (
             <>
-              <label htmlFor={ageFieldId} className="flex items-start gap-3 text-sm leading-relaxed text-muted-foreground">
+              <label htmlFor={ageFieldId} className="flex items-start gap-3 text-sm leading-relaxed text-foreground/85">
                 <input
                   id={ageFieldId}
                   type="checkbox"
@@ -287,11 +310,29 @@ export function AccountSignInDialog({
                 />
                 <span>
                   {t(settings.language, "account.ageConfirm")}
-                  <span className="mt-1 block text-[11px] text-muted-foreground">
+                  <span className="mt-1 block text-[11px] text-foreground/75">
                     {t(settings.language, "account.ageConfirmHint")}
                   </span>
                 </span>
               </label>
+              <label htmlFor={termsFieldId} className="flex items-start gap-3 text-sm leading-relaxed text-foreground/85">
+                <input
+                  id={termsFieldId}
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-border"
+                />
+                <span>
+                  <TermsAcceptCopy language={settings.language} />
+                  <span className="mt-1 block text-[11px] text-foreground/75">
+                    {t(settings.language, "account.termsConfirmHint")}
+                  </span>
+                </span>
+              </label>
+              {turnstileSiteKey ? (
+                <TurnstileField siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
+              ) : null}
               {googleAvailable ? (
                 <div className="space-y-4">
                   <button
@@ -305,7 +346,7 @@ export function AccountSignInDialog({
                   </button>
                   <div className="flex items-center gap-3">
                     <div className="h-px flex-1 bg-border" />
-                    <p className="text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
+                    <p className="text-[11px] tracking-[0.22em] text-foreground/80 uppercase">
                       or email
                     </p>
                     <div className="h-px flex-1 bg-border" />
@@ -315,7 +356,7 @@ export function AccountSignInDialog({
 
               <form onSubmit={(event) => void handleEmailSubmit(event)} className="space-y-4">
                 <label htmlFor={emailFieldId} className="block space-y-2">
-                  <span className="text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
+                  <span className="text-[11px] tracking-[0.22em] text-foreground/80 uppercase">
                     Email
                   </span>
                   <input
@@ -363,7 +404,7 @@ export function AccountSignInDialog({
               </button>
 
               <label htmlFor={codeFieldId} className="block space-y-2">
-                <span className="text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
+                <span className="text-[11px] tracking-[0.22em] text-foreground/80 uppercase">
                   Six-digit code
                 </span>
                 <input
@@ -431,6 +472,27 @@ export function AccountSignInDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+
+function TermsAcceptCopy({ language }: { language: Locale }) {
+  const terms = (
+    <Link to="/legal/terms" className="underline underline-offset-2">
+      {language.startsWith("de") ? "Nutzungsbedingungen" : language.startsWith("ro") ? "Termenii de utilizare" : "Terms of Use"}
+    </Link>
+  );
+  const privacy = (
+    <Link to="/legal/privacy" className="underline underline-offset-2">
+      {language.startsWith("de") ? "Datenschutzerklärung" : language.startsWith("ro") ? "Politica de confidențialitate" : "Privacy Policy"}
+    </Link>
+  );
+  if (language.startsWith("de")) {
+    return <>Ich akzeptiere die {terms} und die {privacy}.</>;
+  }
+  if (language.startsWith("ro")) {
+    return <>Accept {terms} și {privacy}.</>;
+  }
+  return <>I accept the {terms} and the {privacy}.</>;
 }
 
 function GoogleMark() {

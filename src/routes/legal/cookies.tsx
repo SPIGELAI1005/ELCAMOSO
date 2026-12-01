@@ -28,9 +28,18 @@ function Cookies() {
 
       <LegalSection title="2. Essential storage (always needed)">
         <ul className="list-disc space-y-2 pl-5">
-          <li>App settings, selected Sound Profile, volume and tuning</li>
+          <li>App settings, selected Sound Profile, volume and tuning (localStorage / IndexedDB)</li>
           <li>Garage / custom sounds and playlists kept on this device</li>
-          <li>Onboarding and cookie-consent preference flags</li>
+          <li>Onboarding and cookie-consent preference flags (localStorage)</li>
+          <li>
+            Signed-in account session: the HttpOnly cookie <code>elcamoso_account_session</code>{" "}
+            (Secure in production, SameSite=Lax, 30 days). It keeps you signed in and is not
+            readable by page scripts.
+          </li>
+          <li>
+            Google sign-in: a short-lived HttpOnly cookie <code>elcamoso_google_oauth</code>{" "}
+            (about 10 minutes) used only during the Google redirect.
+          </li>
           <li>Optional service worker / PWA cache for offline shell assets</li>
         </ul>
         <p>

@@ -16,6 +16,7 @@ import {
   profileHeroImageAlt,
   profileHeroImageSrc,
 } from "@/lib/sound/profile-hero-image";
+import { AiGeneratedCaption } from "@/components/AiGeneratedCaption";
 import { cn } from "@/lib/utils";
 
 /** Curated hero stills linked to sound profile ids (no-branding assets). */
@@ -88,6 +89,7 @@ export function HeroSoundBackdrop({ phase, reducedMotion, className }: HeroSound
   }, [index]);
 
   return (
+    <>
     <div
       className={cn(
         "pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-background",
@@ -125,11 +127,13 @@ export function HeroSoundBackdrop({ phase, reducedMotion, className }: HeroSound
       })}
 
       {/* Dim + vignette so logo, tagline, and CTAs stay readable. */}
-      <div className="absolute inset-0 z-[4] bg-background/40 sm:bg-background/45 md:bg-background/40" />
-      <div className="absolute inset-0 z-[4] bg-gradient-to-b from-background/75 via-background/20 to-background/90 sm:from-background/70" />
+      <div className="absolute inset-0 z-[4] bg-background/48 sm:bg-background/52 md:bg-background/48" />
+      <div className="absolute inset-0 z-[4] bg-gradient-to-b from-background/80 via-background/25 to-background/90 sm:from-background/75" />
       {/* Phone: stronger fade over the Start Drive band so vehicle detail does not collide with the CTA. */}
       <div className="absolute inset-x-0 bottom-0 z-[4] h-[38%] bg-gradient-to-t from-background via-background/85 to-transparent sm:hidden" />
       <div className="absolute inset-0 z-[4] bg-[radial-gradient(ellipse_at_center,transparent_8%,oklch(0_0_0_/_40%)_68%,oklch(0_0_0_/_78%)_100%)]" />
     </div>
+    <AiGeneratedCaption />
+    </>
   );
 }

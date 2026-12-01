@@ -400,6 +400,7 @@ function DriveScreen() {
 
   return (
     <main className="relative flex min-h-screen flex-col px-6 pt-6 pb-10 sm:px-10">
+      <h1 className="sr-only">Drive</h1>
       {status === "idle" ? (
         <FoundersBanner
           compact

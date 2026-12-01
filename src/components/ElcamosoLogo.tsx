@@ -275,6 +275,7 @@ export const ElcamosoWordmark = forwardRef<
     <span
       ref={ref}
       className={cn("wordmark wordmark-lockup", className)}
+      role={ariaHidden ? undefined : "img"}
       aria-label={ariaHidden ? undefined : "ELCAMOSO"}
       aria-hidden={ariaHidden ? true : undefined}
     >

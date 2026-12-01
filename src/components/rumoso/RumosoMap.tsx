@@ -47,9 +47,9 @@ export function RumosoMap({ points, follow = true, className, fitRoute }: Rumoso
       started = true;
       void import("maplibre-gl").then((mod) => {
         if (cancelled || !containerRef.current) return;
-        const maplibregl = mod.default;
+        const maplibregl = "Map" in mod ? mod : (mod as { default: typeof mod }).default;
         const last = pointsRef.current[pointsRef.current.length - 1];
-        map = new maplibregl.Map({
+        const instance = new maplibregl.Map({
           container: containerRef.current,
           style: STYLE,
           center: last ? [last.lon, last.lat] : [11.5913, 48.1645],
@@ -57,12 +57,13 @@ export function RumosoMap({ points, follow = true, className, fitRoute }: Rumoso
           attributionControl: { compact: true },
           pitchWithRotate: false,
         });
-        mapRef.current = map;
+        map = instance;
+        mapRef.current = instance;
         // Pinch-to-zoom is enough on a phone; keep +/- on wider screens, away from the legend.
         if (window.matchMedia("(min-width: 768px)").matches) {
-          map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+          instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
         }
-        attach(map);
+        attach(instance);
         const collapseAttribution = () => {
           const el = map?.getContainer().querySelector(".maplibregl-ctrl-attrib");
           if (!el) return;
@@ -73,9 +74,9 @@ export function RumosoMap({ points, follow = true, className, fitRoute }: Rumoso
         // MapLibre 5 expands compact attribution on init (and again when style
         // attributions arrive). Collapse to the "i" button after load; retries
         // cover the late attribution update. After that, a tap on "i" stays open.
-        map.once("idle", collapseAttribution);
+        instance.once("idle", collapseAttribution);
         attribTimers.push(window.setTimeout(collapseAttribution, 400), window.setTimeout(collapseAttribution, 1600));
-        map.on("load", () => {
+        instance.on("load", () => {
           if (cancelled || !map) return;
           map.resize();
           map.addSource("rumoso-route", {

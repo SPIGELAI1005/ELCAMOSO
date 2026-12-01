@@ -58,7 +58,7 @@ export function FindSoundPanel({ className = "", onSelect }: Props) {
         Find a sound
       </h2>
       <p className="mt-3 text-sm text-muted-foreground">
-        Describe a feel. We suggest Sound Profiles you can Listen to right away.
+        Describe a feel. We suggest Sound Profiles you can Listen to right away. An optional cloud helper may use an AI model to refine matches.
       </p>
       <label htmlFor="find-sound-prompt" className="sr-only">
         Describe the sound you want
