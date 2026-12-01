@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { profileHeroImageAlt, profileHeroImageSrc } from "@/lib/sound/profile-hero-image";
+import { HeroPicture } from "@/components/HeroPicture";
+import {
+  heroOptimizedSources,
+  profileHeroImageAlt,
+  profileHeroImageSrc,
+} from "@/lib/sound/profile-hero-image";
 import { cn } from "@/lib/utils";
 
 /** Music-sound stills for the Symphony hero (same no-branding assets as the landing hero). */
@@ -50,19 +55,27 @@ export function SymphonyHeroBackdrop({
     return () => window.clearInterval(id);
   }, [slides.length]);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || slides.length < 2) return;
+    const next = slides[(index + 1) % slides.length];
+    if (!next) return;
+    const img = new Image();
+    img.src = heroOptimizedSources(next.src)?.webp ?? next.src;
+  }, [index, slides]);
+
   return (
     <div
       className={cn("pointer-events-none absolute inset-0 -z-10 overflow-hidden", className)}
       aria-hidden="true"
     >
       {slides.map((slide, i) => {
-        const near = i === index || i === (index + 1) % slides.length || i === 0;
+        const prev = (index - 1 + slides.length) % slides.length;
+        const near = i === index || i === prev;
         return near ? (
-          <img
+          <HeroPicture
             key={slide.id}
             src={slide.src}
             alt=""
-            decoding="async"
             loading={i === 0 ? "eager" : "lazy"}
             className={cn(
               "absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-[2000ms] ease-in-out",

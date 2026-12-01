@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { isDriveSpecialActive } from "@/lib/billing/drive-special";
+import { isFoundersPackPurchaseOpen } from "@/lib/founders/founders";
 import { createSeoHeadFromPath } from "@/lib/seo";
 import { ElcamosoMark } from "@/components/ElcamosoLogo";
 import {
@@ -17,6 +19,70 @@ interface FaqEntry {
   id: string;
   question: string;
   answer: React.ReactNode;
+}
+
+
+function FreeAccessSpecialCopy() {
+  if (!isDriveSpecialActive()) return null;
+  return (
+    <>
+      <p className="mt-3">
+        Until 27 November 2026 23:59 Europe/Berlin (Black Friday Special), Start Drive on the home
+        page opens American Muscle V8. Visitors without an account can play Midnight Dark Rave for
+        15 minutes a day (Berlin). Sign in to keep driving Midnight Dark Rave with no daily limit
+        until the end of Black Friday, and to use other Drive the Music sounds for 30 minutes a
+        day. After the offer, Start Drive on the home page leaves the current sound. Logged-out
+        visitors also keep the separate 7-minute guest trial on a small set of sounds.
+      </p>
+      <p className="mt-3">
+        The Cyber Monday Special follows directly after, from 28 November 2026 00:00 until 30
+        November 2026 23:59 Europe/Berlin, with the same conditions: Start Drive on the home page
+        opens American Muscle V8, Midnight Dark Rave is 15 minutes a day without an account and
+        unlimited when signed in, and signed-in drivers get other Drive the Music sounds for 30
+        minutes a day. Drive+ is not included. The Founders Pack and the 4-month Drive the Music
+        checkout deal also run until 30 November 2026 23:59 Europe/Berlin. See the{" "}
+        <Link
+          to="/legal/terms"
+          hash="cyber-monday-special"
+          className="text-foreground underline underline-offset-4"
+        >
+          Cyber Monday Special terms
+        </Link>
+        .
+      </p>
+    </>
+  );
+}
+
+function FoundersPackFaqAnswer() {
+  if (isFoundersPackPurchaseOpen()) {
+    return (
+      <>
+        <p>
+          The Founders Pack is a yearly Drive+ or yearly Drive the Music subscription until Cyber
+          Monday, 30.11.2026 23:59 Berlin. You get the package you buy, Drive Unlimited for 4 months
+          from purchase (then that package), and 4 sounds you choose that stay yours forever.
+          Founders can join the Founders Test Crew.
+        </p>
+        <p className="mt-3">
+          Buying yearly Drive+ or Drive the Music in that window makes you a Founder. The Black
+          Friday Special does not grant a free Founder seat. Existing Founders who signed in before
+          9 November 2026 23:59 Europe/Berlin keep Racing V10, American Muscle V8 and GT V8 forever
+          and Drive Unlimited until 27.05.2027 23:59 Europe/Berlin. Founders also receive the Black
+          Friday Special and the Cyber Monday Special while those offers run; Drive Unlimited
+          already includes Drive the Music without the 30-minute cap.
+        </p>
+      </>
+    );
+  }
+  return (
+    <p>
+      The Founders Pack offer ended on 30.11.2026. Existing Founders keep their perks, including
+      four sounds of their choice forever, and — if they signed in before 9 November 2026 23:59
+      Europe/Berlin — Racing V10, American Muscle V8 and GT V8 forever and Drive Unlimited until
+      27.05.2027 23:59 Europe/Berlin.
+    </p>
+  );
 }
 
 const FAQ_ENTRIES: FaqEntry[] = [
@@ -172,30 +238,8 @@ const FAQ_ENTRIES: FaqEntry[] = [
           </Link>{" "}
           page for current plans, free experiences, and availability.
         </p>
-        <p className="mt-3">
-          Until 27 November 2026 23:59 Europe/Berlin (Black Friday Special), Start Drive on the home
-          page opens American Muscle V8. Visitors without an account can play Midnight Dark Rave for
-          15 minutes a day (Berlin). Sign in to keep driving Midnight Dark Rave with no daily limit
-          until the end of Black Friday, and to use other Drive the Music sounds for 30 minutes a
-          day. After the offer, Start Drive on the home page leaves the current sound. Logged-out
-          visitors also keep the separate 7-minute guest trial on a small set of sounds.
-        </p>
-        <p className="mt-3">
-          The Cyber Monday Special follows directly after, from 28 November 2026 00:00 until 30
-          November 2026 23:59 Europe/Berlin, with the same conditions: Start Drive on the home page
-          opens American Muscle V8, Midnight Dark Rave is 15 minutes a day without an account and
-          unlimited when signed in, and signed-in drivers get other Drive the Music sounds for 30
-          minutes a day. Drive+ is not included. The Founders Pack and the 4-month Drive the Music
-          checkout deal also run until 30 November 2026 23:59 Europe/Berlin. See the{" "}
-          <Link
-            to="/legal/terms"
-            hash="cyber-monday-special"
-            className="text-foreground underline underline-offset-4"
-          >
-            Cyber Monday Special terms
-          </Link>
-          .
-        </p>
+        <FreeAccessSpecialCopy />
+
       </>
     ),
   },
@@ -233,24 +277,7 @@ const FAQ_ENTRIES: FaqEntry[] = [
   {
     id: "founders-pack",
     question: "What is the Founders Pack?",
-    answer: (
-      <>
-        <p>
-          The Founders Pack is a yearly Drive+ or yearly Drive the Music subscription until Cyber
-          Monday, 30.11.2026 23:59 Berlin. You get the package you buy, Drive Unlimited for 4 months
-          from purchase (then that package), and 4 sounds you choose that stay yours forever.
-          Founders can join the Founders Test Crew.
-        </p>
-        <p className="mt-3">
-          Buying yearly Drive+ or Drive the Music in that window makes you a Founder. The Black
-          Friday Special does not grant a free Founder seat. Existing Founders who signed in before
-          9 November 2026 23:59 Europe/Berlin keep Racing V10, American Muscle V8 and GT V8 forever
-          and Drive Unlimited until 27.05.2027 23:59 Europe/Berlin. Founders also receive the Black
-          Friday Special and the Cyber Monday Special while those offers run; Drive Unlimited
-          already includes Drive the Music without the 30-minute cap.
-        </p>
-      </>
-    ),
+    answer: <FoundersPackFaqAnswer />,
   },
   {
     id: "safety-vehicle",

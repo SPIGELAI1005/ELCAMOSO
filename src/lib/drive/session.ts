@@ -81,7 +81,8 @@ import {
   type TraceAggregates,
 } from "@/lib/drive/traces";
 import { summariseJourneyFromTrace, saveJourney, type JourneySummary } from "@/lib/journey";
-import { SoundEngine, type MeterReading } from "@/lib/sound/engine";
+import type { MeterReading, SoundEngine } from "@/lib/sound/engine";
+import { loadSoundEngine, prefetchSoundEngine } from "@/lib/sound/engine-load";
 import {
   DEFAULT_CALM_CABIN,
   DEFAULT_MATCH_VOLUME_TO_SPEED,
@@ -110,6 +111,8 @@ import { DEFAULT_LAYER_MIX, normalizeMix, type LayerMix } from "@/lib/sound/envi
 import type { SoundSnippet } from "@/lib/sound/snippets";
 import { reportAudioError } from "@/lib/telemetry/crashes";
 import { trackEvent } from "@/lib/telemetry/analytics";
+
+export { prefetchSoundEngine };
 
 /** Consumer-facing Drive status (technical detail stays on /debug). */
 export type DriveProductStatus =
@@ -1171,7 +1174,8 @@ class DriveSession {
         audio: true,
         ...(seed !== undefined ? { seed } : {}),
       });
-      this.engineB = new SoundEngine();
+      const Engine = await loadSoundEngine();
+      this.engineB = new Engine();
       await this.engineB.start(getProfile(profileB), {
         signature: false,
         environmentId: this.config.environmentId,
@@ -1205,7 +1209,8 @@ class DriveSession {
       this.ab = { a, b, active: "a" };
       this.config.profileId = a;
       await this.begin("ab", { signature: false });
-      this.engineB = new SoundEngine();
+      const Engine = await loadSoundEngine();
+      this.engineB = new Engine();
       await this.engineB.start(getProfile(b), {
         signature: false,
         environmentId: this.config.environmentId,
@@ -1430,7 +1435,8 @@ class DriveSession {
     }
     try {
       const profile = getProfile(this.config.profileId);
-      const engine = new SoundEngine();
+      const Engine = await loadSoundEngine();
+      const engine = new Engine();
       const primedContext = this.gestureAudioContext;
       this.gestureAudioContext = null;
       await engine.start(profile, {

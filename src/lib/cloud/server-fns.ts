@@ -1,18 +1,36 @@
 import { createServerFn } from "@tanstack/react-start";
-import { coachCopy, readCloud, upsertCloud, type CloudDocument } from "@/lib/cloud/store";
+import { loadGarageBoundToSession, syncGarageBoundToSession } from "@/lib/cloud/garage-access";
+import { coachCopy, type CloudDocument } from "@/lib/cloud/store";
 import { loadShare, saveShare, type TelemetryBatch } from "@/lib/telemetry/store";
 import { recipeFromPrompt, type SoundRecipe } from "@/lib/sound/recipes";
 import { findSoundsFromPrompt, type SoundMatch } from "@/lib/sound/find-sound";
 import type { TraceAggregates } from "@/lib/drive/traces";
 import type { CustomSound } from "@/lib/drive/settings";
 
+async function sessionGarageUserId(): Promise<string | null> {
+  const { getAccountSession, resolveSessionUserId } = await import("@/lib/account/auth-service");
+  const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
+  const token = tryResolveRequestSessionToken(null);
+  if (!token) return null;
+  const session = getAccountSession(token);
+  if (!session) return null;
+  return resolveSessionUserId(session);
+}
+
 export const syncGarageFn = createServerFn({ method: "POST" })
   .inputValidator((data: CloudDocument) => data)
-  .handler(({ data }) => upsertCloud(data));
+  .handler(async ({ data }) => {
+    const userId = await sessionGarageUserId();
+    // Unauthenticated: safe no-op. Ignore client accountId even when signed in.
+    return syncGarageBoundToSession(userId, data);
+  });
 
 export const loadGarageFn = createServerFn({ method: "POST" })
   .inputValidator((data: { accountId: string }) => data)
-  .handler(({ data }) => readCloud(data.accountId));
+  .handler(async ({ data }) => {
+    const userId = await sessionGarageUserId();
+    return loadGarageBoundToSession(userId, data.accountId);
+  });
 
 export const findSoundFn = createServerFn({ method: "POST" })
   .inputValidator((data: { prompt: string }) => data)

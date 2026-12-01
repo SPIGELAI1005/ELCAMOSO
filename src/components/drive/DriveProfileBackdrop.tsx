@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { HeroPicture } from "@/components/HeroPicture";
 import {
   driveGenreBackdropSrc,
   profileHeroImageAlt,
@@ -37,11 +38,10 @@ export function DriveProfileBackdrop({ profileId, className }: DriveProfileBackd
       )}
       aria-hidden="true"
     >
-      <img
+      <HeroPicture
         key={src}
         src={src}
         alt={alt}
-        decoding="async"
         className={cn(
           "absolute inset-0 h-full w-full object-center transition-opacity duration-700 ease-in-out",
           "object-contain px-2 sm:px-4 md:px-8 lg:px-10",

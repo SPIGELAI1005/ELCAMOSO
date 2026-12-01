@@ -25,7 +25,7 @@ import { useReducedMotion } from "@/lib/drive/useReducedMotion";
 import { getProfileGain } from "@/lib/drive/settings";
 import { useHaptics } from "@/lib/drive/useHaptics";
 import { useDriveSession } from "@/lib/drive/useDriveSession";
-import { getSession, type DriveProductStatus } from "@/lib/drive/session";
+import { getSession, prefetchSoundEngine, type DriveProductStatus } from "@/lib/drive/session";
 import type { DriveState } from "@/lib/drive/model";
 import { needsIntenseConfirm } from "@/lib/drive/safety";
 import { DriveSessionPanel } from "@/components/DriveSessionPanel";
@@ -144,6 +144,9 @@ function googleAuthMessage(code: string | undefined): string | null {
 }
 
 function DriveScreen() {
+  useEffect(() => {
+    void prefetchSoundEngine();
+  }, []);
   const {
     cockpit,
     debug,

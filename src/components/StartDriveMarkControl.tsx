@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ElcamosoMark, type HeroWavePhase } from "@/components/ElcamosoLogo";
-import { getSession } from "@/lib/drive/session";
+import { getSession, prefetchSoundEngine } from "@/lib/drive/session";
 import { useSettings } from "@/lib/drive/useSettings";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -86,6 +86,11 @@ export function StartDriveMarkControl({
     } catch {
       setHintSeen(false);
     }
+  }, []);
+
+  useEffect(() => {
+    // Prefetch the engine chunk on mount so Start Drive can prime audio immediately.
+    void prefetchSoundEngine();
   }, []);
 
   useEffect(() => {

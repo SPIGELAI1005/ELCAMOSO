@@ -9,8 +9,10 @@ import {
   MARK_WAVE_IN_DURATION_MS,
   type HeroWavePhase,
 } from "@/components/ElcamosoLogo";
+import { HeroPicture } from "@/components/HeroPicture";
 import {
   HERO_SOUND_SLIDESHOW_IDS,
+  heroOptimizedSources,
   profileHeroImageAlt,
   profileHeroImageSrc,
 } from "@/lib/sound/profile-hero-image";
@@ -80,8 +82,9 @@ export function HeroSoundBackdrop({ phase, reducedMotion, className }: HeroSound
     if (typeof window === "undefined" || HERO_SOUND_IMAGES.length < 2) return;
     const next = HERO_SOUND_IMAGES[(index + 1) % HERO_SOUND_IMAGES.length];
     if (!next) return;
+    const opt = heroOptimizedSources(next.src);
     const img = new Image();
-    img.src = next.src;
+    img.src = opt?.webp ?? next.src;
   }, [index]);
 
   return (
@@ -95,14 +98,14 @@ export function HeroSoundBackdrop({ phase, reducedMotion, className }: HeroSound
       {HERO_SOUND_IMAGES.map((slide, i) => {
         const isActive = i === index;
         const isOutgoing = i === prevIndex;
+        if (!isActive && !isOutgoing) return null;
         const show = visible && (isActive || isOutgoing);
 
         return (
-          <img
+          <HeroPicture
             key={slide.id}
             src={slide.src}
             alt={slide.alt}
-            decoding="async"
             fetchPriority={i === 0 ? "high" : "low"}
             className={cn(
               "hero-sound-frame absolute inset-0 h-full w-full",
