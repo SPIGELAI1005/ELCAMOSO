@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createSeoHeadFromPath } from "@/lib/seo";
 import { ElcamosoMark } from "@/components/ElcamosoLogo";
@@ -12,7 +12,7 @@ import {
 import { allProfiles, getProfile, type SoundProfile } from "@/lib/sound/profiles";
 import { useSettings } from "@/lib/drive/useSettings";
 import { useReducedMotion } from "@/lib/drive/useReducedMotion";
-import { getSession } from "@/lib/drive/session";
+import { getSession, prefetchSoundEngine } from "@/lib/drive/session";
 import { useSessionStore } from "@/lib/store/session-store";
 import { exportSoundPack, importSoundPack, getProfileGain } from "@/lib/drive/settings";
 import { needsIntenseConfirm } from "@/lib/drive/safety";
@@ -57,6 +57,9 @@ export const Route = createFileRoute("/sounds")({
 });
 
 function Sounds() {
+  useEffect(() => {
+    void prefetchSoundEngine();
+  }, []);
   const { settings, update } = useSettings();
   const access = useFeatureAccess();
   const { isAuthenticated, isAdmin } = useAccount();

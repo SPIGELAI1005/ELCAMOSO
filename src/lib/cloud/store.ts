@@ -9,6 +9,10 @@ export interface CloudDocument {
 
 const memory = new Map<string, CloudDocument>();
 
+export function resetCloudStore(): void {
+  memory.clear();
+}
+
 export function upsertCloud(doc: CloudDocument): CloudDocument {
   const prev = memory.get(doc.accountId);
   if (prev && prev.updatedAt > doc.updatedAt) return prev;

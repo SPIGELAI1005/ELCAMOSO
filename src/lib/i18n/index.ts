@@ -80,10 +80,14 @@ const STRINGS: Record<Locale, Record<string, string>> = {
       "Yearly Drive+ or Drive the Music: Drive Unlimited for 4 months, then your package",
     "pricing.founders.perk3": "Founders Test Crew: new features first",
     "pricing.founders.perk4": "Exclusive Crew perks to follow",
+    "pricing.founders.ended":
+      "The Founders Pack offer ended on 30.11.2026. Existing Founders keep their perks.",
     "pricing.lifetimeLabel": "Lifetime",
     "pricing.lifetimeTagline": "Pay once. Drive+ and Drive the Music forever.",
     "pricing.lifetimeOnce": "once",
-    "pricing.lifetimeDiscount": "14% off for early adopters",
+    "pricing.lifetimeDiscount": "14% off for early adopters until {date}",
+    "pricing.earlyAdopterLimited": "Limited offer for early adopters until {date}.",
+    "pricing.earlyAdopterOff": "{percent} off for early adopters until {date}",
     "pricing.lifetimeBody":
       "Both packages: every engine sound and every music profile, with no subscription and no renewals.",
     "pricing.lifetimeCta": "Lifetime · €59.67 once",
@@ -161,10 +165,14 @@ const STRINGS: Record<Locale, Record<string, string>> = {
       "Jährliches Drive+ oder Drive the Music: 4 Monate Drive Unlimited, dann dein Paket",
     "pricing.founders.perk3": "Founders Test Crew: neue Features zuerst",
     "pricing.founders.perk4": "Exklusive Crew-Vorteile folgen",
+    "pricing.founders.ended":
+      "Das Founders-Pack-Angebot endete am 30.11.2026. Bestehende Founder behalten ihre Vorteile.",
     "pricing.lifetimeLabel": "Lifetime",
     "pricing.lifetimeTagline": "Einmal zahlen. Drive+ und Drive the Music für immer.",
     "pricing.lifetimeOnce": "einmalig",
-    "pricing.lifetimeDiscount": "14 % Rabatt für Early Adopter",
+    "pricing.lifetimeDiscount": "14 % Rabatt für Early Adopter bis {date}",
+    "pricing.earlyAdopterLimited": "Befristetes Angebot für Early Adopter bis {date}.",
+    "pricing.earlyAdopterOff": "{percent} Rabatt für Early Adopter bis {date}",
     "pricing.lifetimeBody":
       "Beide Pakete: alle Motor-Sounds und alle Musikprofile, ohne Abo und ohne Verlängerung.",
     "pricing.lifetimeCta": "Lifetime · €59.67 einmalig",
@@ -243,10 +251,14 @@ const STRINGS: Record<Locale, Record<string, string>> = {
       "Drive+ sau Drive the Music anual: Drive Unlimited 4 luni, apoi pachetul tău",
     "pricing.founders.perk3": "Founders Test Crew: functii noi primele",
     "pricing.founders.perk4": "Beneficii exclusive Crew vor urma",
+    "pricing.founders.ended":
+      "Oferta Founders Pack s-a încheiat pe 30.11.2026. Founderii existenți își păstrează beneficiile.",
     "pricing.lifetimeLabel": "Lifetime",
     "pricing.lifetimeTagline": "Platesti o data. Drive+ si Drive the Music pentru totdeauna.",
     "pricing.lifetimeOnce": "o singura data",
-    "pricing.lifetimeDiscount": "14% reducere pentru early adopters",
+    "pricing.lifetimeDiscount": "14% reducere pentru early adopters până pe {date}",
+    "pricing.earlyAdopterLimited": "Ofertă limitată pentru early adopters până pe {date}.",
+    "pricing.earlyAdopterOff": "{percent} reducere pentru early adopters până pe {date}",
     "pricing.lifetimeBody":
       "Ambele pachete: toate sunetele de motor si toate profilurile muzicale, fara abonament si fara reinnoiri.",
     "pricing.lifetimeCta": "Lifetime · €59.67 o singura data",

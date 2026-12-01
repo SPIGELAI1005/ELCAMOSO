@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createSeoHeadFromPath } from "@/lib/seo";
+import { heroOptimizedSources, profileHeroImageSrc } from "@/lib/sound/profile-hero-image";
 import { FoundersBanner } from "@/components/FoundersBanner";
 import { DriveSpecialBanner } from "@/components/DriveSpecialBanner";
 import { HalloweenBanner } from "@/components/HalloweenBanner";
@@ -13,7 +14,22 @@ import { useReducedMotion } from "@/lib/drive/useReducedMotion";
 
 export const Route = createFileRoute("/")({
   component: Landing,
-  head: () => createSeoHeadFromPath("/"),
+  head: () => {
+    const head = createSeoHeadFromPath("/");
+    const first = heroOptimizedSources(profileHeroImageSrc("rocket-car"));
+    return {
+      ...head,
+      links: [
+        ...(head.links ?? []),
+        ...(first
+          ? [
+              { rel: "preload", as: "image", href: first.avif, type: "image/avif" },
+              { rel: "preload", as: "image", href: first.webp, type: "image/webp" },
+            ]
+          : []),
+      ],
+    };
+  },
 });
 
 function Landing() {

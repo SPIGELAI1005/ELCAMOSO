@@ -12,6 +12,7 @@ import {
   resolveStripePriceId,
 } from "@/lib/billing/stripe/config";
 import { getBillingPublicConfig } from "@/lib/billing/public-config";
+import { isFoundersPackPurchaseOpen } from "@/lib/founders/founders";
 
 const ENV_KEYS = [
   "STRIPE_SECRET_KEY",
@@ -175,7 +176,7 @@ describe("stripe config", () => {
     expect(publicConfig.plans.map((plan) => plan.id)).toEqual(
       COMMERCIAL_PLAN_IDS.filter((id) => id !== "founders_pack"),
     );
-    expect(publicConfig.foundersPackAvailable).toBe(true);
+    expect(publicConfig.foundersPackAvailable).toBe(isFoundersPackPurchaseOpen());
   });
 });
 

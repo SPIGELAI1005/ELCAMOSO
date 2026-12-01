@@ -1,3 +1,5 @@
+import { isMusicTrialOfferActive } from "@/lib/billing/black-friday";
+import { isEarlyAdopterOfferActive } from "@/lib/billing/plan-display";
 import type { SeoBreadcrumbItem } from "./types";
 import { absoluteSeoUrl, getSeoSiteOrigin, SEO_CONFIG } from "./config";
 
@@ -38,6 +40,69 @@ export function websiteJsonLd(): Record<string, unknown> {
   };
 }
 
+
+function paidSoftwareOffers(): Record<string, unknown>[] {
+  const url = absoluteSeoUrl("/pricing");
+  const instock = "https://schema.org/InStock";
+  const early = isEarlyAdopterOfferActive();
+  const until = early ? { priceValidUntil: "2027-02-28" } : {};
+  const musicDescription = isMusicTrialOfferActive()
+    ? "Yearly music package: every music profile and Auto DJ. Until 30.11.2026: 4 months free."
+    : "Yearly music package: every music profile and Auto DJ.";
+  return [
+    {
+      "@type": "Offer",
+      name: "Early access",
+      price: "0",
+      priceCurrency: "EUR",
+      description:
+        "Free with Racing V10, American Muscle V8, Dracula Carriage and Latino Fiesta.",
+      availability: instock,
+      url,
+    },
+    {
+      "@type": "Offer",
+      name: "Drive+",
+      price: "33.60",
+      priceCurrency: "EUR",
+      description: "Yearly engine sound package.",
+      availability: instock,
+      url,
+      ...until,
+    },
+    {
+      "@type": "Offer",
+      name: "Drive the Music",
+      price: "33.60",
+      priceCurrency: "EUR",
+      description: musicDescription,
+      availability: instock,
+      url,
+      ...until,
+    },
+    {
+      "@type": "Offer",
+      name: "Drive Unlimited",
+      price: "59.88",
+      priceCurrency: "EUR",
+      description: "Yearly package: Drive+ and Drive the Music together.",
+      availability: instock,
+      url,
+      ...until,
+    },
+    {
+      "@type": "Offer",
+      name: "Lifetime",
+      price: "59.67",
+      priceCurrency: "EUR",
+      description: "One-time Lifetime purchase: Drive+ and Drive the Music.",
+      availability: instock,
+      url,
+      ...until,
+    },
+  ];
+}
+
 export function softwareApplicationJsonLd(description: string): Record<string, unknown> {
   const origin = getSeoSiteOrigin();
   return {
@@ -50,60 +115,7 @@ export function softwareApplicationJsonLd(description: string): Record<string, u
     operatingSystem: "Web",
     url: origin,
     description,
-    offers: [
-      {
-        "@type": "Offer",
-        name: "Early access",
-        price: "0",
-        priceCurrency: "EUR",
-        description:
-          "Free with Racing V10, American Muscle V8, Dracula Carriage and Latino Fiesta. All purchases (Drive+, Drive the Music, Drive Unlimited, Lifetime) open 2026-11-09.",
-        availability: "https://schema.org/InStock",
-        url: absoluteSeoUrl("/pricing"),
-        validThrough: "2026-11-09",
-      },
-      {
-        "@type": "Offer",
-        name: "Drive+",
-        price: "33.60",
-        priceCurrency: "EUR",
-        description: "Yearly engine sound package. Opens on 2026-11-09.",
-        availability: "https://schema.org/PreOrder",
-        availabilityStarts: "2026-11-09",
-        url: absoluteSeoUrl("/pricing"),
-      },
-      {
-        "@type": "Offer",
-        name: "Drive the Music",
-        price: "33.60",
-        priceCurrency: "EUR",
-        description:
-          "Yearly music package: every music profile and Auto DJ. Until 30.11.2026: 4 months free. Opens on 2026-11-09.",
-        availability: "https://schema.org/PreOrder",
-        availabilityStarts: "2026-11-09",
-        url: absoluteSeoUrl("/pricing"),
-      },
-      {
-        "@type": "Offer",
-        name: "Drive Unlimited",
-        price: "59.88",
-        priceCurrency: "EUR",
-        description: "Yearly package: Drive+ and Drive the Music together. Opens on 2026-11-09.",
-        availability: "https://schema.org/PreOrder",
-        availabilityStarts: "2026-11-09",
-        url: absoluteSeoUrl("/pricing"),
-      },
-      {
-        "@type": "Offer",
-        name: "Lifetime",
-        price: "59.67",
-        priceCurrency: "EUR",
-        description: "One-time Lifetime purchase: Drive+ and Drive the Music. Opens on 2026-11-09.",
-        availability: "https://schema.org/PreOrder",
-        availabilityStarts: "2026-11-09",
-        url: absoluteSeoUrl("/pricing"),
-      },
-    ],
+    offers: paidSoftwareOffers(),
     applicationSubCategory: "Automotive entertainment",
     audience: {
       "@type": "Audience",

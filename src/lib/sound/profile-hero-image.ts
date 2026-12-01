@@ -190,3 +190,37 @@ export function driveGenreBackdropSrc(
   if (DEDICATED_HERO_PROFILES.has(profileId)) return null;
   return genreHeroImageSrc(choice);
 }
+
+/** All curated hero stills are this size. Optimized variants keep the same pixels (no crop). */
+export const HERO_IMAGE_WIDTH = 1672;
+export const HERO_IMAGE_HEIGHT = 941;
+
+/** Directory version for immutable cached WebP/AVIF copies. PNG URLs stay unchanged. */
+export const HERO_OPT_VERSION = "v1";
+
+export interface HeroOptimizedSources {
+  png: string;
+  webp: string;
+  avif: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Map a canonical `/hero/....png` URL to versioned WebP/AVIF siblings.
+ * Does not change which file a profile uses; PNG fallback stays at the same URL.
+ */
+export function heroOptimizedSources(pngSrc: string | null | undefined): HeroOptimizedSources | null {
+  if (!pngSrc || !pngSrc.startsWith("/hero/") || !pngSrc.endsWith(".png")) return null;
+  if (pngSrc.startsWith("/hero/opt/")) return null;
+  const rest = pngSrc.slice("/hero/".length, -".png".length);
+  const base = `/hero/opt/${HERO_OPT_VERSION}/${rest}`;
+  return {
+    png: pngSrc,
+    webp: `${base}.webp`,
+    avif: `${base}.avif`,
+    width: HERO_IMAGE_WIDTH,
+    height: HERO_IMAGE_HEIGHT,
+  };
+}
+

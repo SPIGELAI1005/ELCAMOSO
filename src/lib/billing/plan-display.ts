@@ -3,7 +3,21 @@ import type { CommercialPlanId } from "@/lib/billing/stripe/plans";
 /** Early adopter discount applied to displayed list prices (14%). */
 export const EARLY_ADOPTER_DISCOUNT_RATE = 0.14;
 
-/** Anchor list price for Free - shown struck through for early adopters. */
+/**
+ * End of the early-adopter display window (Europe/Berlin). After this instant,
+ * plan cards show only the charged price (no strikethrough). Checkout Stripe
+ * Price IDs are unchanged — the 14% list prices are display-only.
+ */
+export const EARLY_ADOPTER_END_ISO = "2027-02-28T23:59:59+01:00";
+export const EARLY_ADOPTER_END_MS = Date.parse(EARLY_ADOPTER_END_ISO);
+/** Short label used in EN/DE/RO pricing copy. */
+export const EARLY_ADOPTER_END_LABEL = "28.02.2027";
+
+export function isEarlyAdopterOfferActive(now: number = Date.now()): boolean {
+  return now <= EARLY_ADOPTER_END_MS;
+}
+
+/** Historical Free-plan list figure. Never show this as a strikethrough — Free is €0. */
 export const FREE_PLAN_LIST_CENTS = 114;
 
 /** Display amounts - keep in sync with Stripe Price configuration in the Dashboard. */
@@ -108,7 +122,8 @@ export const DRIVE_UNLIMITED_FEATURES = [
 
 export interface PlanPriceDisplay {
   amount: string;
-  listAmount: string;
+  /** Struck-through list price, only while the early-adopter window is open. */
+  listAmount?: string;
   /** Rounded discount vs. the struck-through price, e.g. "-15%". */
   badge?: string;
   cadence: string;
@@ -126,33 +141,36 @@ export function listPriceBeforeEarlyAdopterDiscount(discountedCents: number): nu
   return Math.round(discountedCents / (1 - EARLY_ADOPTER_DISCOUNT_RATE));
 }
 
-export function getFreePlanDisplay(): { amount: string; listAmount: string } {
-  return {
-    amount: formatEuroAmount(0),
-    listAmount: formatEuroAmount(FREE_PLAN_LIST_CENTS),
-  };
+export function getFreePlanDisplay(): { amount: string } {
+  return { amount: formatEuroAmount(0) };
 }
 
-export function getDrivePlusMonthlyDisplay(): PlanPriceDisplay {
+export function getDrivePlusMonthlyDisplay(now: number = Date.now()): PlanPriceDisplay {
   const { amountCents, listAmountCents } = DRIVE_PLUS_PRICING.monthly;
-  return {
-    amount: formatEuroAmount(amountCents),
-    listAmount: formatEuroAmount(listAmountCents),
-    badge: discountBadge(amountCents, listAmountCents),
-    cadence: "month",
-  };
+  return monthlyDisplay(amountCents, listAmountCents, now);
 }
 
-export function getDrivePlusYearlyDisplay(): PlanPriceDisplay {
+export function getDrivePlusYearlyDisplay(now: number = Date.now()): PlanPriceDisplay {
   const { amountCents, listAmountCents } = DRIVE_PLUS_PRICING.yearly;
-  return yearlyDisplay(amountCents, listAmountCents);
+  return yearlyDisplay(amountCents, listAmountCents, now);
 }
 
-function monthlyDisplay(amountCents: number, listCents: number): PlanPriceDisplay {
+function promoList(
+  amountCents: number,
+  listCents: number,
+  now: number,
+): { listAmount?: string; badge?: string } {
+  if (!isEarlyAdopterOfferActive(now)) return {};
   return {
-    amount: formatEuroAmount(amountCents),
     listAmount: formatEuroAmount(listCents),
     badge: discountBadge(amountCents, listCents),
+  };
+}
+
+function monthlyDisplay(amountCents: number, listCents: number, now: number = Date.now()): PlanPriceDisplay {
+  return {
+    amount: formatEuroAmount(amountCents),
+    ...promoList(amountCents, listCents, now),
     cadence: "month",
   };
 }
@@ -162,52 +180,61 @@ export function discountBadge(amountCents: number, listCents: number): string {
   return `-${Math.round((1 - amountCents / listCents) * 100)}%`;
 }
 
-function yearlyDisplay(amountCents: number, listCents: number): PlanPriceDisplay {
+function yearlyDisplay(amountCents: number, listCents: number, now: number = Date.now()): PlanPriceDisplay {
   return {
     amount: formatEuroAmount(amountCents),
-    listAmount: formatEuroAmount(listCents),
-    badge: discountBadge(amountCents, listCents),
+    ...promoList(amountCents, listCents, now),
     cadence: "year",
     equivalentMonthly: formatEuroAmount(Math.round(amountCents / 12)),
   };
 }
 
-export function getDriveUnlimitedYearlyDisplay(): PlanPriceDisplay {
+export function getDriveUnlimitedYearlyDisplay(now: number = Date.now()): PlanPriceDisplay {
   const { amountCents, listAmountCents } = DRIVE_UNLIMITED_PRICING.yearly;
-  return yearlyDisplay(amountCents, listAmountCents);
+  return yearlyDisplay(amountCents, listAmountCents, now);
 }
 
-export function getDriveUnlimitedDisplay(interval: BillingDisplayInterval): PlanPriceDisplay {
+export function getDriveUnlimitedDisplay(
+  interval: BillingDisplayInterval,
+  now: number = Date.now(),
+): PlanPriceDisplay {
   if (interval === "monthly") {
     const { amountCents, listAmountCents } = DRIVE_UNLIMITED_PRICING.monthly;
-    return monthlyDisplay(amountCents, listAmountCents);
+    return monthlyDisplay(amountCents, listAmountCents, now);
   }
-  return getDriveUnlimitedYearlyDisplay();
+  return getDriveUnlimitedYearlyDisplay(now);
 }
 
-export function getDrivePlusDisplay(interval: BillingDisplayInterval): PlanPriceDisplay {
-  return interval === "monthly" ? getDrivePlusMonthlyDisplay() : getDrivePlusYearlyDisplay();
+export function getDrivePlusDisplay(
+  interval: BillingDisplayInterval,
+  now: number = Date.now(),
+): PlanPriceDisplay {
+  return interval === "monthly" ? getDrivePlusMonthlyDisplay(now) : getDrivePlusYearlyDisplay(now);
 }
 
-export function getDriveMusicDisplay(interval: BillingDisplayInterval): PlanPriceDisplay {
+export function getDriveMusicDisplay(
+  interval: BillingDisplayInterval,
+  now: number = Date.now(),
+): PlanPriceDisplay {
   if (interval === "monthly") {
     const { amountCents, listAmountCents } = DRIVE_MUSIC_PRICING.monthly;
-    return monthlyDisplay(amountCents, listAmountCents);
+    return monthlyDisplay(amountCents, listAmountCents, now);
   }
-  return getDriveMusicYearlyDisplay();
+  return getDriveMusicYearlyDisplay(now);
 }
 
-export function getDriveMusicYearlyDisplay(): PlanPriceDisplay {
+export function getDriveMusicYearlyDisplay(now: number = Date.now()): PlanPriceDisplay {
   const { amountCents, listAmountCents } = DRIVE_MUSIC_PRICING.yearly;
-  return yearlyDisplay(amountCents, listAmountCents);
+  return yearlyDisplay(amountCents, listAmountCents, now);
 }
 
 /** One-time Drive+ Lifetime - same early adopter struck-through list price logic. */
-export function getDrivePlusLifetimeDisplay(): PlanPriceDisplay {
+export function getDrivePlusLifetimeDisplay(now: number = Date.now()): PlanPriceDisplay {
   const amountCents = DRIVE_PLUS_PRICING.lifetime.amountCents;
+  const listCents = listPriceBeforeEarlyAdopterDiscount(amountCents);
   return {
     amount: formatEuroAmount(amountCents),
-    listAmount: formatEuroAmount(listPriceBeforeEarlyAdopterDiscount(amountCents)),
+    ...promoList(amountCents, listCents, now),
     cadence: "once",
   };
 }

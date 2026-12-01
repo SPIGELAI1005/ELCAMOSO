@@ -24,6 +24,8 @@ import {
   getDrivePlusDisplay,
   getDrivePlusLifetimeDisplay,
   getFreePlanDisplay,
+  isEarlyAdopterOfferActive,
+  EARLY_ADOPTER_END_LABEL,
   type BillingDisplayInterval,
 } from "@/lib/billing/plan-display";
 import {
@@ -67,7 +69,7 @@ function PlanPrice({
   size = "large",
   badge,
 }: {
-  listAmount: string;
+  listAmount?: string | undefined;
   amount: string;
   suffix?: string;
   size?: "large" | "compact";
@@ -77,9 +79,11 @@ function PlanPrice({
   const priceClass = size === "compact" ? "text-2xl" : "text-3xl";
   const listClass = size === "compact" ? "text-lg" : "text-xl";
 
+  const showList = Boolean(listAmount && listAmount !== amount);
+
   return (
     <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <StrikethroughPrice amount={listAmount} className={listClass} />
+      {showList && listAmount ? <StrikethroughPrice amount={listAmount} className={listClass} /> : null}
       <p className={`font-light ${priceClass}`}>
         {amount}
         {suffix ? (
@@ -110,6 +114,8 @@ export function PlansBillingIntervalToggle({
   onChange: (value: BillingDisplayInterval) => void;
   className?: string;
 }) {
+  const { settings } = useSettings();
+  const earlyAdopter = isEarlyAdopterOfferActive();
   return (
     <div className={cn("flex flex-col items-end gap-2", className)}>
       <div
@@ -142,7 +148,14 @@ export function PlansBillingIntervalToggle({
           );
         })}
       </div>
-      <p className="text-xs text-[#e53935]">Limited offer for early adopters.</p>
+      {earlyAdopter ? (
+        <p className="text-xs text-[#e53935]">
+          {t(settings.language, "pricing.earlyAdopterLimited").replace(
+            "{date}",
+            EARLY_ADOPTER_END_LABEL,
+          )}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -202,14 +215,7 @@ export function PlansOverview({
         <div className={compact ? "py-8" : "border-b border-border py-12"}>
           <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">Free</p>
           <p className="mt-3 text-2xl font-light">Feel it.</p>
-          <PlanPrice
-            listAmount={free.listAmount}
-            amount={free.amount}
-            size={compact ? "compact" : "large"}
-          />
-          <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-            Discount for early adopters
-          </p>
+          <PlanPrice amount={free.amount} size={compact ? "compact" : "large"} />
           <ul className={`space-y-3 text-sm text-muted-foreground ${compact ? "mt-4" : "mt-8"}`}>
             {(compact ? FREE_PLAN_FEATURES.slice(0, 2) : FREE_PLAN_FEATURES).map((feature) => (
               <li key={feature}>{feature}</li>
@@ -232,9 +238,13 @@ export function PlansOverview({
             size={compact ? "compact" : "large"}
             badge={drivePlus.badge}
           />
-          <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-            {drivePlus.badge?.slice(1)} off for early adopters
-          </p>
+          {drivePlus.badge ? (
+            <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
+              {t(language, "pricing.earlyAdopterOff")
+                .replace("{percent}", drivePlus.badge.slice(1))
+                .replace("{date}", EARLY_ADOPTER_END_LABEL)}
+            </p>
+          ) : null}
           <p className="mt-2 text-sm text-muted-foreground">
             {interval === "monthly"
               ? "Billed monthly. Cancel anytime."
@@ -269,9 +279,13 @@ export function PlansOverview({
             size={compact ? "compact" : "large"}
             badge={music.badge}
           />
-          <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-            {music.badge?.slice(1)} off for early adopters
-          </p>
+          {music.badge ? (
+            <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
+              {t(language, "pricing.earlyAdopterOff")
+                .replace("{percent}", music.badge.slice(1))
+                .replace("{date}", EARLY_ADOPTER_END_LABEL)}
+            </p>
+          ) : null}
           {musicTrial ? (
             <p className="mt-2 text-sm text-muted-foreground">
               Start before {BLACK_FRIDAY_LABEL} and the first {MUSIC_TRIAL_MONTHS} months are free.
@@ -338,11 +352,13 @@ export function PlansOverview({
             amount={lifetime.amount}
             suffix={t(language, "pricing.lifetimeOnce")}
             size={compact ? "compact" : "large"}
-            badge="-14%"
+            badge={lifetime.badge}
           />
-          <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
-            {t(language, "pricing.lifetimeDiscount")}
-          </p>
+          {lifetime.badge ? (
+            <p className="mt-2 text-xs tracking-[0.12em] text-muted-foreground uppercase">
+              {t(language, "pricing.lifetimeDiscount").replace("{date}", EARLY_ADOPTER_END_LABEL)}
+            </p>
+          ) : null}
           <p className="mt-4 text-sm text-muted-foreground">
             {t(language, "pricing.lifetimeBody")}
           </p>

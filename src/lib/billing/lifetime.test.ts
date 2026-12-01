@@ -99,9 +99,20 @@ afterEach(() => {
 
 describe("Drive+ Lifetime display", () => {
   it("shows €59.67 once with the early adopter struck-through list price", () => {
-    const d = getDrivePlusLifetimeDisplay();
+    const during = Date.parse("2026-12-01T12:00:00+01:00");
+    const d = getDrivePlusLifetimeDisplay(during);
     expect(d.amount).toBe("€59.67");
     expect(d.listAmount).toBe("€69.38");
+    expect(d.cadence).toBe("once");
+    expect(d.badge).toBe("-14%");
+  });
+
+  it("shows only the charged Lifetime price after the early-adopter window", () => {
+    const after = Date.parse("2027-03-01T00:00:00+01:00");
+    const d = getDrivePlusLifetimeDisplay(after);
+    expect(d.amount).toBe("€59.67");
+    expect(d.listAmount).toBeUndefined();
+    expect(d.badge).toBeUndefined();
     expect(d.cadence).toBe("once");
   });
 
