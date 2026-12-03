@@ -10,16 +10,17 @@ No Real-ESRGAN/waifu2x pass was used: the source was already the target resoluti
 
 ## Street-call one-shots
 
-**TEST ONLY — do not merge or ship as-is.** The runtime files
-`public/sample-packs/caravan-carriage/fiare-vechi-{woman,man}.m4a` are currently
-cuts from George’s Suno song “Fiare Vechi Luam”
-(https://suno.com/s/vVWzRwhQvHSreHOw), made on the **free plan**. Suno’s help
-article [If I subscribe, do I get rights for the songs I made before
-subscribing?](https://help.suno.com/en/articles/2425729) says: “Subscribing to
-a Pro or Premier plan does not give you retroactive commercial use licensing
-for the songs made with a free plan by default.” If the cries are kept, they
-must be regenerated on a paid plan (same prompt, new download) or replaced
-with the Piper v2 fallback below.
+Runtime files `public/sample-packs/caravan-carriage/fiare-vechi-{woman,man}-pro.m4a`
+are cuts from George’s Suno Pro song “Fiare Vechi”
+(https://suno.com/s/MvPhIM4SdV2EY0rr, song id
+c870708e-1503-4b27-bd55-a95747900ac2). The earlier free-plan cuts
+(`fiare-vechi-{woman,man}.m4a`) are left in that folder unused. A pitched
+bed/drone under the vocals starts about 2.4 s into the source and remains
+under later phrases; a 0.7 s drone-only gap in the man's first take was
+cut out so the voice stays continuous. The clips have not been checked by ear. The profile stays
+admin-only until George has listened and approved a merge.
+
+The Piper v2 fallback below is kept here but is not used at runtime.
 
 Piper v2 fallback (CC0 Mihai, commercially listed), kept here:
 
@@ -43,6 +44,6 @@ Spectrogram + pitch-contour plots: `fiare-vechi-woman-contour.png` and `fiare-ve
 
 TTS may sound robotic, and the long held vowels are looped from short grains, so they may still not match a real street cry. These files have not been checked by ear.
 
-Runtime files (currently the Suno TEST-ONLY cuts): `public/sample-packs/caravan-carriage/fiare-vechi-woman.m4a` and `fiare-vechi-man.m4a`.
+Runtime files: `public/sample-packs/caravan-carriage/fiare-vechi-woman-pro.m4a` and `fiare-vechi-man-pro.m4a`.
 
 Listen-on-the-box previews (WAV + MP3, plus the v1 copies and contour plots) also live at `/workspace/elcamoso-pending-assets/caravan-carriage/`.
