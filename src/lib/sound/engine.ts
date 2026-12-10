@@ -5,6 +5,10 @@ import {
   createSleighBellsOverlay,
   type SleighBellsOverlay,
 } from "@/lib/sound/dsp/sleigh-bells-overlay";
+import {
+  createChristmasBellsOverlay,
+  type ChristmasBellsOverlay,
+} from "@/lib/sound/dsp/christmas-bells-recorded";
 import { createSleighRunner, type SleighRunner } from "@/lib/sound/dsp/sleigh-runner";
 import {
   PRIVATE_JET_AIRFIELD,
@@ -369,6 +373,7 @@ export class SoundEngine {
   private requestedProfile: SoundProfile | null = null;
   private siren: SirenOverlay | null = null;
   private sleighBells: SleighBellsOverlay | null = null;
+  private christmasBells: ChristmasBellsOverlay | null = null;
   private sleighRunner: SleighRunner | null = null;
   private jetAirfield: JetAirfield | null = null;
   private fusion: FusionSynth | null = null;
@@ -1357,6 +1362,11 @@ export class SoundEngine {
     return this.sleighRunner?.diagnostics() ?? null;
   }
 
+  /** Diagnostics/tests: Santa V8 Sleigh recorded Christmas bells (null for other sounds). */
+  christmasBellsDiagnostics(): ReturnType<ChristmasBellsOverlay["diagnostics"]> | null {
+    return this.christmasBells?.diagnostics() ?? null;
+  }
+
   /** Diagnostics/tests: Santa V8 Sleigh bells (null for other sounds). */
   sleighBellsDiagnostics(): ReturnType<SleighBellsOverlay["diagnostics"]> | null {
     return this.sleighBells?.diagnostics() ?? null;
@@ -1544,6 +1554,12 @@ export class SoundEngine {
     // Santa V8 Sleigh: bells into the cabin bus, like the siren (own random stream).
     if (this.overlayKind === "sleigh-bells" && this.accents) {
       this.sleighBells = createSleighBellsOverlay(ctx, this.cabinIn ?? this.accents);
+    }
+    // Santa V8 Sleigh only: extra recorded Christmas bells at random 6-15 s gaps (one-shots).
+    if (this.overlayKind === "sleigh-bells" && this.accents) {
+      const xmas = createChristmasBellsOverlay(ctx, this.cabinIn ?? this.accents);
+      this.christmasBells = xmas;
+      xmas.load().catch((error) => console.warn("[elcamoso] christmas bells unavailable", error));
     }
     // Santa Christmas Sleigh (own profile, not an alias): the same bells plus runners on snow.
     if (profile.id === SANTA_CHRISTMAS_SLEIGH_ID && this.accents) {
@@ -2276,6 +2292,7 @@ export class SoundEngine {
     }
     if (this.siren) this.siren.update(state, t);
     if (this.sleighBells) this.sleighBells.update(state, t);
+    if (this.christmasBells) this.christmasBells.update(state, t);
     if (this.sleighRunner) this.sleighRunner.update(state, t);
     if (this.jetAirfield) this.jetAirfield.update(state, t);
 
@@ -3085,6 +3102,8 @@ export class SoundEngine {
     this.siren = null;
     this.sleighBells?.dispose();
     this.sleighBells = null;
+    this.christmasBells?.dispose();
+    this.christmasBells = null;
     this.sleighRunner?.dispose();
     this.sleighRunner = null;
     this.jetAirfield?.dispose();

@@ -90,6 +90,13 @@ const AUDIO = [
   "/sample-packs/recorded/whinnies-v1/whinny_b.m4a",
   "/sample-packs/recorded/whinnies-v1/whinny_c.m4a",
   "/sample-packs/recorded/whinnies-v1/whinny_d.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/chime_a.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/chime_b.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/chime_c.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/chime_d.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/church_a.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/church_b.m4a",
+  "/sample-packs/recorded/xmas-bells-v1/handbell_a.m4a",
 ];
 const SHELL = [
   "/manifest.webmanifest",
