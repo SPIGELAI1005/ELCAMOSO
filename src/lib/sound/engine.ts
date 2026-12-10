@@ -1551,11 +1551,9 @@ export class SoundEngine {
       // Straight into the cabin bus (stable level, not tied to throttle or the user accents mix).
       this.siren = createSirenOverlay(ctx, this.cabinIn ?? this.accents);
     }
-    // Santa V8 Sleigh: bells into the cabin bus, like the siren (own random stream).
-    if (this.overlayKind === "sleigh-bells" && this.accents) {
-      this.sleighBells = createSleighBellsOverlay(ctx, this.cabinIn ?? this.accents);
-    }
-    // Santa V8 Sleigh only: extra recorded Christmas bells at random 6-15 s gaps (one-shots).
+    // Santa V8 Sleigh: recorded high jingle bells at random 6-15 s gaps, into the cabin bus like
+    // the siren (one-shot buffers, own random stream). The old synthesised bells are gone here;
+    // Santa Christmas Sleigh keeps its own (below).
     if (this.overlayKind === "sleigh-bells" && this.accents) {
       const xmas = createChristmasBellsOverlay(ctx, this.cabinIn ?? this.accents);
       this.christmasBells = xmas;

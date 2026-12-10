@@ -139,10 +139,10 @@ describe("Santa V8 Sleigh in the real engine", { timeout: 30000 }, () => {
     return engine;
   }
 
-  it("plays the plain Coyote V8 with the bells on top", async () => {
+  it("plays the plain Coyote V8 with the recorded jingle bells on top (no synthesised bells)", async () => {
     const engine = await started("santa-sleigh");
     expect(engine.getCoyoteDiagnostics()?.voicing).toBe("american-muscle-v8");
-    expect(engine.sleighBellsDiagnostics()?.connected).toBe(true);
+    expect(engine.sleighBellsDiagnostics()).toBeNull();
     expect(engine.sirenDiagnostics().active).toBe(false);
   });
 

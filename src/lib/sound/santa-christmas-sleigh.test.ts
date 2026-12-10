@@ -135,7 +135,8 @@ describe("Santa Christmas Sleigh in the real engine", { timeout: 30000 }, () => 
     expect(rom.sleighBellsDiagnostics()).toBeNull();
     const v8 = await started("santa-sleigh");
     expect(v8.sleighRunnerDiagnostics()).toBeNull();
-    expect(v8.sleighBellsDiagnostics()).not.toBeNull();
+    expect(v8.sleighBellsDiagnostics()).toBeNull(); // V8 Sleigh now has recorded jingle bells instead
+    expect(v8.christmasBellsDiagnostics()).not.toBeNull();
   });
 
   it("switching away removes the sleigh layers", async () => {
