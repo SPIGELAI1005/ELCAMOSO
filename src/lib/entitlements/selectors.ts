@@ -7,6 +7,12 @@ import {
 } from "@/lib/entitlements/catalog";
 import { canDriveProfileWithAccess } from "@/lib/entitlements/drive-profile-access";
 import { isChristmasSpecialProfile } from "@/lib/billing/christmas-special";
+import {
+  christmasGuestAllows,
+  christmasGuestGoverns,
+  getChristmasGuestState,
+  subscribeChristmasGuest,
+} from "@/lib/drive-special-cap/christmas-guest";
 import { isMusicPackageProfileId } from "@/lib/entitlements/plans";
 import {
   grantedProfileIdsDuringLiveDriveHold,
@@ -95,6 +101,12 @@ export function useFeatureAccess() {
     () => 0,
   );
   void specialCapVersion;
+  const christmasGuestVersion = useSyncExternalStore(
+    subscribeChristmasGuest,
+    () => getChristmasGuestState().version,
+    () => 0,
+  );
+  void christmasGuestVersion;
   const midnightRaveVersion = useSyncExternalStore(
     subscribeMidnightRaveGuest,
     () => getMidnightRaveGuestState().version,
@@ -102,6 +114,8 @@ export function useFeatureAccess() {
   );
   void midnightRaveVersion;
   const canDriveWithProfile = (profileId: string) => {
+    if (christmasGuestGoverns(profileId, signedIn))
+      return christmasGuestAllows(profileId, signedIn);
     if (midnightRaveGuestGoverns(profileId, signedIn))
       return midnightRaveGuestAllows(profileId, signedIn);
     if (guestTrialGoverns(profileId, signedIn)) return guestTrialAllows(profileId, signedIn);
@@ -114,6 +128,8 @@ export function useFeatureAccess() {
     Boolean(snapshot.driveSpecialCapApplies) && driveSpecialCapGoverns(profileId, capUser);
   const isMidnightRaveGuestGoverned = (profileId: string) =>
     midnightRaveGuestGoverns(profileId, signedIn);
+  const isChristmasGuestGoverned = (profileId: string) =>
+    christmasGuestGoverns(profileId, signedIn);
 
   const canPreviewProfile = (profileId: string) => isSoundProfilePreviewAllowed(profileId);
 
@@ -157,6 +173,7 @@ export function useFeatureAccess() {
     isGuestTrialGoverned,
     isDriveSpecialCapGoverned,
     isMidnightRaveGuestGoverned,
+    isChristmasGuestGoverned,
     canPreviewProfile,
     previewDurationForProfile,
     /** @deprecated Prefer canDriveWithProfile - preview vs drive semantics differ. */

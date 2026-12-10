@@ -362,17 +362,7 @@ function Sounds() {
                   className="mt-2 text-xs"
                   style={{ color: CHRISTMAS_RED_TEXT }}
                 >
-                  {isAuthenticated ? (
-                    christmasSoundsHint(settings.language, true)
-                  ) : (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => openMusicSignUp("santa-christmas-sleigh")}
-                    >
-                      {christmasSoundsHint(settings.language, false)}
-                    </button>
-                  )}
+                  {christmasSoundsHint(settings.language, isAuthenticated)}
                 </p>
               ) : null}
               {section === specialName ? (

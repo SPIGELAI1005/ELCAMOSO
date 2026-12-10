@@ -27,10 +27,11 @@ function FreeAccessSpecialCopy() {
   if (isChristmasSpecialActive()) {
     return (
       <p className="mt-3">
-        Christmas Special, until 25 December 2026 23:59 Europe/Berlin: signed-in drivers can use
-        Santa Christmas Sleigh, Snowmobile and Santa V8 Sleigh free for 30 minutes a day, shared
-        across the three sounds. The allowance resets at midnight Berlin time. Drive+ owners are not
-        limited. See the{" "}
+        Christmas Special, until 25 December 2026 23:59 Europe/Berlin: everyone, including visitors
+        without an account, can use Santa Christmas Sleigh, Snowmobile and Santa V8 Sleigh free for
+        30 minutes a day, shared across the three sounds (for visitors without an account the time
+        is counted on the device). The allowance resets at midnight Berlin time. Drive+ owners are
+        not limited. See the{" "}
         <Link
           to="/legal/terms"
           hash="christmas-special"

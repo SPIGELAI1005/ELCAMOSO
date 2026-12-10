@@ -275,12 +275,13 @@ function Terms() {
           Sleigh. Drive the Music and all other Drive+ sounds are not included.
         </p>
         <p>
-          A login (sign in or sign up) is required. During the offer, signed-in drivers may use
-          these three sounds for 30 minutes per calendar day per account, shared across the three
-          sounds. The daily allowance resets at midnight Europe/Berlin. Minutes do not carry over.
-          When the 30 minutes are used up, playback of these sounds stops for that day, and you can
-          keep driving the free sounds or get Drive+. Visitors without an account do not receive
-          the Christmas Special minutes and can still preview the sounds as usual.
+          No account is needed to try the offer. Visitors without an account may use these three
+          sounds for 30 minutes per calendar day per device; this time is counted on the device
+          itself (in the browser storage), not on a server. Signed-in drivers may use these three
+          sounds for 30 minutes per calendar day per account, shared across the three sounds; this
+          time is counted on our server. The daily allowance resets at midnight Europe/Berlin.
+          Minutes do not carry over. When the 30 minutes are used up, playback of these sounds
+          stops for that day, and you can keep driving the free sounds, sign up, or get Drive+.
         </p>
         <p>
           Paying users who already own Drive+ (including Founders with Drive Unlimited) are not

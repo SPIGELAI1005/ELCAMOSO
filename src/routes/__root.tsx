@@ -25,6 +25,7 @@ import { VercelAnalytics } from "@/components/VercelAnalytics";
 import { DynamicDriveSessionBridge } from "@/components/DynamicDriveSessionBridge";
 import { DynamicDriveTrialBridge } from "@/components/DynamicDriveTrialBridge";
 import { EntitlementEnforcer } from "@/components/EntitlementEnforcer";
+import { ChristmasGuestBridge } from "@/components/ChristmasGuestBridge";
 import { DriveSpecialCapBridge } from "@/components/DriveSpecialCapBridge";
 import { GuestTrialBridge } from "@/components/GuestTrialBridge";
 import { MidnightRaveGuestBridge } from "@/components/MidnightRaveGuestBridge";
@@ -193,6 +194,7 @@ function RootComponent() {
             <GuestTrialBridge />
             <MidnightRaveGuestBridge />
             <DriveSpecialCapBridge />
+            <ChristmasGuestBridge />
             <BlackFridayWelcomeModal />
             <DynamicDriveSessionBridge />
             <DynamicDriveTrialBridge />

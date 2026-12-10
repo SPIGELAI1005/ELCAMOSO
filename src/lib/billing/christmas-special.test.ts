@@ -117,15 +117,19 @@ describe("Christmas Special cap", () => {
     expect(snap.entitlements).not.toContain("all_sound_profiles");
   });
 
-  it("unlocks the three profiles for signed-in accounts in the window, then reverts", () => {
+  it("unlocks the three profiles for signed-in accounts and guests in the window, then reverts", () => {
     for (const id of CHRISTMAS_SPECIAL_PROFILE_IDS) {
       const d = resolveProfileDriveAccess(id, { user: user(), now: DURING });
       expect(d.allowed).toBe(true);
       expect(d.source).toBe("drive_special");
       expect(d.expiresAtUtc).toBe(CHRISTMAS_SPECIAL_END_MS);
       expect(resolveProfileDriveAccess(id, { user: user(), now: AFTER }).allowed).toBe(false);
+      // Guests may play too (30 min/day counted on the device).
       expect(
         resolveProfileDriveAccess(id, { user: user({ accountId: null }), now: DURING }).allowed,
+      ).toBe(true);
+      expect(
+        resolveProfileDriveAccess(id, { user: user({ accountId: null }), now: AFTER }).allowed,
       ).toBe(false);
     }
     expect(resolveProfileDriveAccess("tank", { user: user(), now: DURING }).allowed).toBe(false);
@@ -168,23 +172,25 @@ describe("Christmas Special server counter (shared 30 minutes)", () => {
 });
 
 describe("Christmas Special copy", () => {
-  it("has EN, DE and RO banner text with Sign up and terms, naming all three sounds", () => {
-    for (const lang of ["en", "de", "ro"]) {
+  it("has EN, DE and RO banner text with the terms link and no list of sound names", () => {
+    const expected = {
+      en: "Drive our special Christmas sounds free for 30 minutes a day, until 25 December.",
+      de: "Fahre unsere besonderen Weihnachtssounds gratis, 30 Minuten am Tag, bis 25. Dezember.",
+      ro: "Condu sunetele noastre speciale de Crăciun gratuit, 30 de minute pe zi, până pe 25 decembrie.",
+    } as const;
+    for (const lang of ["en", "de", "ro"] as const) {
       const c = christmasBannerText(lang);
-      expect(c.teaser).toContain("Santa Christmas Sleigh");
-      expect(c.teaser).toContain("Snowmobile");
-      expect(c.teaser).toContain("Santa V8 Sleigh");
-      expect(c.teaser).toContain("30");
-      expect(c.signup.length).toBeGreaterThan(0);
+      expect(c.teaser).toBe(expected[lang]);
+      for (const name of ["Santa Christmas Sleigh", "Snowmobile", "Santa V8 Sleigh"]) {
+        expect(c.teaser).not.toContain(name);
+      }
       expect(c.terms.length).toBeGreaterThan(0);
     }
-    expect(christmasBannerText("de").teaser).toContain("25. Dezember");
-    expect(christmasBannerText("ro").teaser).toContain("25 decembrie");
   });
 
   it("drive-special copy hooks follow the Christmas Special while it is open", () => {
-    expect(driveSpecialSignUpDescription("en", DURING)).toContain("Santa Christmas Sleigh");
-    expect(driveSpecialSignUpDescription("en", AFTER)).not.toContain("Santa Christmas Sleigh");
+    expect(driveSpecialSignUpDescription("en", DURING)).toContain("special Christmas sounds");
+    expect(driveSpecialSignUpDescription("en", AFTER)).not.toContain("special Christmas sounds");
     expect(driveSpecialCapCopy("en", DURING).pricingHash).toBe("drive-plus");
     expect(driveSpecialCapCopy("en", AFTER).pricingHash).toBeUndefined();
     const copy = christmasCapCopy("en", DURING);

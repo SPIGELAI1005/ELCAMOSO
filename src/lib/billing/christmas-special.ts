@@ -8,8 +8,10 @@
  * page) but is deliberately NOT one of DRIVE_SPECIAL_WINDOWS: those windows grant Drive the Music,
  * this one only unlocks the three profiles below. No entitlement, price, Stripe or DB change.
  *
- * Drive+ owners are never capped. Signed-out visitors get nothing from this special (same as the
- * earlier specials); they only see the banner and the sign-up prompt.
+ * Drive+ owners are never capped. Signed-out visitors (guests) also get the three sounds for
+ * 30 minutes per Berlin day, counted per device in localStorage only (christmas-guest.ts, no DB).
+ * A guest sees the Sign up prompt when they stop one of these sounds or when their 30 minutes run
+ * out; the banner itself has no Sign up button.
  *
  * Client-safe: pure date math. Standalone (no import from drive-special.ts) so drive-special.ts can
  * dispatch to it without an import cycle.
@@ -102,22 +104,21 @@ export function christmasCapGoverns(
 export function christmasBannerText(language: string | undefined) {
   const copy = {
     en: {
-      teaser:
-        "Drive Santa Christmas Sleigh, Snowmobile and Santa V8 Sleigh free for 30 minutes a day, until 25 December.",
+      teaser: "Drive our special Christmas sounds free for 30 minutes a day, until 25 December.",
       cta: "See the sounds",
       signup: "Sign up",
       terms: "See terms and conditions",
     },
     de: {
       teaser:
-        "Fahre Santa Christmas Sleigh, Snowmobile und Santa V8 Sleigh gratis, 30 Minuten am Tag, bis 25. Dezember.",
+        "Fahre unsere besonderen Weihnachtssounds gratis, 30 Minuten am Tag, bis 25. Dezember.",
       cta: "Zu den Sounds",
       signup: "Registrieren",
       terms: "Zu den Bedingungen",
     },
     ro: {
       teaser:
-        "Condu Santa Christmas Sleigh, Snowmobile și Santa V8 Sleigh gratuit, 30 de minute pe zi, până pe 25 decembrie.",
+        "Condu sunetele noastre speciale de Crăciun gratuit, 30 de minute pe zi, până pe 25 decembrie.",
       cta: "Vezi sunetele",
       signup: "Înregistrare",
       terms: "Vezi termenii și condițiile",
@@ -129,10 +130,10 @@ export function christmasBannerText(language: string | undefined) {
 export function christmasSignUpDescription(language: string | undefined): string {
   const lang = langKey(language);
   if (lang === "de")
-    return "Lege ein Konto an, um Santa Christmas Sleigh, Snowmobile und Santa V8 Sleigh bis zum 25. Dezember 2026 jeden Tag 30 Minuten gratis zu fahren.";
+    return "Lege ein Konto an, um unsere besonderen Weihnachtssounds bis zum 25. Dezember 2026 jeden Tag 30 Minuten gratis zu fahren.";
   if (lang === "ro")
-    return "Creează un cont ca să conduci Santa Christmas Sleigh, Snowmobile și Santa V8 Sleigh gratuit, 30 de minute pe zi, până pe 25 decembrie 2026.";
-  return "Create an account to drive Santa Christmas Sleigh, Snowmobile and Santa V8 Sleigh free for 30 minutes a day until 25 December 2026.";
+    return "Creează un cont ca să conduci sunetele noastre speciale de Crăciun gratuit, 30 de minute pe zi, până pe 25 decembrie 2026.";
+  return "Create an account to drive our special Christmas sounds free for 30 minutes a day until 25 December 2026.";
 }
 
 export function christmasSoundsHint(language: string | undefined, signedIn: boolean): string {
@@ -140,19 +141,17 @@ export function christmasSoundsHint(language: string | undefined, signedIn: bool
   const copy = {
     en: {
       signedIn: "Free for you: 30 minutes a day across these three sounds, until 25 December.",
-      signedOut:
-        "Sign up to drive these three sounds free for 30 minutes a day, until 25 December.",
+      signedOut: "Free to try: 30 minutes a day across these three sounds, until 25 December.",
     },
     de: {
       signedIn: "Gratis für dich: 30 Minuten am Tag für diese drei Sounds, bis 25. Dezember.",
-      signedOut:
-        "Registriere dich und fahre diese drei Sounds gratis, 30 Minuten am Tag, bis 25. Dezember.",
+      signedOut: "Gratis testen: 30 Minuten am Tag für diese drei Sounds, bis 25. Dezember.",
     },
     ro: {
       signedIn:
         "Gratuit pentru tine: 30 de minute pe zi pentru aceste trei sunete, până pe 25 decembrie.",
       signedOut:
-        "Înregistrează-te și condu aceste trei sunete gratuit, 30 de minute pe zi, până pe 25 decembrie.",
+        "Gratuit de încercat: 30 de minute pe zi pentru aceste trei sunete, până pe 25 decembrie.",
     },
   }[lang];
   return signedIn ? copy.signedIn : copy.signedOut;

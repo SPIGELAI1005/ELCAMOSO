@@ -277,13 +277,9 @@ export function resolveProfileDriveAccess(
     };
   }
 
-  // Christmas Special: the three promoted sounds for signed-in accounts (daily cap is overlaid
-  // client/server like the music specials).
-  if (
-    isChristmasSpecialProfile(profileId) &&
-    isChristmasSpecialActive(now) &&
-    input.user.accountId
-  ) {
+  // Christmas Special: the three promoted sounds, for signed-in accounts and for guests (the
+  // 30-minute daily cap is overlaid client-side for guests and client/server for signed-in).
+  if (isChristmasSpecialProfile(profileId) && isChristmasSpecialActive(now)) {
     return {
       allowed: true,
       source: "drive_special",
