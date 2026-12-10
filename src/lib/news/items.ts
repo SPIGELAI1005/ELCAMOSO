@@ -231,6 +231,18 @@ export const NEWS_ITEMS: NewsItem[] = [
       "Cyber Monday Special pe ELCAMOSO: de pe 28 noiembrie până pe 30 noiembrie 2026, 23:59, ora Berlinului. Aceleași condiții ca la Black Friday. Start Drive de pe prima pagină deschide American Muscle V8. Midnight Dark Rave: 15 minute pe zi fără cont, nelimitat cu autentificare. Autentifică-te pentru Drive the Music 30 de minute pe zi. Drive+ nu este inclus. Founders Pack și perioada de probă de 4 luni la Drive the Music țin și ele până pe 30 noiembrie 2026, 23:59, ora Berlinului.",
     link: { href: "/sounds", label: "See the sounds" },
   },
+  {
+    id: "santa-christmas-sleigh-2026",
+    publishAt: "2026-12-10T00:00:00+01:00",
+    text: "Waiting for Tesla's Christmas update? I got impatient and built my own. Santa Christmas Sleigh in ELCAMOSO: two reindeer up front, hooves in the snow, sleigh bells, and zero hay to clean up afterwards. Reindeer not included in the range estimate.",
+    image: "/news/christmas-2026/01-christmas-eve-santa-christmas-sleigh.png",
+  },
+  {
+    id: "santa-v8-sleigh-2026",
+    publishAt: "2026-12-11T17:32:00+01:00",
+    text: "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood, warm sleigh bells and a soft chime. The reindeer have been demoted to passengers.",
+    image: "/news/christmas-2026/02-alt-santa-v8-sleigh.png",
+  },
 ];
 
 /** Items already published at `now`, newest first. */

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { NEWS_ITEMS, getVisibleNewsItems } from "./items";
 
 describe("news items", () => {
-  it("has 28 week posts plus the safety, 7-day special, 50+ sounds Black Friday Special and Cyber Monday Special items with Berlin offsets", () => {
-    expect(NEWS_ITEMS).toHaveLength(34);
+  it("has 28 week posts plus the safety, 7-day special, 50+ sounds Black Friday Special, Cyber Monday Special and Christmas sleigh items with Berlin offsets", () => {
+    expect(NEWS_ITEMS).toHaveLength(36);
     expect(NEWS_ITEMS.some((i) => i.id === "black-friday-special-2026")).toBe(true);
     for (const item of NEWS_ITEMS) expect(item.publishAt).toMatch(/\+01:00$/);
   });
@@ -95,5 +95,27 @@ describe("news items", () => {
     expect(item.textDe).toMatch(/4-monatige/);
     expect(item.textRo).toMatch(/Founders Pack/);
     expect(item.textRo).toMatch(/4 luni/);
+  });
+  it("shows the Santa Christmas Sleigh item from 10 Dec 00:00", () => {
+    expect(getVisibleNewsItems(Date.parse("2026-12-09T23:59:59+01:00"))).toHaveLength(34);
+    const v = getVisibleNewsItems(Date.parse("2026-12-10T00:00:00+01:00"));
+    expect(v).toHaveLength(35);
+    expect(v[0]?.id).toBe("santa-christmas-sleigh-2026");
+    expect(v[0]?.text).toBe(
+      "Waiting for Tesla's Christmas update? I got impatient and built my own. Santa Christmas Sleigh in ELCAMOSO: two reindeer up front, hooves in the snow, sleigh bells, and zero hay to clean up afterwards. Reindeer not included in the range estimate.",
+    );
+    expect(v[0]?.image).toBe("/news/christmas-2026/01-christmas-eve-santa-christmas-sleigh.png");
+  });
+  it("keeps the Santa V8 Sleigh item hidden until 11 Dec 17:32 Berlin", () => {
+    const before = getVisibleNewsItems(Date.parse("2026-12-11T17:31:59+01:00"));
+    expect(before).toHaveLength(35);
+    expect(before.some((i) => i.id === "santa-v8-sleigh-2026")).toBe(false);
+    const v = getVisibleNewsItems(Date.parse("2026-12-11T17:32:00+01:00"));
+    expect(v).toHaveLength(36);
+    expect(v[0]?.id).toBe("santa-v8-sleigh-2026");
+    expect(v[0]?.text).toBe(
+      "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood, warm sleigh bells and a soft chime. The reindeer have been demoted to passengers.",
+    );
+    expect(v[0]?.image).toBe("/news/christmas-2026/02-alt-santa-v8-sleigh.png");
   });
 });
