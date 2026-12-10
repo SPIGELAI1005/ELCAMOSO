@@ -176,6 +176,10 @@ import { loadRecordedLoopBuffers } from "@/lib/sound/realism/v2/recorded-loops-l
 import { getRecordedBed, RecordedBed } from "@/lib/sound/recorded-beds";
 import { CoyoteV8Synth } from "@/lib/sound/coyote-v8/coyote-synth";
 import { coyoteVoicingFor } from "@/lib/sound/coyote-v8/voicing";
+import {
+  SnowmobileLoopSynth,
+  isSnowmobileLoopProfileId,
+} from "@/lib/sound/snowmobile/snowmobile-synth";
 import { HorseSnorts, isHorseSnortProfile } from "@/lib/sound/horse-snorts";
 import { SleighJingles } from "@/lib/sound/sleigh-jingles";
 import { SleighSong } from "@/lib/sound/sleigh-song";
@@ -383,6 +387,8 @@ export class SoundEngine {
   private coyote: CoyoteV8Synth | null = null;
   /** Audio context that already got the V8 startup: rebuilds (settings, stops) never replay it. */
   private coyoteStartupCtx: BaseAudioContext | null = null;
+  /** Snowmobile: pre-rendered CVT loop bank (the live strategy is the fallback). */
+  private snowmobile: SnowmobileLoopSynth | null = null;
   /** Secondary engine synths mixed under the requested profile (e.g. Big Twin under Muscle V8). */
   private hybridLayers: HybridCombustionSynth[] = [];
   private layerGainNodes: GainNode[] = [];
@@ -470,6 +476,7 @@ export class SoundEngine {
     this.advancedTransientsEnabled = enabled;
     this.hybrid?.setAdvancedTransientsEnabled(enabled);
     this.coyote?.setAdvancedTransientsEnabled(enabled);
+    this.snowmobile?.setAdvancedTransientsEnabled(enabled);
   }
 
   getAdvancedTransientsEnabled() {
@@ -502,6 +509,7 @@ export class SoundEngine {
     if (this.world) return "world";
     if (this.retroArcade) return "retro-arcade";
     if (this.coyote) return "coyote-loop-bank";
+    if (this.snowmobile && !this.improved) return "snowmobile-loop-bank";
     if (this.hybrid) {
       const diag = this.hybrid.getDiagnostics();
       const prefix = diag.realismEngine === "v3" ? "realism-v3" : "realism-v2";
@@ -581,6 +589,7 @@ export class SoundEngine {
         this.fusion,
         this.world,
         this.hybrid,
+        this.snowmobile,
       ].filter(Boolean).length,
       engineLayerCount: this.hybridLayers.length,
     };
@@ -1676,6 +1685,36 @@ export class SoundEngine {
       return;
     }
 
+    // Snowmobile (Dec 2026): one pre-rendered CVT loop bank (rpm x load loops, track / snow
+    // beds, clutch grab and crackle one-shots) replaces the live layered synthesis. If the bank
+    // cannot load, the previous live strategy takes over (onFallback).
+    if (
+      isSnowmobileLoopProfileId(profile.id) &&
+      this.synthesisMode === "improved" &&
+      strategyBuses &&
+      engineBuses
+    ) {
+      const fallbackBuses = engineBuses;
+      const snowmobile: SnowmobileLoopSynth = new SnowmobileLoopSynth({
+        onFallback: () => {
+          if (this.snowmobile !== snowmobile || this.improved || !this.ctx) return;
+          const improved = new ImprovedSynth();
+          improved.setExperienceEnabled(this.experienceTuningEnabled);
+          if (improved.build(this.ctx, profile, fallbackBuses)) {
+            this.improved = improved;
+            this.attachSecondaryEngineLayers(this.ctx, strategyBuses, new AbortController());
+          } else {
+            improved.dispose();
+          }
+        },
+      });
+      snowmobile.build(ctx, strategyBuses);
+      snowmobile.setAdvancedTransientsEnabled(this.advancedTransientsEnabled);
+      this.snowmobile = snowmobile;
+      this.samplesReady = snowmobile.ready;
+      return;
+    }
+
     // Prompt 04: raw mechanical combustion (opt-in flag + realismEngine "v3" + pilot IDs).
     // Current / V2 paths below stay unchanged when the flag is off or mode is not v3.
     if (
@@ -2301,6 +2340,7 @@ export class SoundEngine {
       this.dynamicDrive ||
       this.hybrid ||
       this.coyote ||
+      this.snowmobile ||
       this.symphony ||
       this.fusion ||
       this.world ||
@@ -2312,6 +2352,7 @@ export class SoundEngine {
       if (this.retroArcade) this.retroArcade.update(state, t);
       if (this.hybrid) this.hybrid.update(state, t);
       if (this.coyote) this.coyote.update(state, t);
+      if (this.snowmobile) this.snowmobile.update(state, t);
       for (const layer of this.hybridLayers) layer.update(state, t);
       if (this.improved) this.improved.update(state, t);
       if (this.dynamicDrive) this.dynamicDrive.update(state, t);
@@ -3120,6 +3161,8 @@ export class SoundEngine {
     this.hybrid = null;
     this.coyote?.dispose();
     this.coyote = null;
+    this.snowmobile?.dispose();
+    this.snowmobile = null;
     this.disposeEngineLayers();
     this.voices.forEach(({ osc }) => {
       try {
