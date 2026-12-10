@@ -7,6 +7,8 @@ import { RECORDED_BED_CREDITS } from "@/lib/sound/recorded-beds";
 import { SIREN_CREDIT } from "@/lib/sound/dsp/siren-overlay";
 import { HORSE_SNORT_CREDITS } from "@/lib/sound/horse-snorts";
 import type { RecordedCredit } from "@/lib/sound/realism/v2/recorded-loops";
+import { SLEIGH_JINGLE_CREDITS } from "@/lib/sound/sleigh-jingles";
+import { SLEIGH_SONG_CREDIT } from "@/lib/sound/sleigh-song";
 import { HORSE_WHINNY_CREDITS } from "@/lib/sound/horse-whinnies";
 import { CHRISTMAS_BELL_CREDITS } from "@/lib/sound/dsp/christmas-bells-recorded";
 
@@ -29,6 +31,8 @@ const CREDITS = [
   SIREN_CREDIT,
   MUSIC_SOUNDFONT_CREDIT,
   ...CHRISTMAS_BELL_CREDITS,
+  ...SLEIGH_JINGLE_CREDITS,
+  SLEIGH_SONG_CREDIT,
 ];
 
 export const Route = createFileRoute("/credits")({

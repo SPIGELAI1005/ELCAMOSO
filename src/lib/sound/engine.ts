@@ -116,8 +116,6 @@ const ADAPTIVE_MUSIC_PROFILE_IDS: ReadonlySet<string> = new Set(["deep-bass-puls
  */
 /** Santa Christmas Sleigh: carriage gait without the wagon, runners on snow and bells. */
 export const SANTA_CHRISTMAS_SLEIGH_ID = "santa-christmas-sleigh";
-/** Bells for the sleigh: lower than over the V8 because the carriage catalog makeup (+8.8 dB) also lifts them; calibrated offline to the same +2..+4 dB over the sound underneath. */
-export const SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL = 0.2;
 export type SoundAliasOverlay = "siren" | "jet-airfield" | "sleigh-bells";
 export const SOUND_ALIASES: Readonly<
   Record<string, { base: string; overlay: SoundAliasOverlay; engineGainDb?: number }>
@@ -182,7 +180,13 @@ import { loadRecordedLoopBuffers } from "@/lib/sound/realism/v2/recorded-loops-l
 import { getRecordedBed, RecordedBed } from "@/lib/sound/recorded-beds";
 import { CoyoteV8Synth } from "@/lib/sound/coyote-v8/coyote-synth";
 import { coyoteVoicingFor } from "@/lib/sound/coyote-v8/voicing";
+import {
+  SnowmobileLoopSynth,
+  isSnowmobileLoopProfileId,
+} from "@/lib/sound/snowmobile/snowmobile-synth";
 import { HorseSnorts, isHorseSnortProfile } from "@/lib/sound/horse-snorts";
+import { SleighJingles } from "@/lib/sound/sleigh-jingles";
+import { SleighSong } from "@/lib/sound/sleigh-song";
 import { HorseWhinnies, isHorseWhinnyProfile } from "@/lib/sound/horse-whinnies";
 import { CaravanStreetCalls, isCaravanStreetCallProfile } from "@/lib/sound/caravan-street-calls";
 import { DEFAULT_TIMELINE_GAP_FLUSH_MS } from "@/lib/sound/realism/shift-events";
@@ -375,6 +379,8 @@ export class SoundEngine {
   private sleighBells: SleighBellsOverlay | null = null;
   private christmasBells: ChristmasBellsOverlay | null = null;
   private sleighRunner: SleighRunner | null = null;
+  private sleighJingles: SleighJingles | null = null;
+  private sleighSong: SleighSong | null = null;
   private jetAirfield: JetAirfield | null = null;
   private fusion: FusionSynth | null = null;
   private world: WorldSynth | null = null;
@@ -386,6 +392,8 @@ export class SoundEngine {
   private coyote: CoyoteV8Synth | null = null;
   /** Audio context that already got the V8 startup: rebuilds (settings, stops) never replay it. */
   private coyoteStartupCtx: BaseAudioContext | null = null;
+  /** Snowmobile: pre-rendered CVT loop bank (the live strategy is the fallback). */
+  private snowmobile: SnowmobileLoopSynth | null = null;
   /** Secondary engine synths mixed under the requested profile (e.g. Big Twin under Muscle V8). */
   private hybridLayers: HybridCombustionSynth[] = [];
   private layerGainNodes: GainNode[] = [];
@@ -473,6 +481,7 @@ export class SoundEngine {
     this.advancedTransientsEnabled = enabled;
     this.hybrid?.setAdvancedTransientsEnabled(enabled);
     this.coyote?.setAdvancedTransientsEnabled(enabled);
+    this.snowmobile?.setAdvancedTransientsEnabled(enabled);
   }
 
   getAdvancedTransientsEnabled() {
@@ -505,6 +514,7 @@ export class SoundEngine {
     if (this.world) return "world";
     if (this.retroArcade) return "retro-arcade";
     if (this.coyote) return "coyote-loop-bank";
+    if (this.snowmobile && !this.improved) return "snowmobile-loop-bank";
     if (this.hybrid) {
       const diag = this.hybrid.getDiagnostics();
       const prefix = diag.realismEngine === "v3" ? "realism-v3" : "realism-v2";
@@ -584,6 +594,7 @@ export class SoundEngine {
         this.fusion,
         this.world,
         this.hybrid,
+        this.snowmobile,
       ].filter(Boolean).length,
       engineLayerCount: this.hybridLayers.length,
     };
@@ -1367,6 +1378,15 @@ export class SoundEngine {
     return this.christmasBells?.diagnostics() ?? null;
   }
 
+  /** Diagnostics/tests: Santa Christmas Sleigh jingles (null for other sounds). */
+  sleighJinglesDiagnostics(): ReturnType<SleighJingles["diagnostics"]> | null {
+    return this.sleighJingles?.diagnostics() ?? null;
+  }
+
+  sleighSongDiagnostics(): ReturnType<SleighSong["diagnostics"]> | null {
+    return this.sleighSong?.diagnostics() ?? null;
+  }
+
   /** Diagnostics/tests: Santa V8 Sleigh bells (null for other sounds). */
   sleighBellsDiagnostics(): ReturnType<SleighBellsOverlay["diagnostics"]> | null {
     return this.sleighBells?.diagnostics() ?? null;
@@ -1559,12 +1579,16 @@ export class SoundEngine {
       this.christmasBells = xmas;
       xmas.load().catch((error) => console.warn("[elcamoso] christmas bells unavailable", error));
     }
-    // Santa Christmas Sleigh (own profile, not an alias): the same bells plus runners on snow.
+    // Santa Christmas Sleigh (own profile, not an alias): real sleigh-bell jingles at random,
+    // George's song as a quiet overlay (like the Caravan song overlay) and runners on snow.
     if (profile.id === SANTA_CHRISTMAS_SLEIGH_ID && this.accents) {
       const dest = this.cabinIn ?? this.accents;
-      this.sleighBells = createSleighBellsOverlay(ctx, dest, {
-        level: SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL,
-      });
+      const jingles = new SleighJingles(ctx, dest);
+      this.sleighJingles = jingles;
+      jingles.load().catch((error) => console.warn("[elcamoso] sleigh jingles unavailable", error));
+      const song = new SleighSong(ctx, dest);
+      this.sleighSong = song;
+      song.load().catch((error) => console.warn("[elcamoso] sleigh song unavailable", error));
       this.sleighRunner = createSleighRunner(ctx, dest);
     }
 
@@ -1672,6 +1696,36 @@ export class SoundEngine {
       coyote.setAdvancedTransientsEnabled(this.advancedTransientsEnabled);
       this.coyote = coyote;
       this.samplesReady = coyote.ready;
+      return;
+    }
+
+    // Snowmobile (Dec 2026): one pre-rendered CVT loop bank (rpm x load loops, track / snow
+    // beds, clutch grab and crackle one-shots) replaces the live layered synthesis. If the bank
+    // cannot load, the previous live strategy takes over (onFallback).
+    if (
+      isSnowmobileLoopProfileId(profile.id) &&
+      this.synthesisMode === "improved" &&
+      strategyBuses &&
+      engineBuses
+    ) {
+      const fallbackBuses = engineBuses;
+      const snowmobile: SnowmobileLoopSynth = new SnowmobileLoopSynth({
+        onFallback: () => {
+          if (this.snowmobile !== snowmobile || this.improved || !this.ctx) return;
+          const improved = new ImprovedSynth();
+          improved.setExperienceEnabled(this.experienceTuningEnabled);
+          if (improved.build(this.ctx, profile, fallbackBuses)) {
+            this.improved = improved;
+            this.attachSecondaryEngineLayers(this.ctx, strategyBuses, new AbortController());
+          } else {
+            improved.dispose();
+          }
+        },
+      });
+      snowmobile.build(ctx, strategyBuses);
+      snowmobile.setAdvancedTransientsEnabled(this.advancedTransientsEnabled);
+      this.snowmobile = snowmobile;
+      this.samplesReady = snowmobile.ready;
       return;
     }
 
@@ -2291,6 +2345,8 @@ export class SoundEngine {
     if (this.siren) this.siren.update(state, t);
     if (this.sleighBells) this.sleighBells.update(state, t);
     if (this.christmasBells) this.christmasBells.update(state, t);
+    if (this.sleighJingles) this.sleighJingles.update(state, t);
+    if (this.sleighSong) this.sleighSong.update(state, t);
     if (this.sleighRunner) this.sleighRunner.update(state, t);
     if (this.jetAirfield) this.jetAirfield.update(state, t);
 
@@ -2299,6 +2355,7 @@ export class SoundEngine {
       this.dynamicDrive ||
       this.hybrid ||
       this.coyote ||
+      this.snowmobile ||
       this.symphony ||
       this.fusion ||
       this.world ||
@@ -2310,6 +2367,7 @@ export class SoundEngine {
       if (this.retroArcade) this.retroArcade.update(state, t);
       if (this.hybrid) this.hybrid.update(state, t);
       if (this.coyote) this.coyote.update(state, t);
+      if (this.snowmobile) this.snowmobile.update(state, t);
       for (const layer of this.hybridLayers) layer.update(state, t);
       if (this.improved) this.improved.update(state, t);
       if (this.dynamicDrive) this.dynamicDrive.update(state, t);
@@ -3104,6 +3162,10 @@ export class SoundEngine {
     this.christmasBells = null;
     this.sleighRunner?.dispose();
     this.sleighRunner = null;
+    this.sleighJingles?.dispose();
+    this.sleighJingles = null;
+    this.sleighSong?.dispose();
+    this.sleighSong = null;
     this.jetAirfield?.dispose();
     this.jetAirfield = null;
     this.fusion?.dispose();
@@ -3116,6 +3178,8 @@ export class SoundEngine {
     this.hybrid = null;
     this.coyote?.dispose();
     this.coyote = null;
+    this.snowmobile?.dispose();
+    this.snowmobile = null;
     this.disposeEngineLayers();
     this.voices.forEach(({ osc }) => {
       try {
