@@ -179,6 +179,7 @@ import { getRecordedBed, RecordedBed } from "@/lib/sound/recorded-beds";
 import { CoyoteV8Synth } from "@/lib/sound/coyote-v8/coyote-synth";
 import { coyoteVoicingFor } from "@/lib/sound/coyote-v8/voicing";
 import { HorseSnorts, isHorseSnortProfile } from "@/lib/sound/horse-snorts";
+import { ReindeerCalls, isReindeerCallProfile } from "@/lib/sound/reindeer-calls";
 import { HorseWhinnies, isHorseWhinnyProfile } from "@/lib/sound/horse-whinnies";
 import { CaravanStreetCalls, isCaravanStreetCallProfile } from "@/lib/sound/caravan-street-calls";
 import { DEFAULT_TIMELINE_GAP_FLUSH_MS } from "@/lib/sound/realism/shift-events";
@@ -1358,6 +1359,10 @@ export class SoundEngine {
   }
 
   /** Diagnostics/tests: Santa V8 Sleigh bells (null for other sounds). */
+  reindeerCallsDiagnostics(): ReturnType<ReindeerCalls["diagnostics"]> | null {
+    return this.reindeerCalls?.diagnostics() ?? null;
+  }
+
   sleighBellsDiagnostics(): ReturnType<SleighBellsOverlay["diagnostics"]> | null {
     return this.sleighBells?.diagnostics() ?? null;
   }
@@ -2199,6 +2204,17 @@ export class SoundEngine {
         whinnies.load().catch((error) => console.warn("[elcamoso] whinnies unavailable", error));
       }
     }
+    // Santa Christmas Sleigh: sparse random deer calls (one small pre-decoded bank, gain only).
+    if (isReindeerCallProfile(profile.id) && this.ctx && this.cabinIn) {
+      const snortSched = this.snorts?.scheduler ?? null;
+      const deer = new ReindeerCalls(
+        this.ctx,
+        this.cabinIn,
+        () => snortSched?.lastSnortAt ?? Number.NEGATIVE_INFINITY,
+      );
+      this.reindeerCalls = deer;
+      deer.load().catch((error) => console.warn("[elcamoso] reindeer calls unavailable", error));
+    }
     if (isCaravanStreetCallProfile(profile.id) && this.ctx && this.cabinIn) {
       const calls = new CaravanStreetCalls(this.ctx, this.cabinIn);
       this.streetCalls = calls;
@@ -2217,6 +2233,7 @@ export class SoundEngine {
   private snorts: HorseSnorts | null = null;
   private whinnies: HorseWhinnies | null = null;
   private streetCalls: CaravanStreetCalls | null = null;
+  private reindeerCalls: ReindeerCalls | null = null;
 
   private disposeRecordedBed() {
     this.snorts?.dispose();
@@ -2225,6 +2242,8 @@ export class SoundEngine {
     this.whinnies = null;
     this.streetCalls?.dispose();
     this.streetCalls = null;
+    this.reindeerCalls?.dispose();
+    this.reindeerCalls = null;
     this.bed?.dispose();
     this.bed = null;
     this.bedReady = Promise.resolve();
@@ -2258,6 +2277,8 @@ export class SoundEngine {
     if (this.whinnies && isHorseSnortProfile(profile.id)) this.whinnies.update(state, t);
     if (this.streetCalls && isCaravanStreetCallProfile(profile.id))
       this.streetCalls.update(state, t);
+    if (this.reindeerCalls && isReindeerCallProfile(profile.id))
+      this.reindeerCalls.update(state, t);
     if (this.backgroundMusic) {
       this.backgroundMusic.update(state, t);
       const boost = BACKGROUND_MUSIC_SPEED_BOOST[profile.id];

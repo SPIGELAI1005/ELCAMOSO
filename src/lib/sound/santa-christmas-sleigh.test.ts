@@ -129,6 +129,13 @@ describe("Santa Christmas Sleigh in the real engine", { timeout: 30000 }, () => 
     expect(SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL).toBeGreaterThan(0);
   });
 
+  it("builds the deer calls; the other carriages and the V8 sleigh get none", async () => {
+    const engine = await started(SANTA_CHRISTMAS_SLEIGH_ID);
+    expect(engine.reindeerCallsDiagnostics()?.connected).toBe(true);
+    expect((await started("romanian-85-carriage")).reindeerCallsDiagnostics()).toBeNull();
+    expect((await started("santa-sleigh")).reindeerCallsDiagnostics()).toBeNull();
+  });
+
   it("the Romanian carriage and Santa V8 Sleigh get no runners", async () => {
     const rom = await started("romanian-85-carriage");
     expect(rom.sleighRunnerDiagnostics()).toBeNull();

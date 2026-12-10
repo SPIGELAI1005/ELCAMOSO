@@ -69,6 +69,7 @@ const AUDIO = [
   "/sample-packs/recorded/snorts-v1/snort_6.m4a",
   "/sample-packs/recorded/snorts-v2/brrr_a.m4a",
   "/sample-packs/recorded/snorts-v2/brrr_b.m4a",
+  "/sample-packs/recorded/sleigh-v1/calls.m4a",
   "/sample-packs/recorded/coyote-v2/coyote_v2_4_bank.m4a",
   "/sample-packs/recorded/v3/big_twin_regions.m4a",
   "/sample-packs/recorded/v3/f1_passby_regions.m4a",
