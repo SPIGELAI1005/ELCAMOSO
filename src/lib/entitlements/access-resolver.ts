@@ -23,6 +23,11 @@ import {
 import { entitlementsForPlan, isMusicPackageProfileId } from "@/lib/entitlements/plans";
 import { isTrialActive } from "@/lib/entitlements/trial";
 import {
+  CHRISTMAS_SPECIAL_END_MS,
+  isChristmasSpecialActive,
+  isChristmasSpecialProfile,
+} from "@/lib/billing/christmas-special";
+import {
   DRIVE_SPECIAL_END_MS,
   driveSpecialRunEndMs,
   DRIVE_SPECIAL_ENTITLEMENTS,
@@ -268,6 +273,21 @@ export function resolveProfileDriveAccess(
       allowed: true,
       source: sub.source,
       expiresAtUtc: sub.expiresAtUtc,
+      fallbackProfileId,
+    };
+  }
+
+  // Christmas Special: the three promoted sounds for signed-in accounts (daily cap is overlaid
+  // client/server like the music specials).
+  if (
+    isChristmasSpecialProfile(profileId) &&
+    isChristmasSpecialActive(now) &&
+    input.user.accountId
+  ) {
+    return {
+      allowed: true,
+      source: "drive_special",
+      expiresAtUtc: CHRISTMAS_SPECIAL_END_MS,
       fallbackProfileId,
     };
   }

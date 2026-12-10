@@ -1,3 +1,4 @@
+import { christmasCapApplies } from "@/lib/billing/christmas-special";
 import { driveSpecialCapApplies } from "@/lib/billing/drive-special";
 import {
   resolveEffectiveEntitlements,
@@ -54,17 +55,26 @@ export function buildEntitlementSnapshot(
     grantedProfileIds: [...(user.grantedProfileIds ?? [])].sort(),
     offlineLeaseExpiresAt,
     founder: user.founder ?? null,
-    driveSpecialCapApplies: driveSpecialCapApplies(
-      {
-        accountId: user.accountId,
-        plan: user.plan,
-        founderDrivePlusActive: Boolean(user.founder?.drivePlusActive),
-        grantedEntitlements: user.grantedEntitlements,
-        trialActive,
-        trialEntitlements: user.trialEntitlements,
-      },
-      now,
-    ),
+    driveSpecialCapApplies:
+      driveSpecialCapApplies(
+        {
+          accountId: user.accountId,
+          plan: user.plan,
+          founderDrivePlusActive: Boolean(user.founder?.drivePlusActive),
+          grantedEntitlements: user.grantedEntitlements,
+          trialActive,
+          trialEntitlements: user.trialEntitlements,
+        },
+        now,
+      ) ||
+      // Christmas Special: signed-in accounts without Drive+ share a 30-minute daily cap.
+      christmasCapApplies(
+        {
+          accountId: user.accountId,
+          hasAllSoundProfiles: entitlements.includes("all_sound_profiles"),
+        },
+        now,
+      ),
   };
 }
 

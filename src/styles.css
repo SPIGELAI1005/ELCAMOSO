@@ -1268,3 +1268,48 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .nav-sheet-scroll > * { flex-shrink: 0; }
+
+/*
+ * Christmas Special banner snow: 12 tiny flakes, transform + opacity keyframes only (compositor
+ * work, no layout or paint per frame, no JS loop). Lives inside the banner's own box
+ * (overflow hidden), so it never touches the page below. Never rendered on the Drive screen or
+ * while an audio session is live (see ChristmasSpecialBanner).
+ */
+.xmas-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.xmas-snow > i {
+  position: absolute;
+  top: -8px;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: xmas-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes xmas-snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(var(--xmas-drift, 8px), 110px, 0);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow {
+    display: none;
+  }
+}

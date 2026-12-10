@@ -90,7 +90,8 @@ export interface EntitlementSnapshot {
   /**
    * True when Drive the Music is granted only by the Black Friday Special, so
    * the 30-minute per Berlin-day cap applies. False for purchasers, Founders
-   * with an active Drive Unlimited perk, and logged-out visitors.
+   * with an active Drive Unlimited perk, and logged-out visitors. Also true for signed-in
+   * accounts without Drive+ while the Christmas Special runs (three engine sounds, same cap).
    */
   driveSpecialCapApplies: boolean;
 }

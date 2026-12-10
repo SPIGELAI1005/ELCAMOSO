@@ -9,6 +9,8 @@ import {
   driveSpecialWindowForCopy,
   isDriveSpecialActive,
 } from "@/lib/billing/drive-special";
+import { ChristmasSpecialBanner } from "@/components/ChristmasSpecialBanner";
+import { isChristmasSpecialActive } from "@/lib/billing/christmas-special";
 import { useAccount } from "@/lib/account/AccountProvider";
 import { useSettings } from "@/lib/drive/useSettings";
 import { cn } from "@/lib/utils";
@@ -16,8 +18,16 @@ import { cn } from "@/lib/utils";
 /**
  * Purple promo strip for the Black Friday Special, then the Cyber Monday Special.
  * Only shown inside a special window; name, dates and terms link follow the open window.
+ * While the Christmas Special is open it renders the red and white strip instead.
  */
-export function DriveSpecialBanner({ className }: { className?: string }) {
+export function DriveSpecialBanner({
+  className,
+  snow = true,
+}: {
+  className?: string;
+  /** Christmas Special flakes; the Drive screen passes false. */
+  snow?: boolean;
+}) {
   const { settings } = useSettings();
   const { isAuthenticated } = useAccount();
   // Ticking `now` (not just a boolean) so the name/dates switch from Black Friday to Cyber
@@ -30,6 +40,10 @@ export function DriveSpecialBanner({ className }: { className?: string }) {
     const id = window.setInterval(check, 60_000);
     return () => window.clearInterval(id);
   }, []);
+  if (now !== null && isChristmasSpecialActive(now))
+    return (
+      <ChristmasSpecialBanner className={className} language={settings.language} snow={snow} />
+    );
   if (now === null || !isDriveSpecialActive(now)) return null;
   const copy = driveSpecialBannerText(settings.language, now);
   return (

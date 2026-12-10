@@ -33,6 +33,11 @@ import { DRIVE_MUSIC_PACKAGE_ENTITLEMENTS } from "@/lib/entitlements/plans";
 import { isFoundersPackPurchaseOpen } from "@/lib/founders/founders";
 import type { Entitlement, Plan } from "@/lib/entitlements/types";
 import { FALLBACK_SOUND_PROFILE_ID } from "@/lib/sound/profile-access-config";
+import {
+  christmasCapCopy,
+  christmasSignUpDescription,
+  isChristmasSpecialActive,
+} from "@/lib/billing/christmas-special";
 
 type Lang3 = { en: string; de: string; ro: string };
 
@@ -392,6 +397,8 @@ export function driveSpecialSignUpDescription(
   language: string | undefined,
   now: number = Date.now(),
 ): string {
+  // The Christmas Special runs after the music specials; its copy wins while it is open.
+  if (isChristmasSpecialActive(now)) return christmasSignUpDescription(language);
   const w = driveSpecialWindowForCopy(now);
   const lang = langKey(language);
   const until = driveSpecialLastDayLabel(w, lang);
@@ -435,6 +442,8 @@ export type DriveSpecialCapCopy = {
   body: string;
   cta: string;
   close: string;
+  /** Pricing anchor the time-up button opens; defaults to the music package. */
+  pricingHash?: "drive-music" | "drive-plus";
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -443,6 +452,7 @@ export function driveSpecialCapCopy(
   language: string | undefined,
   now: number = Date.now(),
 ): DriveSpecialCapCopy {
+  if (isChristmasSpecialActive(now)) return christmasCapCopy(language, now);
   const w = driveSpecialWindowForCopy(now);
   const lang = langKey(language);
   // The daily minutes only "come back tomorrow" while a special is still open tomorrow.

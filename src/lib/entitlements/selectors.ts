@@ -6,6 +6,7 @@ import {
   isSoundProfilePreviewAllowed,
 } from "@/lib/entitlements/catalog";
 import { canDriveProfileWithAccess } from "@/lib/entitlements/drive-profile-access";
+import { isChristmasSpecialProfile } from "@/lib/billing/christmas-special";
 import { isMusicPackageProfileId } from "@/lib/entitlements/plans";
 import {
   grantedProfileIdsDuringLiveDriveHold,
@@ -86,6 +87,7 @@ export function useFeatureAccess() {
     trialActive: snapshot.trialActive,
     trialEntitlements: user?.trialEntitlements ?? null,
     grantedProfileIds: grantedProfileIds,
+    hasAllSoundProfiles,
   };
   const specialCapVersion = useSyncExternalStore(
     subscribeDriveSpecialCap,
@@ -118,7 +120,9 @@ export function useFeatureAccess() {
   const previewDurationForProfile = (profileId: string) =>
     lockedProfilePreviewSeconds(
       getProfile(profileId),
-      isMusicPackageProfileId(profileId) ? canDriveWithProfile(profileId) : hasAllSoundProfiles,
+      isMusicPackageProfileId(profileId) || isChristmasSpecialProfile(profileId)
+        ? canDriveWithProfile(profileId)
+        : hasAllSoundProfiles,
     );
 
   return {
