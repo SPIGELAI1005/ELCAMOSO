@@ -70,6 +70,7 @@ const AUDIO = [
   "/sample-packs/recorded/snorts-v2/brrr_a.m4a",
   "/sample-packs/recorded/snorts-v2/brrr_b.m4a",
   "/sample-packs/recorded/coyote-v2/coyote_v2_4_bank.m4a",
+  "/sample-packs/recorded/snowmobile-v1/snowmobile_v1_bank.m4a",
   "/sample-packs/recorded/v3/big_twin_regions.m4a",
   "/sample-packs/recorded/v3/f1_passby_regions.m4a",
   "/sample-packs/recorded/v3/maserati_v8_regions.m4a",

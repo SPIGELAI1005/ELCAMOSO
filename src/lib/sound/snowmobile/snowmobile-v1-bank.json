@@ -1,0 +1,378 @@
+{
+ "version": "snowmobile-v1",
+ "sampleRate": 48000,
+ "fileGainDb": -2.5,
+ "alignedFromRpm": 3500,
+ "varPeriod": 32,
+ "gapCorrelation": {
+  "3500": {
+   "light": 0.578,
+   "on": 0.582,
+   "over": 0.788
+  },
+  "4300": {
+   "light": 0.718,
+   "on": 0.657,
+   "over": 0.832
+  },
+  "5200": {
+   "light": 0.658,
+   "on": 0.585,
+   "over": 0.784
+  },
+  "6200": {
+   "light": 0.703,
+   "on": 0.601,
+   "over": 0.817
+  },
+  "7200": {
+   "light": 0.69,
+   "on": 0.57,
+   "over": 0.865
+  }
+ },
+ "loops": [
+  {
+   "id": "light_1900",
+   "load": "light",
+   "rpm": 1899.997,
+   "rpmNominal": 1900,
+   "cycles": 24,
+   "start": 0.1,
+   "end": 1.6157916666666667,
+   "frames": 72758,
+   "rmsDb": -24.5,
+   "peakDb": -11.93
+  },
+  {
+   "id": "on_1900",
+   "load": "on",
+   "rpm": 1899.997,
+   "rpmNominal": 1900,
+   "cycles": 24,
+   "start": 1.8157916666666667,
+   "end": 3.331583333333333,
+   "frames": 72758,
+   "rmsDb": -24.0,
+   "peakDb": -13.34
+  },
+  {
+   "id": "light_2700",
+   "load": "light",
+   "rpm": 2700.0,
+   "rpmNominal": 2700,
+   "cycles": 24,
+   "start": 3.5315833333333333,
+   "end": 4.59825,
+   "frames": 51200,
+   "rmsDb": -24.0,
+   "peakDb": -12.16
+  },
+  {
+   "id": "on_2700",
+   "load": "on",
+   "rpm": 2700.0,
+   "rpmNominal": 2700,
+   "cycles": 24,
+   "start": 4.79825,
+   "end": 5.864916666666667,
+   "frames": 51200,
+   "rmsDb": -22.5,
+   "peakDb": -12.2
+  },
+  {
+   "id": "light_3500",
+   "load": "light",
+   "rpm": 3499.991,
+   "rpmNominal": 3500,
+   "cycles": 32,
+   "start": 6.064916666666667,
+   "end": 7.1620625,
+   "frames": 52663,
+   "rmsDb": -23.5,
+   "peakDb": -12.43
+  },
+  {
+   "id": "on_3500",
+   "load": "on",
+   "rpm": 3499.991,
+   "rpmNominal": 3500,
+   "cycles": 32,
+   "start": 7.3620625,
+   "end": 8.459208333333333,
+   "frames": 52663,
+   "rmsDb": -20.5,
+   "peakDb": -10.78
+  },
+  {
+   "id": "over_3500",
+   "load": "over",
+   "rpm": 3499.991,
+   "rpmNominal": 3500,
+   "cycles": 32,
+   "start": 8.659208333333334,
+   "end": 9.756354166666666,
+   "frames": 52663,
+   "rmsDb": -29.5,
+   "peakDb": -17.34
+  },
+  {
+   "id": "light_4300",
+   "load": "light",
+   "rpm": 4300.012,
+   "rpmNominal": 4300,
+   "cycles": 32,
+   "start": 9.956354166666667,
+   "end": 10.849375,
+   "frames": 42865,
+   "rmsDb": -22.56,
+   "peakDb": -12.36
+  },
+  {
+   "id": "on_4300",
+   "load": "on",
+   "rpm": 4300.012,
+   "rpmNominal": 4300,
+   "cycles": 32,
+   "start": 11.049375,
+   "end": 11.942395833333334,
+   "frames": 42865,
+   "rmsDb": -19.32,
+   "peakDb": -9.96
+  },
+  {
+   "id": "over_4300",
+   "load": "over",
+   "rpm": 4300.012,
+   "rpmNominal": 4300,
+   "cycles": 32,
+   "start": 12.142395833333333,
+   "end": 13.035416666666666,
+   "frames": 42865,
+   "rmsDb": -28.56,
+   "peakDb": -16.62
+  },
+  {
+   "id": "light_5200",
+   "load": "light",
+   "rpm": 5200.023,
+   "rpmNominal": 5200,
+   "cycles": 32,
+   "start": 13.235416666666667,
+   "end": 13.973875,
+   "frames": 35446,
+   "rmsDb": -21.5,
+   "peakDb": -11.65
+  },
+  {
+   "id": "on_5200",
+   "load": "on",
+   "rpm": 5200.023,
+   "rpmNominal": 5200,
+   "cycles": 32,
+   "start": 14.173875,
+   "end": 14.912333333333333,
+   "frames": 35446,
+   "rmsDb": -18.0,
+   "peakDb": -8.65
+  },
+  {
+   "id": "over_5200",
+   "load": "over",
+   "rpm": 5200.023,
+   "rpmNominal": 5200,
+   "cycles": 32,
+   "start": 15.112333333333334,
+   "end": 15.850791666666666,
+   "frames": 35446,
+   "rmsDb": -27.5,
+   "peakDb": -16.14
+  },
+  {
+   "id": "light_6200",
+   "load": "light",
+   "rpm": 6200.007,
+   "rpmNominal": 6200,
+   "cycles": 32,
+   "start": 16.050791666666665,
+   "end": 16.670145833333333,
+   "frames": 29729,
+   "rmsDb": -20.67,
+   "peakDb": -11.44
+  },
+  {
+   "id": "on_6200",
+   "load": "on",
+   "rpm": 6200.007,
+   "rpmNominal": 6200,
+   "cycles": 32,
+   "start": 16.870145833333332,
+   "end": 17.4895,
+   "frames": 29729,
+   "rmsDb": -17.0,
+   "peakDb": -8.09
+  },
+  {
+   "id": "over_6200",
+   "load": "over",
+   "rpm": 6200.007,
+   "rpmNominal": 6200,
+   "cycles": 32,
+   "start": 17.6895,
+   "end": 18.308854166666666,
+   "frames": 29729,
+   "rmsDb": -26.67,
+   "peakDb": -15.75
+  },
+  {
+   "id": "light_7200",
+   "load": "light",
+   "rpm": 7200.0,
+   "rpmNominal": 7200,
+   "cycles": 32,
+   "start": 18.508854166666666,
+   "end": 19.0421875,
+   "frames": 25600,
+   "rmsDb": -19.83,
+   "peakDb": -10.64
+  },
+  {
+   "id": "on_7200",
+   "load": "on",
+   "rpm": 7200.0,
+   "rpmNominal": 7200,
+   "cycles": 32,
+   "start": 19.2421875,
+   "end": 19.775520833333335,
+   "frames": 25600,
+   "rmsDb": -16.25,
+   "peakDb": -7.33
+  },
+  {
+   "id": "over_7200",
+   "load": "over",
+   "rpm": 7200.0,
+   "rpmNominal": 7200,
+   "cycles": 32,
+   "start": 19.975520833333334,
+   "end": 20.508854166666666,
+   "frames": 25600,
+   "rmsDb": -25.83,
+   "peakDb": -15.16
+  },
+  {
+   "id": "light_8200",
+   "load": "light",
+   "rpm": 8200.018,
+   "rpmNominal": 8200,
+   "cycles": 32,
+   "start": 20.708854166666665,
+   "end": 21.177145833333334,
+   "frames": 22478,
+   "rmsDb": -19.0,
+   "peakDb": -10.39
+  },
+  {
+   "id": "on_8200",
+   "load": "on",
+   "rpm": 8200.018,
+   "rpmNominal": 8200,
+   "cycles": 32,
+   "start": 21.377145833333334,
+   "end": 21.8454375,
+   "frames": 22478,
+   "rmsDb": -15.5,
+   "peakDb": -6.84
+  },
+  {
+   "id": "over_8200",
+   "load": "over",
+   "rpm": 8200.018,
+   "rpmNominal": 8200,
+   "cycles": 32,
+   "start": 22.0454375,
+   "end": 22.513729166666668,
+   "frames": 22478,
+   "rmsDb": -25.0,
+   "peakDb": -13.98
+  }
+ ],
+ "beds": [
+  {
+   "id": "bed_20",
+   "speedKmh": 20,
+   "start": 22.713729166666667,
+   "end": 25.2135625,
+   "frames": 119992,
+   "lugHz": 86.806,
+   "whineHz": 360.024,
+   "rmsDb": -35.0,
+   "peakDb": -8.74
+  },
+  {
+   "id": "bed_55",
+   "speedKmh": 55,
+   "start": 25.4135625,
+   "end": 27.914458333333332,
+   "frames": 120043,
+   "lugHz": 238.715,
+   "whineHz": 990.045,
+   "rmsDb": -29.0,
+   "peakDb": -10.8
+  },
+  {
+   "id": "bed_110",
+   "speedKmh": 110,
+   "start": 28.114458333333335,
+   "end": 30.615354166666666,
+   "frames": 120043,
+   "lugHz": 477.431,
+   "whineHz": 1980.09,
+   "rmsDb": -23.0,
+   "peakDb": -6.24
+  }
+ ],
+ "oneshots": [
+  {
+   "id": "engage1",
+   "rpm": 0,
+   "start": 30.815354166666665,
+   "duration": 0.7,
+   "gainDb": 0.0,
+   "peakDb": -9.0
+  },
+  {
+   "id": "engage2",
+   "rpm": 0,
+   "start": 31.715354166666668,
+   "duration": 0.7,
+   "gainDb": 0.0,
+   "peakDb": -9.0
+  },
+  {
+   "id": "crackle1",
+   "rpm": 0,
+   "start": 32.61535416666667,
+   "duration": 0.42,
+   "gainDb": 0.0,
+   "peakDb": -9.0
+  },
+  {
+   "id": "crackle2",
+   "rpm": 0,
+   "start": 33.23535416666667,
+   "duration": 0.42,
+   "gainDb": 0.0,
+   "peakDb": -9.0
+  },
+  {
+   "id": "crackle3",
+   "rpm": 0,
+   "start": 33.855354166666665,
+   "duration": 0.42,
+   "gainDb": 0.0,
+   "peakDb": -9.0
+  }
+ ],
+ "bytes": 323283
+}
