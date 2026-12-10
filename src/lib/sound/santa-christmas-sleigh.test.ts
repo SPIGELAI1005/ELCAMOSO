@@ -4,12 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { driveDisplayKind } from "@/lib/drive/drive-display";
 import { RUNNER_START_KMH, runnerAmount, runnerBandHz } from "@/lib/sound/dsp/sleigh-runner";
-import {
-  SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL,
-  SANTA_CHRISTMAS_SLEIGH_ID,
-  SOUND_ALIASES,
-  SoundEngine,
-} from "@/lib/sound/engine";
+import { SANTA_CHRISTMAS_SLEIGH_ID, SOUND_ALIASES, SoundEngine } from "@/lib/sound/engine";
 import {
   CARRIAGE_SNORT_PROFILES,
   HORSE_SNORT_PROFILES,
@@ -121,21 +116,25 @@ describe("Santa Christmas Sleigh in the real engine", { timeout: 30000 }, () => 
     return engine;
   }
 
-  it("builds bells and runners, no Coyote", async () => {
+  it("builds real jingles, the song overlay and runners; no synthesized bells, no Coyote", async () => {
     const engine = await started(SANTA_CHRISTMAS_SLEIGH_ID);
-    expect(engine.sleighBellsDiagnostics()?.connected).toBe(true);
+    expect(engine.sleighJinglesDiagnostics()?.connected).toBe(true);
+    expect(engine.sleighSongDiagnostics()?.connected).toBe(true);
     expect(engine.sleighRunnerDiagnostics()?.connected).toBe(true);
+    expect(engine.sleighBellsDiagnostics()).toBeNull();
     expect(engine.getCoyoteDiagnostics()).toBeNull();
-    expect(SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL).toBeGreaterThan(0);
   });
 
   it("the Romanian carriage and Santa V8 Sleigh get no runners", async () => {
     const rom = await started("romanian-85-carriage");
     expect(rom.sleighRunnerDiagnostics()).toBeNull();
     expect(rom.sleighBellsDiagnostics()).toBeNull();
+    expect(rom.sleighJinglesDiagnostics()).toBeNull();
+    expect(rom.sleighSongDiagnostics()).toBeNull();
     const v8 = await started("santa-sleigh");
     expect(v8.sleighRunnerDiagnostics()).toBeNull();
     expect(v8.sleighBellsDiagnostics()).not.toBeNull();
+    expect(v8.sleighJinglesDiagnostics()).toBeNull();
   });
 
   it("switching away removes the sleigh layers", async () => {
@@ -144,5 +143,7 @@ describe("Santa Christmas Sleigh in the real engine", { timeout: 30000 }, () => 
     engine.update(at(0));
     expect(engine.sleighRunnerDiagnostics()).toBeNull();
     expect(engine.sleighBellsDiagnostics()).toBeNull();
+    expect(engine.sleighJinglesDiagnostics()).toBeNull();
+    expect(engine.sleighSongDiagnostics()).toBeNull();
   });
 });

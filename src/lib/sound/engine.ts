@@ -112,8 +112,6 @@ const ADAPTIVE_MUSIC_PROFILE_IDS: ReadonlySet<string> = new Set(["deep-bass-puls
  */
 /** Santa Christmas Sleigh: carriage gait without the wagon, runners on snow and bells. */
 export const SANTA_CHRISTMAS_SLEIGH_ID = "santa-christmas-sleigh";
-/** Bells for the sleigh: lower than over the V8 because the carriage catalog makeup (+8.8 dB) also lifts them; calibrated offline to the same +2..+4 dB over the sound underneath. */
-export const SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL = 0.2;
 export type SoundAliasOverlay = "siren" | "jet-airfield" | "sleigh-bells";
 export const SOUND_ALIASES: Readonly<
   Record<string, { base: string; overlay: SoundAliasOverlay; engineGainDb?: number }>
@@ -183,6 +181,8 @@ import {
   isSnowmobileLoopProfileId,
 } from "@/lib/sound/snowmobile/snowmobile-synth";
 import { HorseSnorts, isHorseSnortProfile } from "@/lib/sound/horse-snorts";
+import { SleighJingles } from "@/lib/sound/sleigh-jingles";
+import { SleighSong } from "@/lib/sound/sleigh-song";
 import { HorseWhinnies, isHorseWhinnyProfile } from "@/lib/sound/horse-whinnies";
 import { CaravanStreetCalls, isCaravanStreetCallProfile } from "@/lib/sound/caravan-street-calls";
 import { DEFAULT_TIMELINE_GAP_FLUSH_MS } from "@/lib/sound/realism/shift-events";
@@ -374,6 +374,8 @@ export class SoundEngine {
   private siren: SirenOverlay | null = null;
   private sleighBells: SleighBellsOverlay | null = null;
   private sleighRunner: SleighRunner | null = null;
+  private sleighJingles: SleighJingles | null = null;
+  private sleighSong: SleighSong | null = null;
   private jetAirfield: JetAirfield | null = null;
   private fusion: FusionSynth | null = null;
   private world: WorldSynth | null = null;
@@ -1366,6 +1368,15 @@ export class SoundEngine {
     return this.sleighRunner?.diagnostics() ?? null;
   }
 
+  /** Diagnostics/tests: Santa Christmas Sleigh jingles (null for other sounds). */
+  sleighJinglesDiagnostics(): ReturnType<SleighJingles["diagnostics"]> | null {
+    return this.sleighJingles?.diagnostics() ?? null;
+  }
+
+  sleighSongDiagnostics(): ReturnType<SleighSong["diagnostics"]> | null {
+    return this.sleighSong?.diagnostics() ?? null;
+  }
+
   /** Diagnostics/tests: Santa V8 Sleigh bells (null for other sounds). */
   sleighBellsDiagnostics(): ReturnType<SleighBellsOverlay["diagnostics"]> | null {
     return this.sleighBells?.diagnostics() ?? null;
@@ -1554,12 +1565,16 @@ export class SoundEngine {
     if (this.overlayKind === "sleigh-bells" && this.accents) {
       this.sleighBells = createSleighBellsOverlay(ctx, this.cabinIn ?? this.accents);
     }
-    // Santa Christmas Sleigh (own profile, not an alias): the same bells plus runners on snow.
+    // Santa Christmas Sleigh (own profile, not an alias): real sleigh-bell jingles at random,
+    // George's song as a quiet overlay (like the Caravan song overlay) and runners on snow.
     if (profile.id === SANTA_CHRISTMAS_SLEIGH_ID && this.accents) {
       const dest = this.cabinIn ?? this.accents;
-      this.sleighBells = createSleighBellsOverlay(ctx, dest, {
-        level: SANTA_CHRISTMAS_SLEIGH_BELLS_LEVEL,
-      });
+      const jingles = new SleighJingles(ctx, dest);
+      this.sleighJingles = jingles;
+      jingles.load().catch((error) => console.warn("[elcamoso] sleigh jingles unavailable", error));
+      const song = new SleighSong(ctx, dest);
+      this.sleighSong = song;
+      song.load().catch((error) => console.warn("[elcamoso] sleigh song unavailable", error));
       this.sleighRunner = createSleighRunner(ctx, dest);
     }
 
@@ -2315,6 +2330,8 @@ export class SoundEngine {
     }
     if (this.siren) this.siren.update(state, t);
     if (this.sleighBells) this.sleighBells.update(state, t);
+    if (this.sleighJingles) this.sleighJingles.update(state, t);
+    if (this.sleighSong) this.sleighSong.update(state, t);
     if (this.sleighRunner) this.sleighRunner.update(state, t);
     if (this.jetAirfield) this.jetAirfield.update(state, t);
 
@@ -3128,6 +3145,10 @@ export class SoundEngine {
     this.sleighBells = null;
     this.sleighRunner?.dispose();
     this.sleighRunner = null;
+    this.sleighJingles?.dispose();
+    this.sleighJingles = null;
+    this.sleighSong?.dispose();
+    this.sleighSong = null;
     this.jetAirfield?.dispose();
     this.jetAirfield = null;
     this.fusion?.dispose();
