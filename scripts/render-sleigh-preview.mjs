@@ -14,7 +14,10 @@ const [
   label = "preview",
   secArg = "75",
   speedArg = "0,20,50,100",
+  levelsArg = "{}",
 ] = process.argv.slice(2);
+// e.g. {"jingles":0,"song":0} renders the recorded bed alone
+const levels = JSON.parse(levelsArg);
 const seconds = Number(secArg);
 const speeds = speedArg.split(",").map(Number);
 
@@ -48,7 +51,7 @@ try {
   const stats = [];
   for (const kmh of speeds) {
     const r = await page.evaluate(
-      async ({ kmh, seconds }) => {
+      async ({ kmh, seconds, levels }) => {
         let a = 0x5a17a;
         Math.random = () => {
           a = (a + 0x6d2b79f5) >>> 0;
@@ -57,6 +60,8 @@ try {
           t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
           return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
+        const pack = await import("/src/lib/sound/sleigh-pack.ts");
+        Object.assign(pack.SLEIGH_LEVELS, levels);
         const { SoundEngine } = await import("/src/lib/sound/engine.ts");
         const { getProfile } = await import("/src/lib/sound/profiles.ts");
         const sr = 48000;
@@ -119,13 +124,14 @@ try {
           b64: btoa(bin),
           peakDb: 20 * Math.log10(peak + 1e-9),
           rmsDb: 10 * Math.log10(sum / (2 * L.length) + 1e-12),
-          calls: engine.reindeerCallsDiagnostics?.() ?? null,
+          jingles: engine.sleighJinglesDiagnostics?.() ?? null,
+          song: engine.sleighSongDiagnostics?.() ?? null,
           startMs: tStart - t0,
           updateMs: tUpdate - tStart,
           renderMs: tEnd - tUpdate,
         };
       },
-      { kmh, seconds },
+      { kmh, seconds, levels },
     );
     const file = path.join(outDir, `${label}_${kmh}kmh.wav`);
     await writeFile(file, wav(Buffer.from(r.b64, "base64"), 48000));
