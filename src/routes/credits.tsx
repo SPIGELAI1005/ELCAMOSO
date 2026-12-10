@@ -10,6 +10,7 @@ import type { RecordedCredit } from "@/lib/sound/realism/v2/recorded-loops";
 import { SLEIGH_JINGLE_CREDITS } from "@/lib/sound/sleigh-jingles";
 import { SLEIGH_SONG_CREDIT } from "@/lib/sound/sleigh-song";
 import { HORSE_WHINNY_CREDITS } from "@/lib/sound/horse-whinnies";
+import { CHRISTMAS_BELL_CREDITS } from "@/lib/sound/dsp/christmas-bells-recorded";
 
 const MUSIC_SOUNDFONT_CREDIT: RecordedCredit = {
   title: "FluidR3_GM General MIDI soundfont (saxophone, electric piano, brush kit)",
@@ -29,6 +30,7 @@ const CREDITS = [
   ...DEBRIS_GRAIN_CREDITS,
   SIREN_CREDIT,
   MUSIC_SOUNDFONT_CREDIT,
+  ...CHRISTMAS_BELL_CREDITS,
   ...SLEIGH_JINGLE_CREDITS,
   SLEIGH_SONG_CREDIT,
 ];
