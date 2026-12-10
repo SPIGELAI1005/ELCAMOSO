@@ -41,11 +41,13 @@ export function EntitlementEnforcer() {
     const guestTrialOwned = access.isGuestTrialGoverned(settings.profileId);
     const specialCapOwned = access.isDriveSpecialCapGoverned(settings.profileId);
     const midnightRaveOwned = access.isMidnightRaveGuestGoverned(settings.profileId);
+    const christmasGuestOwned = access.isChristmasGuestGoverned(settings.profileId);
     const mustFadeToFree =
       isLiveDrive &&
       !guestTrialOwned &&
       !specialCapOwned &&
       !midnightRaveOwned &&
+      !christmasGuestOwned &&
       (!access.canDriveWithProfile(settings.profileId) ||
         (leaseAction.expired && OFFLINE_LEASE_EXPIRY_POLICY === "fade_to_free"));
 
@@ -80,6 +82,7 @@ export function EntitlementEnforcer() {
       !guestTrialOwned &&
       !specialCapOwned &&
       !midnightRaveOwned &&
+      !christmasGuestOwned &&
       !access.canDriveWithProfile(settings.profileId) &&
       settings.profileId !== FALLBACK_SOUND_PROFILE_ID
     ) {
@@ -105,6 +108,7 @@ export function EntitlementEnforcer() {
     access.isGuestTrialGoverned,
     access.isDriveSpecialCapGoverned,
     access.isMidnightRaveGuestGoverned,
+    access.isChristmasGuestGoverned,
     isLiveDrive,
     settings.dynamicDrive,
     settings.latencyCompMs,

@@ -6,6 +6,7 @@
  */
 import { and, eq, lt, sql } from "drizzle-orm";
 
+import { christmasCapApplies, isChristmasSpecialActive } from "@/lib/billing/christmas-special";
 import {
   DRIVE_SPECIAL_DAILY_SECONDS,
   driveSpecialCapApplies,
@@ -122,8 +123,13 @@ export async function recordDriveSpecialHeartbeat(input: {
 }): Promise<DriveSpecialHeartbeatResult> {
   const accountId = input.account.accountId;
   if (!accountId) return { mode: "signed_out" };
-  if (!isDriveSpecialActive(input.now)) return { mode: "inactive" };
-  if (!driveSpecialCapApplies(input.account, input.now)) return { mode: "uncapped" };
+  const windowOpen = isDriveSpecialActive(input.now) || isChristmasSpecialActive(input.now);
+  if (!windowOpen) return { mode: "inactive" };
+  if (
+    !driveSpecialCapApplies(input.account, input.now) &&
+    !christmasCapApplies(input.account, input.now)
+  )
+    return { mode: "uncapped" };
 
   const s = input.store ?? store();
   const day = berlinDayKey(input.now);

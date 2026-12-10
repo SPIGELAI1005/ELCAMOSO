@@ -38,6 +38,15 @@ import {
 import { AccountSignInDialog } from "@/components/AccountSignInDialog";
 import { GENRE_ITEM_PREFIX, driveSpecialGenreItem } from "@/lib/billing/drive-special-genres";
 import { driveSpecialPinned } from "@/lib/sound/sound-menu-search";
+import {
+  CHRISTMAS_RED,
+  CHRISTMAS_RED_TEXT,
+  CHRISTMAS_SPECIAL_NAME,
+  christmasSoundsHint,
+  christmasSpecialPinned,
+  isChristmasSpecialActive,
+  isChristmasSpecialProfile,
+} from "@/lib/billing/christmas-special";
 import { setGenreChoice } from "@/lib/symphony/adaptive/genre-store";
 import { SoundProfileAccessIndicator } from "@/components/SoundProfileAccessIndicator";
 import { UpgradePrompt } from "@/components/premium/UpgradePrompt";
@@ -65,6 +74,7 @@ function Sounds() {
   const { isAuthenticated, isAdmin } = useAccount();
   const specialActive = isDriveSpecialActive();
   const specialName = driveSpecialName();
+  const christmasActive = isChristmasSpecialActive();
   const signUpLabel = driveSpecialBannerText(settings.language).signup;
   const [signUpOpen, setSignUpOpen] = useState(false);
   const [signUpReturnTo, setSignUpReturnTo] = useState("/drive");
@@ -97,8 +107,12 @@ function Sounds() {
     const special: SoundProfile[] = specialActive
       ? driveSpecialPinned(profiles).pinned.filter((p) => !p.id.startsWith(GENRE_ITEM_PREFIX))
       : [];
-    const specialIds = new Set(special.map((p) => p.id));
-    const specialSection = special.length ? [{ section: specialName, items: special }] : [];
+    const xmas = christmasActive ? christmasSpecialPinned(profiles) : [];
+    const specialIds = new Set([...special, ...xmas].map((p) => p.id));
+    const specialSection = [
+      ...(xmas.length ? [{ section: CHRISTMAS_SPECIAL_NAME as string, items: xmas }] : []),
+      ...(special.length ? [{ section: specialName as string, items: special }] : []),
+    ];
     const remaining = profiles.filter((p) => !specialIds.has(p.id));
     const free = remaining.filter((p) => canDrive(p.id));
     if (free.length === remaining.length)
@@ -117,7 +131,7 @@ function Sounds() {
       })),
     ];
     return [...specialSection, ...(free.length ? [{ section: "Free", items: free }] : []), ...rest];
-  }, [profiles, canDrive, specialActive, specialName]);
+  }, [profiles, canDrive, specialActive, specialName, christmasActive]);
   const specialGenres = useMemo(
     () =>
       specialActive
@@ -139,8 +153,17 @@ function Sounds() {
     setSignUpOpen(true);
   }
 
+  /** Signed-out visitors tapping a locked promoted sound get the Sign up dialog. */
+  function signUpPromo(profileId: string): boolean {
+    return (
+      !isAuthenticated &&
+      ((specialActive && isMusicPackageProfileId(profileId)) ||
+        (christmasActive && isChristmasSpecialProfile(profileId)))
+    );
+  }
+
   function musicLockLabel(profileId: string): string {
-    if (!isAuthenticated && specialActive && isMusicPackageProfileId(profileId)) return signUpLabel;
+    if (signUpPromo(profileId)) return signUpLabel;
     return isMusicPackageProfileId(profileId) ? "Drive the Music" : "Drive+";
   }
 
@@ -291,10 +314,25 @@ function Sounds() {
           {sections.map(({ section, items }) => (
             <section
               key={section}
-              data-testid={section === specialName ? "sounds-special-section" : undefined}
-              className={section === specialName ? "rounded-sm border-l-2 pl-4" : undefined}
+              data-testid={
+                section === CHRISTMAS_SPECIAL_NAME
+                  ? "sounds-christmas-section"
+                  : section === specialName
+                    ? "sounds-special-section"
+                    : undefined
+              }
+              className={
+                section === specialName || section === CHRISTMAS_SPECIAL_NAME
+                  ? "rounded-sm border-l-2 pl-4"
+                  : undefined
+              }
               style={
-                section === specialName
+                section === CHRISTMAS_SPECIAL_NAME
+                  ? {
+                      borderColor: CHRISTMAS_RED,
+                      background: `linear-gradient(90deg, ${CHRISTMAS_RED}1f, transparent)`,
+                    }
+                  : section === specialName
                   ? {
                       borderColor: DRIVE_SPECIAL_PURPLE,
                       background: `linear-gradient(90deg, ${DRIVE_SPECIAL_PURPLE}14, transparent)`,
@@ -304,12 +342,29 @@ function Sounds() {
             >
               <h2
                 className={`text-[11px] tracking-[0.28em] uppercase ${
-                  section === specialName ? "font-semibold" : "text-muted-foreground"
+                  section === specialName || section === CHRISTMAS_SPECIAL_NAME
+                    ? "font-semibold"
+                    : "text-muted-foreground"
                 }`}
-                style={section === specialName ? { color: DRIVE_SPECIAL_PURPLE } : undefined}
+                style={
+                  section === CHRISTMAS_SPECIAL_NAME
+                    ? { color: CHRISTMAS_RED_TEXT }
+                    : section === specialName
+                      ? { color: DRIVE_SPECIAL_PURPLE }
+                      : undefined
+                }
               >
                 {section}
               </h2>
+              {section === CHRISTMAS_SPECIAL_NAME ? (
+                <p
+                  data-testid="christmas-hint"
+                  className="mt-2 text-xs"
+                  style={{ color: CHRISTMAS_RED_TEXT }}
+                >
+                  {christmasSoundsHint(settings.language, isAuthenticated)}
+                </p>
+              ) : null}
               {section === specialName ? (
                 <p
                   data-testid="special-hint"
@@ -397,12 +452,7 @@ function Sounds() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (
-                            lockedForDrive &&
-                            !isAuthenticated &&
-                            specialActive &&
-                            isMusicPackageProfileId(profile.id)
-                          ) {
+                          if (lockedForDrive && signUpPromo(profile.id)) {
                             trackMonetizationEvent("premium_feature_clicked", {
                               source: "sounds",
                               plan: "free",

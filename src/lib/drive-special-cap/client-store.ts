@@ -10,6 +10,7 @@ import {
   isDriveSpecialActive,
   isMidnightDarkRaveProfile,
 } from "@/lib/billing/drive-special";
+import { christmasCapGoverns, isChristmasSpecialProfile } from "@/lib/billing/christmas-special";
 import { isMusicPackageProfileId } from "@/lib/entitlements/plans";
 import type { Entitlement, Plan } from "@/lib/entitlements/types";
 import { berlinDayKey } from "@/lib/guest-trial/config";
@@ -146,6 +147,8 @@ export type DriveSpecialCapUser = {
   trialActive?: boolean | null;
   trialEntitlements?: readonly Entitlement[] | null;
   grantedProfileIds?: readonly string[] | null;
+  /** Resolved "owns every engine sound" flag (Drive+); never capped by the Christmas Special. */
+  hasAllSoundProfiles?: boolean | null;
 };
 
 /** True when the special's 30-minute cap decides whether this music profile may play. */
@@ -154,6 +157,8 @@ export function driveSpecialCapGoverns(
   user: DriveSpecialCapUser,
   now = Date.now(),
 ): boolean {
+  // Christmas Special: the three promoted engine sounds share the same daily counter.
+  if (isChristmasSpecialProfile(profileId)) return christmasCapGoverns(profileId, user, now);
   if (!driveSpecialCapApplies(user, now)) return false;
   // Midnight Dark Rave is unlimited for signed-in drivers during the window.
   if (isMidnightDarkRaveProfile(profileId)) return false;

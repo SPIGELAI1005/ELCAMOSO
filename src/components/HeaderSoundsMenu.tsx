@@ -45,13 +45,24 @@ import {
   profileIdForMenuItem,
 } from "@/lib/sound/sound-menu-search";
 import { driveSpecialGenreItem } from "@/lib/billing/drive-special-genres";
+import {
+  CHRISTMAS_RED,
+  CHRISTMAS_RED_TEXT,
+  CHRISTMAS_SPECIAL_NAME,
+  christmasSoundsHint,
+  christmasSpecialPinned,
+  isChristmasSpecialActive,
+  isChristmasSpecialProfile,
+} from "@/lib/billing/christmas-special";
 import { getGenreChoice, setGenreChoice } from "@/lib/symphony/adaptive/genre-store";
 
 type MenuGroup = {
-  category: ProfileCategory | typeof HALLOWEEN_TAG | DriveSpecialName;
+  category: ProfileCategory | typeof HALLOWEEN_TAG | DriveSpecialName | typeof CHRISTMAS_SPECIAL_NAME;
   profiles: SoundProfile[];
   halloween?: boolean;
   special?: boolean;
+  /** Christmas Special: the three promoted sounds, pinned first in red. */
+  christmas?: boolean;
 };
 
 /**
@@ -61,13 +72,18 @@ type MenuGroup = {
 export function profilesByCategory(now?: number, isAdmin = false): MenuGroup[] {
   const catalog = visibleProfileList(SOUND_PROFILES, isAdmin);
   const special = isDriveSpecialActive(now) ? driveSpecialPinned(catalog) : null;
-  const base = special ? special.rest : catalog;
+  const afterSpecial = special ? special.rest : catalog;
+  const xmas = isChristmasSpecialActive(now) ? christmasSpecialPinned(afterSpecial) : [];
+  const xmasIds = new Set(xmas.map((p) => p.id));
+  const base = xmas.length ? afterSpecial.filter((p) => !xmasIds.has(p.id)) : afterSpecial;
   const { pinned, rest } = halloweenPinned(base, now);
   const groups: MenuGroup[] = PROFILE_CATEGORIES.map((category) => ({
     category,
     profiles: rest.filter((p) => p.category === category),
   })).filter((group) => group.profiles.length > 0);
   const head: MenuGroup[] = [];
+  if (xmas.length)
+    head.push({ category: CHRISTMAS_SPECIAL_NAME, profiles: xmas, christmas: true });
   if (special?.pinned.length)
     head.push({ category: driveSpecialName(now), profiles: special.pinned, special: true });
   if (pinned.length) head.push({ category: HALLOWEEN_TAG, profiles: pinned, halloween: true });
@@ -111,6 +127,12 @@ export function HeaderSoundsMenu({
   const [query, setQuery] = useState("");
   const groups = useMemo(() => filterMenuGroups(allGroups, query), [allGroups, query]);
   const specialActive = isDriveSpecialActive();
+  const christmasActive = isChristmasSpecialActive();
+  /** Signed-out visitors tapping a locked promoted sound get the Sign up dialog. */
+  const signUpPromo = (id: string) =>
+    !isAuthenticated &&
+    ((specialActive && isMusicPackageProfileId(id)) ||
+      (christmasActive && isChristmasSpecialProfile(id)));
   const [signUpOpen, setSignUpOpen] = useState(false);
   const [signUpReturnTo, setSignUpReturnTo] = useState("/drive");
   const signUpLabel = driveSpecialBannerText(language).signup;
@@ -126,7 +148,7 @@ export function HeaderSoundsMenu({
 
   /** Locked sound tap: Sign up for music during the special, else its package on pricing. */
   function goToPackage(id: string) {
-    if (!isAuthenticated && specialActive && isMusicPackageProfileId(id)) {
+    if (signUpPromo(id)) {
       openMusicSignUp(id);
       return;
     }
@@ -183,7 +205,9 @@ export function HeaderSoundsMenu({
           ? !isAuthenticated && specialActive
             ? t(language, "sounds.loginToUnlock")
             : "Drive the Music"
-          : DRIVE_PLUS_LOCKED_MESSAGE}
+          : signUpPromo(upsellProfile.id)
+            ? t(language, "sounds.loginToUnlock")
+            : DRIVE_PLUS_LOCKED_MESSAGE}
       </p>
       <p className="mt-0.5 text-muted-foreground">
         {isAuthenticated
@@ -210,7 +234,7 @@ export function HeaderSoundsMenu({
               ? t(language, "sounds.getMusic")
               : t(language, "sounds.getDrivePlus")}
           </Link>
-        ) : specialActive && packageForProfile(upsellProfile.id) === "drive_music" ? (
+        ) : signUpPromo(upsellProfile.id) ? (
           <button
             type="button"
             onClick={() => openMusicSignUp(upsellProfile.id)}
@@ -266,12 +290,14 @@ export function HeaderSoundsMenu({
           {t(language, "sounds.noMatch")}
         </p>
       ) : null}
-      {groups.map(({ category, profiles, halloween, special }) => (
+      {groups.map(({ category, profiles, halloween, special, christmas }) => (
         <div
           key={category}
-          className={cn("mb-1", (halloween || special) && "mb-2 rounded-sm border pb-1")}
+          className={cn("mb-1", (halloween || special || christmas) && "mb-2 rounded-sm border pb-1")}
           style={
-            halloween
+            christmas
+              ? { borderColor: `${CHRISTMAS_RED}99`, background: `${CHRISTMAS_RED}1f` }
+              : halloween
               ? { borderColor: `${HALLOWEEN_ORANGE}66`, background: `${HALLOWEEN_ORANGE}12` }
               : special
                 ? {
@@ -281,16 +307,24 @@ export function HeaderSoundsMenu({
                 : undefined
           }
           data-testid={
-            halloween ? "sounds-halloween-group" : special ? "sounds-special-group" : undefined
+            christmas
+              ? "sounds-christmas-group"
+              : halloween
+                ? "sounds-halloween-group"
+                : special
+                  ? "sounds-special-group"
+                  : undefined
           }
         >
           <p
             className={cn(
               "px-3 py-1.5 text-[9px] tracking-[0.22em] uppercase",
-              halloween || special ? "font-semibold" : "text-muted-foreground/70",
+              halloween || special || christmas ? "font-semibold" : "text-muted-foreground/70",
             )}
             style={
-              halloween
+              christmas
+                ? { color: CHRISTMAS_RED_TEXT }
+                : halloween
                 ? { color: HALLOWEEN_ORANGE }
                 : special
                   ? { color: DRIVE_SPECIAL_PURPLE }
@@ -299,6 +333,14 @@ export function HeaderSoundsMenu({
           >
             {category}
           </p>
+          {christmas && !isAuthenticated ? (
+            <p
+              data-testid="sounds-christmas-login-hint"
+              className="px-3 pb-1.5 text-[10px] text-white/80"
+            >
+              {christmasSoundsHint(language, false)}
+            </p>
+          ) : null}
           {special && !isAuthenticated ? (
             <p
               data-testid="sounds-special-login-hint"
@@ -347,6 +389,14 @@ export function HeaderSoundsMenu({
                     🎃 Special
                   </span>
                 ) : null}
+                {christmas && !locked ? (
+                  <span
+                    className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
+                    style={{ background: CHRISTMAS_RED }}
+                  >
+                    🎄 Special
+                  </span>
+                ) : null}
                 {special && !locked ? (
                   <span
                     className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
@@ -363,7 +413,9 @@ export function HeaderSoundsMenu({
                         ? !isAuthenticated && specialActive
                           ? signUpLabel
                           : "Drive the Music"
-                        : "Drive+"
+                        : signUpPromo(realId)
+                          ? signUpLabel
+                          : "Drive+"
                     }
                   />
                 ) : null}

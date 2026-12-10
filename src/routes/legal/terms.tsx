@@ -268,6 +268,34 @@ function Terms() {
         </p>
       </LegalSection>
 
+      <LegalSection id="christmas-special" title="7d. Christmas Special">
+        <p>
+          The Christmas Special runs from 10 December 2026 00:00 until 25 December 2026 23:59
+          Europe/Berlin. It covers three sounds: Santa Christmas Sleigh, Snowmobile and Santa V8
+          Sleigh. Drive the Music and all other Drive+ sounds are not included.
+        </p>
+        <p>
+          No account is needed to try the offer. Visitors without an account may use these three
+          sounds for 30 minutes per calendar day per device; this time is counted on the device
+          itself (in the browser storage), not on a server. Signed-in drivers may use these three
+          sounds for 30 minutes per calendar day per account, shared across the three sounds; this
+          time is counted on our server. The daily allowance resets at midnight Europe/Berlin.
+          Minutes do not carry over. When the 30 minutes are used up, playback of these sounds
+          stops for that day, and you can keep driving the free sounds, sign up, or get Drive+.
+        </p>
+        <p>
+          Paying users who already own Drive+ (including Founders with Drive Unlimited) are not
+          limited by this daily allowance. The Christmas Special does not change any price, does not
+          start a subscription or trial and does not grant free Founder status. After 25 December
+          2026 23:59 Europe/Berlin the three sounds return to their normal access (Drive+) without
+          any action from you. Plans and prices are as shown on the{" "}
+          <Link to="/pricing" className="text-foreground underline-offset-2 hover:underline">
+            Pricing
+          </Link>{" "}
+          page.
+        </p>
+      </LegalSection>
+
       <LegalSection title="8. Third-party services">
         <p>
           Optional AI, hosting, or Cloud backends may be provided by processors. Their outages or

@@ -71,6 +71,7 @@ export function DriveSpecialCapBridge() {
     trialActive: user ? isTrialActive(user, now) : snapshot.trialActive,
     trialEntitlements: user?.trialEntitlements,
     grantedProfileIds: snapshot.grantedProfileIds,
+    hasAllSoundProfiles: snapshot.entitlements.includes("all_sound_profiles"),
   };
   const playing =
     Boolean(snapshot.driveSpecialCapApplies) &&
@@ -154,7 +155,7 @@ export function DriveSpecialCapBridge() {
             <div className="mt-5 flex flex-col gap-2">
               <Link
                 to="/pricing"
-                hash="drive-music"
+                hash={copy.pricingHash ?? "drive-music"}
                 className="rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black"
                 onClick={() => {
                   setTimeUp(false);

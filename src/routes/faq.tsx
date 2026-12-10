@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { isChristmasSpecialActive } from "@/lib/billing/christmas-special";
 import { isDriveSpecialActive } from "@/lib/billing/drive-special";
 import { isFoundersPackPurchaseOpen } from "@/lib/founders/founders";
 import { createSeoHeadFromPath } from "@/lib/seo";
@@ -23,6 +24,25 @@ interface FaqEntry {
 
 
 function FreeAccessSpecialCopy() {
+  if (isChristmasSpecialActive()) {
+    return (
+      <p className="mt-3">
+        Christmas Special, until 25 December 2026 23:59 Europe/Berlin: everyone, including visitors
+        without an account, can use Santa Christmas Sleigh, Snowmobile and Santa V8 Sleigh free for
+        30 minutes a day, shared across the three sounds (for visitors without an account the time
+        is counted on the device). The allowance resets at midnight Berlin time. Drive+ owners are
+        not limited. See the{" "}
+        <Link
+          to="/legal/terms"
+          hash="christmas-special"
+          className="text-foreground underline underline-offset-4"
+        >
+          Christmas Special terms
+        </Link>
+        .
+      </p>
+    );
+  }
   if (!isDriveSpecialActive()) return null;
   return (
     <>
