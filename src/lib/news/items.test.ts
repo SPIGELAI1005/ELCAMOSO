@@ -114,7 +114,7 @@ describe("news items", () => {
     expect(v).toHaveLength(36);
     expect(v[0]?.id).toBe("santa-v8-sleigh-2026");
     expect(v[0]?.text).toBe(
-      "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood, warm sleigh bells and a soft chime. The reindeer have been demoted to passengers.",
+      "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood and bright Christmas jingle bells. The reindeer have been demoted to passengers.",
     );
     expect(v[0]?.image).toBe("/news/christmas-2026/02-alt-santa-v8-sleigh.png");
   });
