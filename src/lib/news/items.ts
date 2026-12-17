@@ -240,7 +240,7 @@ export const NEWS_ITEMS: NewsItem[] = [
   {
     id: "santa-v8-sleigh-2026",
     publishAt: "2026-12-11T17:32:00+01:00",
-    text: "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood, warm sleigh bells and a soft chime. The reindeer have been demoted to passengers.",
+    text: "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood and bright Christmas jingle bells. The reindeer have been demoted to passengers.",
     image: "/news/christmas-2026/02-alt-santa-v8-sleigh.png",
   },
 ];
