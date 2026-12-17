@@ -1,16 +1,12 @@
 /**
  * Pure control model for the Snowmobile loop bank (no Web Audio here).
  *
- * A snowmobile has a CVT: the primary clutch holds the engine near one rpm band while the
- * belt ratio changes with speed. So the sound is NOT "pitch follows speed":
- *   - parked: idle burble (~1,900 rpm, lopey two-stroke "four-stroking");
- *   - throttle at standstill: the engine revs up to the clutch engagement rpm and slips;
- *   - engagement: the belt grabs (rpm dips a little, a short grab chirp / thump), then the
- *     engine climbs quickly to its power band and HOLDS there while speed keeps rising;
- *   - part throttle cruise: a steady, lower held rpm (it rises with the amount of throttle,
- *     not with speed);
- *   - lift: rpm falls quickly to a closed-throttle engine-braking note, the CVT backshifts
- *     as speed drops, then the engine returns to idle when the clutch lets go.
+ * Snowmobile CVT sound, adapted for an EV's speed and acceleration signals:
+ *   - parked: idle burble; throttle raises rpm toward the clutch slip point;
+ *   - launch: a short clutch grab, then a gradual speed-dependent rise under load;
+ *   - cruise: engine pitch increases more slowly with speed and sits below the pull band;
+ *   - lift: the note drops to closed-throttle engine braking before settling back to idle.
+ * The upper band is reserved for a sustained pull at higher speed, not the initial launch.
  * Inputs are the same drive-state fields every gearless profile gets: speed and acceleration
  * (measured, or the GPS estimate in the car where the measured value is always 0).
  */
@@ -83,7 +79,7 @@ export const SNOW_IDLE_RPM = SNOW_RPM_POINTS[0] ?? 1900;
 export const SNOW_MAX_RPM = SNOW_RPM_POINTS[SNOW_RPM_POINTS.length - 1] ?? 8200;
 /** Primary clutch engagement rpm (the engine revs to here, then the belt grabs). */
 export const SNOW_ENGAGE_RPM = 3700;
-/** Power-band rpm held at full throttle. */
+/** Power-band rpm at the top of a high-speed pull. */
 export const SNOW_PEAK_RPM = 8000;
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -228,8 +224,12 @@ export interface SnowCvtState {
   /** engine rpm (before the engagement dip) */
   rpm: number;
   engaged: boolean;
-  /** rpm dip from the clutch grabbing the belt, decays */
-  dip: number;
+  /** Time since the clutch grabbed the belt; Infinity before the first engagement. */
+  clutchGrabAge: number;
+  /** Small transient load when the belt takes up, not a stepped gear change. */
+  clutchGrabDepth: number;
+  /** Elapsed control time, wrapped at a common period for the two cruise variations. */
+  cruiseTime: number;
 }
 
 export interface SnowCvtOutput {
@@ -243,7 +243,15 @@ export interface SnowCvtOutput {
 }
 
 export function createSnowCvt(): SnowCvtState {
-  return { u: 0, accel: 0, rpm: SNOW_IDLE_RPM, engaged: false, dip: 0 };
+  return {
+    u: 0,
+    accel: 0,
+    rpm: SNOW_IDLE_RPM,
+    engaged: false,
+    clutchGrabAge: Infinity,
+    clutchGrabDepth: 0,
+    cruiseTime: 0,
+  };
 }
 
 /** The accel the model should use: measured when present, else the car's GPS estimate. */
@@ -269,9 +277,13 @@ export function snowRpmTarget(u: number, speedKmh: number): number {
   // standstill / slip: revs towards the engagement rpm with throttle
   const slip =
     SNOW_IDLE_RPM + (SNOW_ENGAGE_RPM + 700 * u - SNOW_IDLE_RPM) * smoothstep((u - 0.1) / 0.45);
-  // engaged: held in the power band by throttle, with a slight drift up with speed
-  const power = SNOW_ENGAGE_RPM + (SNOW_PEAK_RPM - SNOW_ENGAGE_RPM) * u ** 0.75 + 250 * speedN;
-  // closed throttle while rolling: engine braking, the CVT backshifts as speed falls
+  // At ~30 km/h the sled is still in the midrange even at full demand. Let
+  // the available pull band open out toward 100 km/h rather than peaking at launch.
+  const ceiling = 4700 + (SNOW_PEAK_RPM - 4700) * smoothstep((speedKmh - 16) / 84);
+  const cruise = 3500 + 2350 * speedN;
+  const pull = smoothstep((u - 0.32) / 0.68);
+  const power = cruise + (ceiling - cruise) * pull;
+  // Closed throttle while rolling: engine braking, the CVT backshifts as speed falls.
   const coast = 3200 + 1500 * speedN ** 0.8;
   const engagedRpm = coast + (power - coast) * smoothstep(u / 0.25);
   const rolling = smoothstep((speedKmh - 2) / 12);
@@ -285,7 +297,10 @@ export function snowRpmTarget(u: number, speedKmh: number): number {
 }
 
 export function snowLoadTargets(u: number, speedKmh: number, rpm: number): SnowLoadWeights {
-  const on = smoothstep((u - 0.3) / 0.5);
+  // Reserve the sustained, raspy load loop for harder acceleration at speed.
+  // Leave some bite on takeoff, and return toward the softer light loop on cruise.
+  const speedColor = 0.32 + 0.68 * smoothstep((speedKmh - 12) / 66);
+  const on = smoothstep((u - 0.44) / 0.56) * speedColor;
   const rolling = smoothstep((speedKmh - 6) / 6);
   const aboveIdle = smoothstep((rpm - 2900) / 500);
   const closed = smoothstep((0.12 - u) / 0.1);
@@ -304,15 +319,32 @@ export function stepSnowCvt(s: SnowCvtState, input: SnowCvtInput): SnowCvtOutput
   if (!s.engaged && input.speedKmh > 2.5) s.engaged = true;
   if (s.engaged && input.speedKmh < 1 && s.u < 0.2) s.engaged = false;
   const engage = !wasEngaged && s.engaged && s.u > 0.35;
-  if (engage) s.dip = 450;
+  if (engage) {
+    s.clutchGrabAge = 0;
+    s.clutchGrabDepth = 90 + 100 * s.u;
+  } else {
+    s.clutchGrabAge += dt;
+  }
 
-  const target = snowRpmTarget(s.u, input.speedKmh);
+  s.cruiseTime = (s.cruiseTime + dt) % 20;
+  // Tiny CVT drift at steady cruise, not a repeating, audible pitch sweep.
+  // Both phases wrap continuously at 20 seconds; park, hard pulls and lift stay clean.
+  const cruiseWeight =
+    smoothstep((input.speedKmh - 12) / 26) *
+    smoothstep((s.u - 0.15) / 0.16) *
+    (1 - smoothstep((s.u - 0.46) / 0.26)) *
+    (1 - smoothstep((Math.abs(s.accel) - 0.2) / 0.75));
+  const phase = (2 * Math.PI * s.cruiseTime) / 20;
+  const drift = cruiseWeight * (34 * Math.sin(7 * phase) + 14 * Math.sin(13 * phase + 1.1));
+  const target = snowRpmTarget(s.u, input.speedKmh) + drift;
   const strong = s.u > 0.7;
   const tau = target > s.rpm ? (strong ? 0.1 : 0.16) : 0.4;
   s.rpm += (target - s.rpm) * (1 - Math.exp(-dt / tau));
-  s.dip *= Math.exp(-dt / 0.3);
 
-  const rpm = clamp(s.rpm - s.dip, SNOW_IDLE_RPM * 0.95, SNOW_MAX_RPM * 1.03);
+  // Apply the belt load over a few audio frames instead of a sudden electronic pitch drop.
+  const age = s.clutchGrabAge;
+  const sag = s.clutchGrabDepth * (1 - Math.exp(-age / 0.028)) * Math.exp(-age / 0.15);
+  const rpm = clamp(s.rpm - sag, SNOW_IDLE_RPM * 0.95, SNOW_MAX_RPM * 1.03);
   const lift = uPrev > 0.5 && s.u <= 0.5 && uRaw < 0.15 && s.rpm > 5000;
   return { rpm, u: s.u, loads: snowLoadTargets(s.u, input.speedKmh, s.rpm), engage, lift };
 }

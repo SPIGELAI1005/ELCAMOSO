@@ -510,7 +510,7 @@ export const EXPANSION_STRATEGIES: ProfileStrategy[] = [
           id: "cvt-belt",
           destination: buses.accents,
           baseHz: 320,
-          level: 0.1,
+          level: 0.035,
         }),
         createFilteredNoiseLayer(ctx, {
           id: "snow",
