@@ -47,10 +47,12 @@ describe("Caravan Carriage", () => {
     expect(isCaravanStreetCallProfile(CARAVAN_STREET_CALL_PROFILE_ID)).toBe(true);
     expect(STREET_CALL_TEXT.woman).toBe("Fiare vechi. Fiare vechi luăm");
     expect(STREET_CALL_TEXT.man).toBe("Fiare vechi, frigidere vechi, calorifere, electronice luăm");
-    expect(existsSync("public/sample-packs/caravan-carriage/fiare-vechi-woman.m4a")).toBe(true);
-    expect(existsSync("public/sample-packs/caravan-carriage/fiare-vechi-man.m4a")).toBe(true);
-    expect(STREET_CALL_URLS.woman).toContain("fiare-vechi-woman.m4a");
-    expect(STREET_CALL_URLS.man).toContain("fiare-vechi-man.m4a");
+    expect(existsSync("public/sample-packs/caravan-carriage/fiare-vechi-woman-pro.m4a")).toBe(true);
+    expect(existsSync("public/sample-packs/caravan-carriage/fiare-vechi-man-pro.m4a")).toBe(true);
+    expect(STREET_CALL_URLS.woman).toContain("fiare-vechi-woman-pro.m4a");
+    expect(STREET_CALL_URLS.man).toContain("fiare-vechi-man-pro.m4a");
+    expect(STREET_CALL_URLS.woman).not.toContain("fiare-vechi-woman.m4a");
+    expect(STREET_CALL_URLS.man).not.toContain("fiare-vechi-man.m4a");
     expect(getProfile("caravan-carriage").description).toMatch(/Fiare vechi/);
   });
 });
