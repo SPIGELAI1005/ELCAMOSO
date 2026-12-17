@@ -1,7 +1,7 @@
 import "@/test-utils/install-web-audio";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SoundEngine } from "@/lib/sound/engine";
 import { engineLayerStackFor } from "@/lib/sound/engine-layers";
@@ -248,6 +248,49 @@ describe("Coyote V8 loop bank (American Muscle V8 v2)", () => {
 });
 
 describe("Coyote V8 startup is once per drive", () => {
+  it.each(["american-muscle-v8", "santa-sleigh", "police-patrol", "ge-squared", "gt-v8"])(
+    "starts %s without the shared app chime and preserves the profile's startup layers",
+    async (id) => {
+      const engine = new SoundEngine();
+      const ctx = new OfflineAudioContext(2, 48000, 48000);
+      const chimeFrequencies: number[] = [];
+      const createOscillator = ctx.createOscillator.bind(ctx);
+      vi.spyOn(ctx, "createOscillator").mockImplementation(() => {
+        const osc = createOscillator();
+        const ramp = osc.frequency.exponentialRampToValueAtTime.bind(osc.frequency);
+        vi.spyOn(osc.frequency, "exponentialRampToValueAtTime").mockImplementation(
+          (value, time) => {
+            if (value === 392 || value === 587.33) chimeFrequencies.push(value);
+            return ramp(value, time);
+          },
+        );
+        return osc;
+      });
+      // Older callers may still pass the legacy chime flag; it must not make a sound.
+      await engine.start(getProfile(id), { context: ctx, signature: true, seed: 1 });
+      expect(chimeFrequencies).toEqual([]);
+      if (id === "gt-v8") {
+        expect(engine.getCoyoteDiagnostics()).toBeNull();
+      } else {
+        const synth = (
+          engine as unknown as {
+            coyote: { attachBuffer: (buffer: AudioBuffer) => void };
+          }
+        ).coyote;
+        const filters = vi.spyOn(ctx, "createBiquadFilter");
+        synth.attachBuffer(ctx.createBuffer(1, 48000 * 61, 48000));
+        const cutHz = filters.mock.results.flatMap(({ value }) =>
+          value?.type === "peaking" ? [value.frequency.value] : [],
+        );
+        expect(cutHz).toEqual(expect.arrayContaining([1180, 2360]));
+        expect(engine.getCoyoteDiagnostics()?.recentOneShots).toEqual(["startup@0.05"]);
+        if (id === "santa-sleigh") expect(engine.christmasBellsDiagnostics()).not.toBeNull();
+      }
+      await engine.stop();
+    },
+    30_000,
+  );
+
   it("does not replay the startup when the graph is rebuilt in the same drive", async () => {
     const Offline = globalThis.OfflineAudioContext;
     if (!Offline) return;

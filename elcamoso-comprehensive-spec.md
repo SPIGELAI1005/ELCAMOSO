@@ -60,8 +60,8 @@ The product prioritizes:
 ### 3.3 Start Drive
 
 1. User taps [Start Drive] from hero or onboarding.
-2. Plays a subtle original startup tone (0.5–1.5s): rising sine harmonics, not a starter motor.
-3. Fades the selected sound profile into idle.
+2. Opens with the selected profile, without a shared app chime.
+3. Fades into the profile’s idle. If the profile has a distinct startup, that sound plays first; profile-specific layers and user start snippets remain available.
 4. Transitions to the Drive screen.
 
 ### 3.4 Audition / Demo

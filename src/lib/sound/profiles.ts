@@ -500,11 +500,11 @@ const BUILT_IN_SOUND_PROFILES: SoundProfile[] = [
     category: "Festive",
     traits: ["V8", "Christmas Bells", "Joyful"],
     description:
-      "Santa's sleigh with the American Muscle V8 under the hood: the same lumpy idle and thunderous pulls, with bright Christmas jingle bells ringing out every now and then.",
+      "Santa's sleigh with the American Muscle V8 under the hood: the same lumpy idle and thunderous pulls, with sleigh bells that stir as you pull away and sway gently with the drive.",
     drivetrainMode: "virtual-transmission",
     motionModel: "virtual-transmission",
     sourceMode: "procedural",
-    // Sound = American Muscle V8 unchanged (SOUND_ALIASES in engine.ts) + Christmas bells.
+    // Sound = American Muscle V8 (SOUND_ALIASES in engine.ts) + speed-responsive Christmas bells.
     // Id kept as "santa-sleigh" so saved settings, favourites and the Garage keep working.
     drivetrainPersonalityId: "american-v8",
     voice: {
