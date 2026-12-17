@@ -1078,8 +1078,25 @@ export class CoyoteV8Synth {
     const g = ctx.createGain();
     g.gain.value = level * 10 ** (shot.gainDb / 20);
     src.connect(g);
-    g.connect(bus);
     const when = Math.max(at, ctx.currentTime);
+    // The bank has two fixed synthetic starter tones during the crank. Cut those
+    // bands only in this startup, then restore them as the engine catches.
+    const starterCuts: BiquadFilterNode[] = [];
+    let output: AudioNode = g;
+    if (id === "startup") {
+      for (const hz of [1180, 2360]) {
+        const cut = ctx.createBiquadFilter();
+        cut.type = "peaking";
+        cut.frequency.value = hz;
+        cut.Q.value = 6;
+        cut.gain.setValueAtTime(-22, when);
+        cut.gain.setTargetAtTime(0, when + 0.64, 0.045);
+        output.connect(cut);
+        output = cut;
+        starterCuts.push(cut);
+      }
+    }
+    output.connect(bus);
     src.start(when, shot.start, shot.duration);
     this.live.add(src);
     this.oneShotsFired += 1;
@@ -1092,6 +1109,7 @@ export class CoyoteV8Synth {
       this.pendingPops = this.pendingPops.filter((p) => p.src !== src);
       src.disconnect();
       g.disconnect();
+      for (const cut of starterCuts) cut.disconnect();
     };
   }
 

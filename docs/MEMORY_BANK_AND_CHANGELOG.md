@@ -211,6 +211,21 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-17 (Santa V8 rolling bells)
+
+- Santa V8's recorded bells now roll in lightly varied clusters above 5 km/h,
+  start very quietly, and grow gently with speed. The original bright jingle
+  is still the phrase lead. Wind-like shakes at idle and near-idle are rare;
+  stronger vehicle motion can cue a natural shake without a scheduled burst.
+  The V8 and separate Santa Christmas Sleigh are unchanged.
+
+### 2026-12-17 (Catalog startup)
+
+- Removed the shared two-tone app chime from the start of all sound profiles.
+  Coyote-powered profiles keep their own crank and ignition, with the two
+  synthetic starter tones reduced. Intentional layers, including Santa V8's
+  recorded Christmas bells and Police Patrol's siren, remain in place.
+
 ### 2026-12-17 (Snowmobile sound tuning)
 
 - Retuned the procedural Snowmobile loop bank: more low-mid twin exhaust body, less

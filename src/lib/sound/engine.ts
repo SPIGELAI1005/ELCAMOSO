@@ -861,6 +861,7 @@ export class SoundEngine {
   async start(
     profile: SoundProfile,
     options?: {
+      /** @deprecated The shared app chime is no longer played. */
       signature?: boolean | undefined;
       environmentId?: string | undefined;
       mix?: LayerMix | undefined;
@@ -1059,16 +1060,17 @@ export class SoundEngine {
     this.applyRoadCabin(this.lastRoadSpeedMs);
     if (options?.snippets) void this.setSnippets(options.snippets);
 
-    // Startup: a soft ELCAMOSO signature, then the profile breathes in to idle.
-    const withSignature = options?.signature !== false;
-    const signatureEnd = withSignature ? this.playSignature() : ctx.currentTime + 0.4;
     this.setProfile(profile);
     this.applyCharacterToGraph();
+    // Go straight to the selected sound. The Coyote graph has its own crank
+    // and ignition, so let it come in promptly without laying a cue over it.
+    const mechanicalStart = this.coyote !== null;
+    const fadeAt = ctx.currentTime + (mechanicalStart ? 0 : 0.05);
     master.gain.setValueAtTime(0, ctx.currentTime);
     const startupTarget = this.computeMasterLinear() * STARTUP_VOLUME_SCALE;
     this.lastMasterTarget = startupTarget;
-    if (startupTarget <= 0) master.gain.setValueAtTime(0, signatureEnd - 0.35);
-    else master.gain.setTargetAtTime(startupTarget, signatureEnd - 0.35, 0.55);
+    if (startupTarget <= 0) master.gain.setValueAtTime(0, fadeAt);
+    else master.gain.setTargetAtTime(startupTarget, fadeAt, mechanicalStart ? 0.08 : 0.55);
     this.fireSnippets("start", ctx.currentTime + 0.25);
   }
 
@@ -1286,36 +1288,6 @@ export class SoundEngine {
     } finally {
       await ctx.close();
     }
-  }
-
-  /**
-   * Short, original ELCAMOSO sonic signature: two soft rising sines that open
-   * outward like the O ))) mark. Deliberately not a starter-motor imitation.
-   * Returns the time the signature finishes.
-   */
-  private playSignature() {
-    const ctx = this.ctx;
-    if (!ctx) return 0;
-    const now = ctx.currentTime + 0.05;
-    const bus = ctx.createGain();
-    bus.gain.value = 0.5;
-    bus.connect(this.peakProtect?.input ?? this.duck ?? ctx.destination);
-    [392, 587.33].forEach((freq, i) => {
-      const at = now + i * 0.22;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq * 0.75, at);
-      osc.frequency.exponentialRampToValueAtTime(freq, at + 0.5);
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.11, at + 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.0);
-      osc.connect(gain);
-      gain.connect(bus);
-      osc.start(at);
-      osc.stop(at + 1.1);
-    });
-    return now + 1.3;
   }
 
   /* --------------------------------------------------------------- buffers */
@@ -1576,11 +1548,12 @@ export class SoundEngine {
       // Straight into the cabin bus (stable level, not tied to throttle or the user accents mix).
       this.siren = createSirenOverlay(ctx, this.cabinIn ?? this.accents);
     }
-    // Santa V8 Sleigh: recorded high jingle bells at random 6-15 s gaps, into the cabin bus like
-    // the siren (one-shot buffers, own random stream). The old synthesised bells are gone here;
-    // Santa Christmas Sleigh keeps its own (below).
+    // Santa V8 Sleigh: rolling clusters follow speed; isolated shakes answer movement.
+    // The separate Santa Christmas Sleigh keeps its own overlay (below).
     if (this.overlayKind === "sleigh-bells" && this.accents) {
-      const xmas = createChristmasBellsOverlay(ctx, this.cabinIn ?? this.accents);
+      const xmas = createChristmasBellsOverlay(ctx, this.cabinIn ?? this.accents, {
+        seed: (this.experienceSeed ^ 0xc4a157e1) >>> 0,
+      });
       this.christmasBells = xmas;
       xmas.load().catch((error) => console.warn("[elcamoso] christmas bells unavailable", error));
     }

@@ -868,7 +868,7 @@ class DriveSession {
   async startDrive(opts?: { demoMotion?: boolean }) {
     const playAudio = shouldPlayLiveAudio(this.config.driveOutputMode);
     try {
-      await this.begin("drive", { signature: playAudio, audio: playAudio });
+      await this.begin("drive", { audio: playAudio });
     } catch {
       this.emit();
       return;
@@ -987,7 +987,7 @@ class DriveSession {
 
   async startDemo(initialDemo?: Partial<DemoControls>) {
     try {
-      await this.begin("demo", { signature: true });
+      await this.begin("demo");
       this.demo = { ...DEMO_DEFAULTS, ...(initialDemo ?? {}) };
       this.speed = 0;
       this.status = "running";
@@ -1002,7 +1002,7 @@ class DriveSession {
 
   async startAudition() {
     try {
-      await this.begin("audition", { signature: false });
+      await this.begin("audition");
       this.status = "running";
       this.kind = "audition";
       this.lastTick = performance.now();
@@ -1033,7 +1033,7 @@ class DriveSession {
 
   async startReplay(trace: DriveTrace) {
     try {
-      await this.begin("replay", { signature: false });
+      await this.begin("replay");
       this.replay = trace;
       this.replayIndex = 0;
       this.journeyReplay = null;
@@ -1061,7 +1061,6 @@ class DriveSession {
     this.syncConfig({ profileId });
     try {
       await this.begin("replay", {
-        signature: false,
         audio: true,
         ...(opts?.seed !== undefined ? { seed: opts.seed } : {}),
       });
@@ -1092,7 +1091,6 @@ class DriveSession {
     this.journeyReplay.seekTo(ms);
     // Rebuild SoundEngine so nodes don't leak across interpretations
     await this.begin("replay", {
-      signature: false,
       audio: true,
       ...(seed !== undefined ? { seed } : {}),
     });
@@ -1170,14 +1168,12 @@ class DriveSession {
     try {
       this.ab = { a: profileA, b: profileB, active: "a" };
       await this.begin("ab", {
-        signature: false,
         audio: true,
         ...(seed !== undefined ? { seed } : {}),
       });
       const Engine = await loadSoundEngine();
       this.engineB = new Engine();
       await this.engineB.start(getProfile(profileB), {
-        signature: false,
         environmentId: this.config.environmentId,
         mix: this.config.mix,
         ...(seed !== undefined ? { seed } : {}),
@@ -1208,11 +1204,10 @@ class DriveSession {
     try {
       this.ab = { a, b, active: "a" };
       this.config.profileId = a;
-      await this.begin("ab", { signature: false });
+      await this.begin("ab");
       const Engine = await loadSoundEngine();
       this.engineB = new Engine();
       await this.engineB.start(getProfile(b), {
-        signature: false,
         environmentId: this.config.environmentId,
         mix: this.config.mix,
       });
@@ -1416,10 +1411,7 @@ class DriveSession {
     this.emit();
   }
 
-  private async begin(
-    kind: SessionKind,
-    opts: { signature: boolean; audio?: boolean; seed?: number },
-  ) {
+  private async begin(kind: SessionKind, opts: { audio?: boolean; seed?: number } = {}) {
     await this.stopSoft();
     this.error = null;
     this.status = "starting";
@@ -1440,7 +1432,6 @@ class DriveSession {
       const primedContext = this.gestureAudioContext;
       this.gestureAudioContext = null;
       await engine.start(profile, {
-        signature: opts.signature,
         environmentId: this.config.environmentId,
         mix: this.config.mix,
         snippets: this.config.snippets,
