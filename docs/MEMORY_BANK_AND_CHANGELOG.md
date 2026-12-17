@@ -211,6 +211,17 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-17 (Snowmobile sound tuning)
+
+- Retuned the procedural Snowmobile loop bank: more low-mid twin exhaust body, less
+  narrow cruise buzz, clearer loaded intake texture, less track hiss, and a softer
+  clutch grab. CVT control, fallback selection, profile ID, and bank layout stay unchanged.
+- Bumped the offline shell cache for the regenerated bank.
+- Follow-up: held back the high-rpm/load layers at launch, opened them with speed
+  under acceleration, and used a lighter, subtly varying note at steady cruise.
+- Replaced the pitched clutch chirp with short, damped contacts; softened the launch
+  rpm sag and reduced belt whine in the fallback. No discrete shift was added.
+
 ### 2026-11-09 (PR #17 owner feedback: Sign up, yearly switch, German withdrawal)
 
 - Banner signed-out CTA is **Sign up** (DE Registrieren, RO Înregistrare) and opens the account dialog. When the signed-out 15 min/day Midnight Dark Rave allowance expires, Sign up is primary and Sign in is secondary (EN/DE/RO).

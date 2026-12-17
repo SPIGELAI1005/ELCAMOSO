@@ -27,7 +27,7 @@ Model (parallel-twin two-stroke snowmobile, tuned expansion chamber + silencer):
   * speed beds (3 loops): track lugs slapping the snow (rate = speed / lug pitch), slide
     rail friction band, snow hiss, wind, sprocket / chain-case whine (tone proportional to
     speed) and sparse snow crunch. The tone and lug rates are integer cycles per loop.
-  * one-shots: CVT clutch engagement (belt grab chirp + thump) and three overrun crackles.
+  * one-shots: CVT clutch engagement (short belt contacts + thud) and three overrun crackles.
 
 Every loop is rendered on a circular buffer with static filters (frequency domain), so it is
 exactly periodic. Loops are stored with copies of their own tail / head (MARGIN_S) so the
@@ -67,7 +67,8 @@ RMS_DB = {
     "light": [(1900, -24.5), (3500, -23.5), (5200, -21.5), (8200, -19.0)],
     "over": [(1900, -29.0), (3500, -29.5), (5200, -27.5), (8200, -25.0)],
 }
-BED_RMS_DB = [(20, -35.0), (55, -29.0), (110, -23.0)]
+# Track texture should stay behind the motor, even at fast steady cruise.
+BED_RMS_DB = [(20, -36.0), (55, -32.0), (110, -27.0)]
 
 
 def db(x: float) -> float:
@@ -180,8 +181,11 @@ def render_engine(rpm_nom: int, kind: str):
     # the charge that was not burnt shows up in the next firing of the other cylinder
     amp = np.where(np.roll(weak, 1), amp * 1.28, amp)
     amp = np.where(u_skip < p4 * 0.25, amp * 0.06, amp)
-    amp *= np.where(cyl == 1, 0.93, 1.0)
-    ev_t = ev_t + jit_s * z_jit + np.where(cyl == 1, 0.00012, 0.0)
+    # An audible difference between the two pipes exposes the crank-rate component
+    # beneath the firing-rate buzz. Keep the crank grid shared across rpm/load loops.
+    cyl_trim = {"on": 0.86, "light": 0.79, "over": 0.82}[kind]
+    amp *= np.where(cyl == 1, cyl_trim, 1.0)
+    ev_t = ev_t + jit_s * z_jit + np.where(cyl == 1, 0.00016, 0.0)
 
     tau = {"on": 0.00014, "light": 0.0002, "over": 0.00034}[kind]
     rho1 = {"on": 0.62, "light": 0.50, "over": 0.30}[kind]
@@ -198,9 +202,17 @@ def render_engine(rpm_nom: int, kind: str):
         pipe = 1 - rho1 * np.exp(-1j * w * t1) + rho2 * np.exp(-1j * w * t2)
         spec += s * pulse * pipe
     # body resonances, silencer low-pass, radiation high-pass (minimum phase magnitude)
-    lp_hz = {"on": 2600, "light": 1900, "over": 1150}[kind]
-    mag = (peak_resp(f, 215, 2.0, 5) * peak_resp(f, 520, 3.0, 3) * peak_resp(f, 1150, 4.0, 2)
-           * lp_resp(f, lp_hz, 2) * hp_resp(f, 48, 2))
+    lp_hz = {"on": 2500, "light": 1640, "over": 1080}[kind]
+    body_hz = 155 + 65 * x
+    # Broad body gives the twin some weight on small speakers without piling up
+    # one narrow midrange note as the CVT holds rpm. Loaded pipe keeps its bite.
+    mag = (
+        peak_resp(f, body_hz, 0.95, {"on": 5.2, "light": 6.5, "over": 4.5}[kind])
+        * peak_resp(f, 520, 1.8, {"on": -1.5, "light": -3.2, "over": -1.0}[kind])
+        * peak_resp(f, 1050, 1.35, {"on": 1.6, "light": -1.0, "over": -2.0}[kind])
+        * lp_resp(f, lp_hz, 2)
+        * hp_resp(f, 54, 2)
+    )
     exhaust = np.fft.irfft(spec, n)
     exhaust = shape(exhaust, mag)
     e_rms = rms(exhaust)
@@ -213,8 +225,8 @@ def render_engine(rpm_nom: int, kind: str):
     for t0, a in zip(ev_t, amp):
         circ_add_env(env, int(round(t0 * SR)), sh, abs(a))
     cn = crank_noise(n, 1) if aligned else rng.standard_normal(n)
-    rasp = shape(cn * env, bp_resp(f, 1700, 4600, 2))
-    rasp *= {"on": 0.22, "light": 0.10, "over": 0.025}[kind] * e_rms / (rms(rasp) + 1e-12)
+    rasp = shape(cn * env, bp_resp(f, 1450, 3700, 2))
+    rasp *= {"on": 0.22 + 0.05 * x, "light": 0.07, "over": 0.025}[kind] * e_rms / (rms(rasp) + 1e-12)
 
     # intake roar (air box): band noise, half steady, half pulsed
     env2 = np.zeros(n)
@@ -222,8 +234,8 @@ def render_engine(rpm_nom: int, kind: str):
     for t0, a in zip(ev_t, amp):
         circ_add_env(env2, int(round(t0 * SR)), sh2, abs(a))
     cn2 = crank_noise(n, 2) if aligned else rng.standard_normal(n)
-    intake = shape(cn2 * (0.5 + 0.5 * env2 / (np.max(env2) + 1e-9)), bp_resp(f, 260, 1500, 2))
-    intake *= {"on": 0.38, "light": 0.16, "over": 0.10}[kind] * e_rms / (rms(intake) + 1e-12)
+    intake = shape(cn2 * (0.5 + 0.5 * env2 / (np.max(env2) + 1e-9)), bp_resp(f, 190, 1250, 2))
+    intake *= {"on": 0.43, "light": 0.19, "over": 0.10}[kind] * e_rms / (rms(intake) + 1e-12)
 
     # light piston / rod tick, once per revolution (2 per cycle)
     tick = np.zeros(n)
@@ -237,7 +249,7 @@ def render_engine(rpm_nom: int, kind: str):
 
     y = exhaust + rasp + intake + tick
     drive = {"on": 1.25, "light": 1.0, "over": 0.8}[kind]
-    y = np.tanh(drive * y / (3 * rms(y))) 
+    y = np.tanh(drive * y / (3 * rms(y)))
     y -= np.mean(y)
     y *= 10 ** (interp_db(RMS_DB[kind], rpm_nom) / 20) / rms(y)
     return y, rpm, ncyc
@@ -283,7 +295,10 @@ def render_bed(kmh: float):
         shc = np.exp(-np.arange(int(0.004 * SR)) / SR / 0.0007) * rng.standard_normal(int(0.004 * SR))
         circ_add_env(crunch, i0, shc, float(np.exp(rng.normal(0, 0.6))))
     crunch = shape(crunch, hp_resp(f, 1800, 2) * lp_resp(f, 7500, 2))
-    parts = [(lug, 0.46), (slide, 0.20), (hiss, 0.26), (wind, 0.14 * (kmh / 55) ** 0.8), (whine, 0.05), (crunch, 0.10)]
+    parts = [
+        (lug, 0.50), (slide, 0.18), (hiss, 0.17), (wind, 0.13 * (kmh / 55) ** 0.8),
+        (whine, 0.032), (crunch, 0.085),
+    ]
     y = sum(p * (g / (rms(p) + 1e-12)) for p, g in parts)
     y -= np.mean(y)
     y *= 10 ** (interp_db(BED_RMS_DB, kmh) / 20) / rms(y)
@@ -292,38 +307,27 @@ def render_bed(kmh: float):
 
 # ----------------------------------------------------------------------------- one-shots
 
-def biquad(x, kind, fc, q=0.707):
-    sos = sps.butter(2, fc / (SR / 2), btype=kind, output="sos") if kind in ("lowpass", "highpass") else None
-    return sps.sosfilt(sos, x)
-
-
 def oneshot_engage(variant: int):
-    """CVT primary clutch grabbing the belt: bark / chirp, thump, short belt slap tail."""
+    """Dry CVT belt take-up: two unequal contacts and a quickly damped housing thud."""
     rng = np.random.default_rng(3300 + variant)
-    n = int(0.7 * SR)
+    n = int(0.7 * SR)  # Keep the existing bank offsets and leave a silent tail.
     t = np.arange(n) / SR
-    # sweeping band noise (belt squeal as the sheaves close) 2.9k -> 1.3k
-    noise = rng.standard_normal(n)
-    sweep = np.zeros(n)
-    block = 256
-    for i0 in range(0, n, block):
-        fc = 2900 - 1600 * min(1, (i0 / SR) / 0.22)
-        sos = sps.butter(2, [fc * 0.8 / (SR / 2), min(0.95, fc * 1.25 / (SR / 2))], btype="bandpass", output="sos")
-        sweep[i0:i0 + block] = sps.sosfilt(sos, noise[i0:i0 + block])
-    env = (1 - np.exp(-t / 0.004)) * np.exp(-t / 0.09)
-    sweep *= env
-    thump = np.sin(2 * np.pi * (36 + 34 * np.exp(-t / 0.05)) * t) * np.exp(-t / 0.11) * (1 - np.exp(-t / 0.003))
-    slap_env = np.zeros(n)
-    for k in range(7):
-        t0 = 0.05 + k * 0.035 * (1 + 0.1 * rng.standard_normal())
-        i0 = int(t0 * SR)
-        if i0 < n - 400:
-            slap_env[i0:i0 + 400] += np.exp(-np.arange(400) / SR / 0.002) * 0.5 * (0.85 ** k)
-    slap = biquad(rng.standard_normal(n) * slap_env, "lowpass", 1800)
-    y = 1.0 * sweep / (rms(sweep) + 1e-9) * 0.35 + thump * 0.9 + slap / (rms(slap) + 1e-9) * 0.12
-    y = np.tanh(1.2 * y)
-    y *= 1 - smoothstep((t - 0.6) / 0.1)
-    return y / np.max(np.abs(y)) * 10 ** (-9 / 20), 0
+
+    def contact(lo, hi, attack, decay):
+        # Fixed, broad bands of noise: no pitched oscillator, chirp, or frequency sweep.
+        sos = sps.butter(2, [lo, hi], btype="bandpass", fs=SR, output="sos")
+        noise = sps.sosfilt(sos, rng.standard_normal(n))
+        hit = noise * (1 - np.exp(-t / attack)) * np.exp(-t / decay)
+        return hit / (np.max(np.abs(hit)) + 1e-12)
+
+    body = contact(95, 550, 0.0035, 0.022)
+    belt = contact(340, 1250, 0.0015, 0.010)
+    settle = contact(130, 780, 0.0025, 0.014)
+    delay = round((0.015 if variant == 1 else 0.022) * SR)
+    y = 0.75 * body + 0.28 * belt
+    y[delay:] += 0.24 * settle[:-delay]
+    y *= 1 - smoothstep((t - 0.100) / 0.045)
+    return y / np.max(np.abs(y)) * 10 ** (-16 / 20), 0
 
 
 def oneshot_crackle(variant: int):

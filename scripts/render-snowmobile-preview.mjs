@@ -4,6 +4,7 @@
  * the GPS-style estimate is in accelerationEstimated.
  *
  * Usage: SNOW_OUT=/path SNOW_LABEL=before node scripts/render-snowmobile-preview.mjs
+ * Optional: SNOW_CHROMIUM=/path/to/chrome SNOW_SCENARIO=full-drive SNOW_REPEATS=1.
  * Does not claim anything about how it sounds: it only writes WAVs and objective numbers.
  */
 import { chromium } from "@playwright/test";
@@ -14,6 +15,8 @@ import { createServer } from "vite";
 const OUT = path.resolve(process.env.SNOW_OUT ?? "artifacts/snowmobile");
 const LABEL = process.env.SNOW_LABEL ?? "run";
 const REPEATS = Number(process.env.SNOW_REPEATS ?? 3);
+const EXECUTABLE = process.env.SNOW_CHROMIUM;
+const SCENARIO = process.env.SNOW_SCENARIO;
 const PROFILE = process.env.SNOW_PROFILE ?? "snowmobile";
 
 const SCENARIOS = {
@@ -28,6 +31,27 @@ const SCENARIOS = {
   "steady-40kmh": { dur: 6, speed: () => 40 },
   "steady-60kmh": { dur: 6, speed: () => 60 },
   "steady-90kmh": { dur: 6, speed: () => 90 },
+  "progressive-drive": {
+    dur: 28,
+    speed: (t) => {
+      if (t < 2) return 0;
+      if (t < 7) return (t - 2) * 6;
+      if (t < 11) return 30;
+      if (t < 19) return 30 + (t - 11) * 7.5;
+      if (t < 22) return 90;
+      return Math.max(0, 90 - (t - 22) * 20);
+    },
+  },
+  "comparison-drive": {
+    dur: 18,
+    speed: (t) => {
+      const elapsed = Math.max(0, Math.min(7, t - 2));
+      const cruise = 82 * (1 - Math.exp(-7 / 3.2));
+      return t < 11
+        ? 82 * (1 - Math.exp(-elapsed / 3.2))
+        : Math.max(0, cruise * (1 - (t - 11) / 5));
+    },
+  },
   "full-drive": {
     dur: 40,
     speed: (t) => {
@@ -46,12 +70,20 @@ try {
   await server.listen();
   const address = server.httpServer?.address();
   const origin = "http://127.0.0.1:" + address.port;
-  browser = await chromium.launch({ channel: "chrome", headless: true });
+  browser = await chromium.launch(
+    EXECUTABLE
+      ? { executablePath: EXECUTABLE, headless: true }
+      : { channel: "chrome", headless: true },
+  );
   const page = await browser.newPage();
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await mkdir(OUT, { recursive: true });
   const summary = {};
+  if (SCENARIO && !Object.hasOwn(SCENARIOS, SCENARIO)) {
+    throw new Error("Unknown scenario: " + SCENARIO);
+  }
   for (const [name, sc] of Object.entries(SCENARIOS)) {
+    if (SCENARIO && name !== SCENARIO) continue;
     const speedTable = [];
     for (let t = 0; t < sc.dur; t += 1 / 60) speedTable.push(sc.speed(t));
     const runs = [];
@@ -175,6 +207,7 @@ try {
             createdTotalAfterStart: total,
             createdAtBuild: buildTotal,
             backend: engine.getActiveBackend(),
+            snowmobileEvents: engine.getSnowmobileDiagnostics()?.recentOneShots ?? [],
           };
         },
         { profileId: PROFILE, speedTable, dur: sc.dur },
@@ -188,6 +221,7 @@ try {
     summary[name] = {
       durationS: sc.dur,
       backend: runs[0].backend,
+      snowmobileEvents: runs[0].snowmobileEvents,
       updateMsMedian: med("updateMs"),
       renderMsMedian: med("renderMs"),
       realtimeFactor: (sc.dur * 1000) / (med("renderMs") + med("updateMs")),

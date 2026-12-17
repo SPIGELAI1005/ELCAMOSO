@@ -54,16 +54,41 @@ describe("snowmobile CVT model", () => {
     expect(at(r, 3).o.loads.light).toBeGreaterThan(0.99);
   });
 
-  it("holds rpm in the power band while speed keeps rising (CVT), unlike a geared pitch-follows-speed engine", () => {
-    const r = drive(14, (t) => (t < 1 ? 0 : 90 * (1 - Math.exp(-(t - 1) / 3.2))));
-    const a = at(r, 5); // ~ 60 km/h, still pulling
-    const b = at(r, 10); // ~ 87 km/h
-    expect(b.kmh / a.kmh).toBeGreaterThan(1.3);
-    expect(b.o.rpm / a.o.rpm).toBeLessThan(1.1);
-    expect(a.o.rpm).toBeGreaterThan(SNOW_ENGAGE_RPM);
-    // it reached the power band quickly after the pull started
-    const peak = Math.max(...r.filter((x) => x.t < 6).map((x) => x.o.rpm));
-    expect(peak).toBeGreaterThan(SNOW_PEAK_RPM * 0.8);
+  it("builds the hard-pull note from 20–30 km/h through 60 and 90 km/h", () => {
+    const rpm = [20, 30, 60, 90, 100].map((v) => snowRpmTarget(1, v));
+    expect(rpm[1]!).toBeLessThan(SNOW_PEAK_RPM * 0.65);
+    expect(rpm[2]! - rpm[1]!).toBeGreaterThan(1200);
+    expect(rpm[3]! - rpm[2]!).toBeGreaterThan(1000);
+    expect(rpm[4]!).toBeCloseTo(SNOW_PEAK_RPM, 5);
+    for (let v = 13; v <= 120; v += 1) {
+      expect(snowRpmTarget(1, v)).toBeGreaterThanOrEqual(snowRpmTarget(1, v - 1));
+    }
+  });
+
+  it("keeps loaded timbre distinct from cruise, without a high-load drone at steady speed", () => {
+    const r = drive(21, (t) => {
+      if (t < 1) return 0;
+      if (t < 5) return (t - 1) * 7.5;
+      if (t < 9) return 30;
+      if (t < 17) return 30 + (t - 9) * 7.5;
+      return 90;
+    });
+    const slow = at(r, 4.85).o;
+    const fast = at(r, 16.85).o;
+    const cruise = at(r, 20.5).o;
+    expect(fast.rpm - slow.rpm).toBeGreaterThan(2200);
+    expect(fast.loads.on - slow.loads.on).toBeGreaterThan(0.5);
+    expect(cruise.rpm).toBeLessThan(fast.rpm - 1200);
+    expect(cruise.loads.on).toBeLessThan(0.03);
+  });
+
+  it("adds only a subtle, bounded variation at the same cruise speed", () => {
+    const r = drive(24, () => 70).filter(({ t }) => t > 3);
+    const rpms = r.map(({ o }) => o.rpm);
+    const range = Math.max(...rpms) - Math.min(...rpms);
+    expect(range).toBeGreaterThan(15);
+    expect(range).toBeLessThan(100);
+    expect(r.every(({ o }) => o.loads.light > 0.96)).toBe(true);
   });
 
   it("grabs the belt once on a launch: engagement event, dip, then climb", () => {
@@ -71,6 +96,29 @@ describe("snowmobile CVT model", () => {
     expect(r.filter((x) => x.o.engage).length).toBe(1);
     const e = r.find((x) => x.o.engage)!;
     expect(e.kmh).toBeLessThan(12);
+  });
+
+  it("eases clutch load in and recovers without a simulated gear drop", () => {
+    const s = createSnowCvt();
+    let worstSag = 0;
+    let lastSag = 0;
+    let engagements = 0;
+    for (let t = 0; t < 5; t += DT) {
+      const kmh = Math.max(0, Math.min(42, (t - 1) * 12));
+      const accel = t > 1 && kmh < 42 ? 12 / 3.6 : 0;
+      const out = stepSnowCvt(s, { speedKmh: kmh, accel, dt: DT });
+      const sag = s.rpm - out.rpm;
+      if (out.engage) {
+        engagements += 1;
+        expect(sag).toBeCloseTo(0, 5);
+      }
+      worstSag = Math.max(worstSag, sag);
+      lastSag = sag;
+    }
+    expect(engagements).toBe(1);
+    expect(worstSag).toBeGreaterThan(55);
+    expect(worstSag).toBeLessThan(150);
+    expect(lastSag).toBeLessThan(1);
   });
 
   it("falls to an engine-braking note on lift and back to idle when stopped", () => {

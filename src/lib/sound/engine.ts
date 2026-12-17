@@ -183,6 +183,7 @@ import { coyoteVoicingFor } from "@/lib/sound/coyote-v8/voicing";
 import {
   SnowmobileLoopSynth,
   isSnowmobileLoopProfileId,
+  type SnowmobileDiagnostics,
 } from "@/lib/sound/snowmobile/snowmobile-synth";
 import { HorseSnorts, isHorseSnortProfile } from "@/lib/sound/horse-snorts";
 import { SleighJingles } from "@/lib/sound/sleigh-jingles";
@@ -456,6 +457,10 @@ export class SoundEngine {
   /** American Muscle V8 loop bank state (null when another engine is active). */
   getCoyoteDiagnostics() {
     return this.coyote?.getDiagnostics() ?? null;
+  }
+
+  getSnowmobileDiagnostics(): SnowmobileDiagnostics | null {
+    return this.snowmobile?.getDiagnostics() ?? null;
   }
 
   getHybridCombustionDiagnostics(): HybridCombustionDiagnostics | null {
