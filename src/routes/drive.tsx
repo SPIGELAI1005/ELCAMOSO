@@ -1,3 +1,5 @@
+import { ChevronDown } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { DriveDisplaySizeShortcut } from "@/components/drive/DriveDisplaySizePicker";
 import { isDriveDisplayLocked } from "@/lib/drive/display-size";
 import { useDriveDisplaySize } from "@/lib/drive/useDriveDisplaySize";
@@ -46,7 +48,7 @@ import { DriveDiagnosticsPanel } from "@/components/DriveDiagnosticsPanel";
 import { TeslaRoadTestHud } from "@/components/TeslaRoadTestHud";
 import { isDriveDebugModeActive } from "@/lib/diagnostics/debug-mode";
 import type { MotionPipelineMetrics } from "@/lib/motion/pipeline-metrics";
-import { formatSpeed, t } from "@/lib/i18n";
+import { formatSpeed, t, type Locale } from "@/lib/i18n";
 import { driveCoachFn } from "@/lib/cloud/server-fns";
 import { getProfile, type SoundProfile } from "@/lib/sound/profiles";
 import { PostDriveExperience } from "@/components/journey/PostDriveExperience";
@@ -519,7 +521,7 @@ function DriveScreen() {
           onFinishSuggested={() => void handleStop()}
         />
       ) : status === "error" ? (
-        <ErrorState message={error} onRetry={() => void start()} />
+        <ErrorState message={error} locale={settings.language} onRetry={() => void start()} />
       ) : status === "starting" ? (
         <div className="flex flex-1 items-center justify-center">
           <BrandLoader label="Preparing your drive" />
@@ -843,29 +845,55 @@ function CapturePermission({
   );
 }
 
-function ErrorState({ message, onRetry }: { message: string | null; onRetry: () => void }) {
+function ErrorState({
+  message,
+  locale,
+  onRetry,
+}: {
+  message: string | null;
+  locale: Locale;
+  onRetry: () => void;
+}) {
   return (
-    <div className="mx-auto flex max-w-sm flex-1 flex-col items-center justify-center gap-8 text-center">
+    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-5 text-center">
       <ElcamosoMark intensity={0.34} className="h-10 w-auto" />
       <p className="text-xl font-light">
-        {message === "Location unavailable" || !message ? "No motion yet." : message}
+        {message === "Location unavailable" || !message
+          ? t(locale, "drive.gps.startFailed")
+          : message}
       </p>
-      <p className="text-sm text-muted-foreground">
-        Start moving and ELCAMOSO will bring the sound to life. You can also continue with GPS only
-        or try Demo Drive.
-      </p>
+      <p className="text-sm text-muted-foreground">{t(locale, "drive.gps.hint")}</p>
       <button
+        type="button"
         onClick={onRetry}
         className="h-14 rounded-full bg-primary px-10 text-sm tracking-[0.22em] text-primary-foreground uppercase"
       >
-        Continue with GPS
+        {t(locale, "drive.gps.retry")}
       </button>
+      <details className="group w-full rounded-lg border border-foreground/15 text-left">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+          {t(locale, "drive.gps.help")}
+          <UiIcon icon={ChevronDown} className="text-muted-foreground group-open:rotate-180" />
+        </summary>
+        <ol className="list-decimal space-y-3 px-4 ps-9 pb-4 text-sm leading-relaxed text-muted-foreground">
+          <li>{t(locale, "drive.gps.openBrowser")}</li>
+          <li>
+            <strong className="font-medium text-foreground">iPhone (Safari):</strong>{" "}
+            {t(locale, "drive.gps.iphone")}
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Android (Chrome):</strong>{" "}
+            {t(locale, "drive.gps.android")}
+          </li>
+          <li>{t(locale, "drive.gps.retryOutdoors")}</li>
+        </ol>
+      </details>
       {DEMO_PAGE_ENABLED ? (
         <Link
           to="/demo"
           className="text-xs tracking-[0.24em] text-muted-foreground uppercase hover:text-foreground"
         >
-          Open Demo Drive
+          {t(locale, "drive.gps.demo")}
         </Link>
       ) : null}
     </div>

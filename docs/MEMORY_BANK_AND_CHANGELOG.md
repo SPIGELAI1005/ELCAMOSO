@@ -211,6 +211,10 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-18 (GPS setup help)
+
+- Added a collapsed GPS help guide beside the Drive retry button, with Safari and Chrome location steps in English, German, and Romanian.
+
 ### 2026-12-18 (Drive display size)
 
 - Added device-local Drive display presets from 1× to 2×. They enlarge main Drive

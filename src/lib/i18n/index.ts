@@ -50,6 +50,19 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "player.stop": "Stop",
     "player.playing": "Playing",
     "drive.start": "Start Drive",
+    "drive.gps.startFailed": "Drive couldn’t start",
+    "drive.gps.hint": "ELCAMOSO needs a location signal to follow your speed.",
+    "drive.gps.retry": "Try GPS again",
+    "drive.gps.help": "How to enable GPS",
+    "drive.gps.openBrowser":
+      "While parked, open elcamoso.com/drive directly in your phone’s browser, not inside another app.",
+    "drive.gps.iphone":
+      "Open the page menu → Website Settings → Location and choose Allow. If needed, check Settings → Privacy & Security → Location Services → Safari Websites and turn on Precise Location.",
+    "drive.gps.android":
+      "Open the controls next to the address bar → Permissions → Location and choose Allow. If needed, check your phone’s location settings and allow Chrome to use precise location.",
+    "drive.gps.retryOutdoors":
+      "If you’re in a garage, try again outdoors. Keep this tab open and tap Try GPS again.",
+    "drive.gps.demo": "Open Demo Drive",
     "drive.hintWelcome": "Welcome!",
     "smiles.tooShortTitle": "Too early to tell",
     "smiles.tooShortHint": "Drive at least 1 km and 1 minute for a Smiles score.",
@@ -141,6 +154,19 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "player.stop": "Stopp",
     "player.playing": "Aktiv",
     "drive.start": "Fahrt starten",
+    "drive.gps.startFailed": "Die Fahrt konnte nicht gestartet werden",
+    "drive.gps.hint": "ELCAMOSO braucht ein Standortsignal, um deine Geschwindigkeit zu erfassen.",
+    "drive.gps.retry": "GPS erneut versuchen",
+    "drive.gps.help": "So aktivierst du GPS",
+    "drive.gps.openBrowser":
+      "Öffne im Stand elcamoso.com/drive direkt im Browser deines Handys, nicht in einer anderen App.",
+    "drive.gps.iphone":
+      "Öffne das Seitenmenü → Website-Einstellungen → Standort und wähle Erlauben. Prüfe bei Bedarf unter Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites, ob „Genauer Standort“ aktiviert ist.",
+    "drive.gps.android":
+      "Öffne die Website-Einstellungen neben der Adressleiste → Berechtigungen → Standort und wähle Zulassen. Erlaube Chrome bei Bedarf in den Ortungseinstellungen den Zugriff auf deinen genauen Standort.",
+    "drive.gps.retryOutdoors":
+      "Wenn du in einer Garage bist, versuche es draußen. Lass diesen Tab geöffnet und tippe auf „GPS erneut versuchen“.",
+    "drive.gps.demo": "Demofahrt öffnen",
     "drive.hintWelcome": "Welcome!",
     "drive.hintTap": "Tap to Start",
     "drive.stop": "Fahrt beenden",
@@ -228,6 +254,19 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "player.stop": "Stop",
     "player.playing": "Redare",
     "drive.start": "Porneste",
+    "drive.gps.startFailed": "Cursa nu a putut porni",
+    "drive.gps.hint": "ELCAMOSO are nevoie de un semnal de localizare pentru a determina viteza.",
+    "drive.gps.retry": "Încearcă GPS din nou",
+    "drive.gps.help": "Cum activezi GPS-ul",
+    "drive.gps.openBrowser":
+      "Cât timp ești parcat, deschide elcamoso.com/drive direct în browserul telefonului, nu din altă aplicație.",
+    "drive.gps.iphone":
+      "Deschide meniul paginii → Configurări site web → Localizare și alege Permite. Dacă e nevoie, verifică în Configurări → Intimitate și securitate → Servicii de localizare → Site-uri web Safari că localizarea precisă este activată.",
+    "drive.gps.android":
+      "Deschide comenzile de lângă bara de adrese → Permisiuni → Locație și alege Permite. Dacă e nevoie, permite accesul Chrome la locația precisă din setările telefonului.",
+    "drive.gps.retryOutdoors":
+      "Dacă ești într-un garaj, încearcă afară. Lasă această filă deschisă și apasă „Încearcă GPS din nou“.",
+    "drive.gps.demo": "Deschide cursa demo",
     "drive.hintWelcome": "Welcome!",
     "drive.hintTap": "Tap to Start",
     "drive.stop": "Opreste",

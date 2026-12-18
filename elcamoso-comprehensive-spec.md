@@ -140,6 +140,8 @@ Each profile has:
 
 The speed display must follow live motion. Prefer a valid nonzero browser-reported GPS speed, but allow an accurate coordinate delta to override a persistently stale zero from in-car browsers. Preserve a real stationary zero when coordinate movement does not support motion.
 
+On the Drive retry screen, keep the GPS setup guide collapsed by default next to the retry control. It covers browser location permission, precise location, and retrying with the tab visible.
+
 - **Speed (km/h):** Primary display.
 - **RPM:** Simulated or derived.
 - **Gear:** For virtual-transmission profiles.
