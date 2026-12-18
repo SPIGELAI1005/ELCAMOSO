@@ -211,6 +211,15 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-18 (Coyote V8 crank)
+
+- Suppressed the remaining high starter whine heard on Start Drive. Preserve the
+  mechanical crank, then crossfade into the unfiltered ignition and idle. Santa
+  V8 bells are unchanged.
+- American Muscle V8 and Santa V8 now blend a quiet band of actual idle
+  texture into steady cruising and gently vary the existing crank-aligned
+  load layers. Accelerating, braking or shifting fades the cruise layer out.
+
 ### 2026-12-17 (Santa V8 rolling bells)
 
 - Santa V8's recorded bells now roll in lightly varied clusters above 5 km/h,
