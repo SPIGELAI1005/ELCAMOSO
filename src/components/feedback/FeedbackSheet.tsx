@@ -1,3 +1,6 @@
+import { SmileSymbol } from "@/components/smiles/SmilesSymbols";
+import { Check } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -221,8 +224,8 @@ export function FeedbackSheet({
                           : "border-border",
                       )}
                     >
-                      <div className="text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-                        {m.kind === "drive" ? "😁 " : "ELCAMOSO · "}
+                      <div className="flex items-center gap-1.5 text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+                        {m.kind === "drive" ? <span aria-hidden="true" className="inline-flex"><SmileSymbol className="h-4 w-auto" /></span> : "ELCAMOSO · "}
                         {m.title}
                       </div>
                       <div className="mt-1">{m.body}</div>
@@ -256,7 +259,7 @@ export function FeedbackSheet({
                         dateStyle: "short",
                         timeStyle: "short",
                       })}
-                      {h.context ? ` · ${h.context}` : ""} · Sent ✓
+                      {h.context ? ` · ${h.context}` : ""} · Sent <UiIcon icon={Check} className="inline-block size-3 align-[-2px]" />
                     </span>
                   </div>
                 ) : null,

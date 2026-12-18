@@ -1,8 +1,31 @@
 /** Per-sound "fuel": what the imitated vehicle would really (or playfully) consume. */
 export type FuelUnit = "L" | "kg" | "g" | "kWh" | { one: string; many: string };
+export type FuelIcon =
+  | "fuel"
+  | "oil"
+  | "coffee"
+  | "waves"
+  | "ship"
+  | "plane"
+  | "wind"
+  | "leaf"
+  | "train"
+  | "electric"
+  | "wheat"
+  | "moon"
+  | "carrot"
+  | "flame"
+  | "lightning"
+  | "rocket"
+  | "gem"
+  | "orbit"
+  | "timer"
+  | "bean"
+  | "laugh"
+  | "croissant";
 export interface FuelSpec {
   name: string;
-  emoji: string;
+  icon: FuelIcon;
   unit: FuelUnit;
   /** amount per km at calm driving */
   perKm: number;
@@ -17,7 +40,7 @@ export interface FuelSpec {
 
 const petrol = (lPer100: number, quip: string): FuelSpec => ({
   name: "Petrol",
-  emoji: "⛽",
+  icon: "fuel",
   unit: "L",
   perKm: lPer100 / 100,
   priceEur: "user",
@@ -26,7 +49,7 @@ const petrol = (lPer100: number, quip: string): FuelSpec => ({
 });
 const diesel = (lPerKm: number, quip: string): FuelSpec => ({
   name: "Diesel",
-  emoji: "🛢️",
+  icon: "oil",
   unit: "L",
   perKm: lPerKm,
   priceEur: "user",
@@ -35,7 +58,7 @@ const diesel = (lPerKm: number, quip: string): FuelSpec => ({
 });
 const coffee: FuelSpec = {
   name: "Coffee",
-  emoji: "☕",
+  icon: "coffee",
   unit: { one: "cup", many: "cups" },
   perKm: 0.08,
   priceEur: 3.2,
@@ -64,7 +87,7 @@ export const FUELS: Record<string, FuelSpec> = {
   submarine: diesel(15, "Diesel-electric sub: {a}. Periscope up."),
   "speed-boat": {
     name: "Marine petrol",
-    emoji: "🚤",
+    icon: "waves",
     unit: "L",
     perKm: 0.9,
     priceEur: 2.1,
@@ -73,7 +96,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "cruise-ship": {
     name: "Marine diesel",
-    emoji: "🛳️",
+    icon: "ship",
     unit: "L",
     perKm: 200,
     priceEur: 0.75,
@@ -82,7 +105,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "turbine-jet": {
     name: "Jet fuel",
-    emoji: "✈️",
+    icon: "plane",
     unit: "L",
     perKm: 12,
     priceEur: 0.85,
@@ -91,7 +114,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "private-jet": {
     name: "Jet fuel",
-    emoji: "🛩️",
+    icon: "plane",
     unit: "L",
     perKm: 1.2,
     priceEur: 1.1,
@@ -100,7 +123,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   helicopter: {
     name: "Jet fuel",
-    emoji: "🚁",
+    icon: "plane",
     unit: "L",
     perKm: 1.5,
     priceEur: 1.1,
@@ -109,7 +132,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "storm-glider": {
     name: "Thermals",
-    emoji: "🌬️",
+    icon: "wind",
     unit: { one: "thermal", many: "thermals" },
     perKm: 0.1,
     priceEur: 0,
@@ -119,7 +142,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "open-wind": {
     name: "Fresh air",
-    emoji: "🍃",
+    icon: "leaf",
     unit: { one: "deep breath", many: "deep breaths" },
     perKm: 2,
     priceEur: 0,
@@ -129,7 +152,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "steam-train": {
     name: "Coal",
-    emoji: "🚂",
+    icon: "train",
     unit: "kg",
     perKm: 12,
     priceEur: 0.25,
@@ -138,7 +161,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "high-speed-train": {
     name: "Electricity",
-    emoji: "🚄",
+    icon: "train",
     unit: "kWh",
     perKm: 20,
     priceEur: "user-kwh",
@@ -147,7 +170,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "maglev-train": {
     name: "Electricity",
-    emoji: "🚝",
+    icon: "train",
     unit: "kWh",
     perKm: 30,
     priceEur: "user-kwh",
@@ -156,7 +179,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "electric-hypercar": {
     name: "Electricity",
-    emoji: "⚡",
+    icon: "electric",
     unit: "kWh",
     perKm: 0.25,
     priceEur: "user-kwh",
@@ -165,7 +188,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "formula-electric": {
     name: "Electricity",
-    emoji: "⚡",
+    icon: "electric",
     unit: "kWh",
     perKm: 0.3,
     priceEur: "user-kwh",
@@ -174,7 +197,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "horse-gallop": {
     name: "Hay",
-    emoji: "🐴",
+    icon: "wheat",
     unit: "kg",
     perKm: 0.25,
     priceEur: 0.3,
@@ -183,7 +206,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "wild-west-carriage": {
     name: "Hay & oats",
-    emoji: "🐎",
+    icon: "wheat",
     unit: "kg",
     perKm: 0.5,
     priceEur: 0.35,
@@ -192,7 +215,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "dracula-carriage": {
     name: "Moonlit hay",
-    emoji: "🦇",
+    icon: "moon",
     unit: "kg",
     perKm: 0.5,
     priceEur: 0.35,
@@ -201,7 +224,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "romanian-85-carriage": {
     name: "Hay & carrots",
-    emoji: "🥕",
+    icon: "carrot",
     unit: "kg",
     perKm: 0.5,
     priceEur: 0.35,
@@ -210,7 +233,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "caravan-carriage": {
     name: "Hay & carrots",
-    emoji: "🥕",
+    icon: "carrot",
     unit: "kg",
     perKm: 0.5,
     priceEur: 0.35,
@@ -219,7 +242,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "santa-christmas-sleigh": {
     name: "Carrots",
-    emoji: "🦌",
+    icon: "carrot",
     unit: { one: "carrot", many: "carrots" },
     perKm: 1,
     priceEur: 0.1,
@@ -229,7 +252,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "santa-sleigh": {
     name: "Carrots",
-    emoji: "🦌",
+    icon: "carrot",
     unit: { one: "carrot", many: "carrots" },
     perKm: 1,
     priceEur: 0.1,
@@ -239,7 +262,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   dragon: {
     name: "Sheep",
-    emoji: "🐉",
+    icon: "flame",
     unit: { one: "sheep", many: "sheep" },
     perKm: 0.02,
     priceEur: 180,
@@ -249,7 +272,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "thunder-beast": {
     name: "Lightning",
-    emoji: "🌩️",
+    icon: "lightning",
     unit: { one: "lightning bolt", many: "lightning bolts" },
     perKm: 0.05,
     priceEur: 0,
@@ -259,7 +282,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "rocket-car": {
     name: "Rocket fuel",
-    emoji: "🚀",
+    icon: "rocket",
     unit: "kg",
     perKm: 25,
     priceEur: 3,
@@ -269,7 +292,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "space-ship": {
     name: "Dilithium",
-    emoji: "💎",
+    icon: "gem",
     unit: { one: "dilithium crystal", many: "dilithium crystals" },
     perKm: 0.05,
     priceEur: 2500,
@@ -279,7 +302,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   ufo: {
     name: "Plutonium",
-    emoji: "🛸",
+    icon: "orbit",
     unit: "g",
     perKm: 0.5,
     priceEur: 4000,
@@ -289,7 +312,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "time-machine": {
     name: "Gigawatts",
-    emoji: "⏱️",
+    icon: "timer",
     unit: { one: "gigawatt", many: "gigawatts" },
     perKm: 0.05,
     priceEur: 1000,
@@ -299,7 +322,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "farting-car": {
     name: "Beans",
-    emoji: "🫘",
+    icon: "bean",
     unit: { one: "can of beans", many: "cans of beans" },
     perKm: 0.2,
     priceEur: 1.2,
@@ -309,7 +332,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   "laughing-machine": {
     name: "Jokes",
-    emoji: "😂",
+    icon: "laugh",
     unit: { one: "dad joke", many: "dad jokes" },
     perKm: 1,
     priceEur: 0,
@@ -319,7 +342,7 @@ export const FUELS: Record<string, FuelSpec> = {
   },
   heartbeat: {
     name: "Croissants",
-    emoji: "🥐",
+    icon: "croissant",
     unit: { one: "croissant", many: "croissants" },
     perKm: 0.1,
     priceEur: 1.8,

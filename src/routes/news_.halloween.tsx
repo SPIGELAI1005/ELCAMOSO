@@ -1,3 +1,5 @@
+import { Ghost } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { HALLOWEEN_ORANGE, HALLOWEEN_SOUNDS, HALLOWEEN_TAG, isHalloweenWindow } from "@/lib/halloween/halloween";
@@ -32,7 +34,8 @@ function HalloweenArticle() {
         style={{ background: `radial-gradient(ellipse at top, ${HALLOWEEN_ORANGE}22, transparent 65%)` }}
       />
       <article className="relative mx-auto w-full max-w-5xl px-6 pt-16 pb-28 sm:px-10">
-        <p className="text-[11px] font-semibold tracking-[0.28em] uppercase" style={{ color: HALLOWEEN_ORANGE }}>
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.28em] uppercase" style={{ color: HALLOWEEN_ORANGE }}>
+          <UiIcon icon={Ghost} className="size-3" />
           {HALLOWEEN_TAG}
         </p>
         <h1 className="mt-5 max-w-2xl text-3xl font-light leading-[1.15] sm:text-5xl sm:leading-[1.12]">

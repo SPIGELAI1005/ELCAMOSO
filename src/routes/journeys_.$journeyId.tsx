@@ -1,3 +1,6 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
+import { Check, X } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { DriveDnaViz } from "@/components/journey/DriveDnaViz";
@@ -223,7 +226,7 @@ function JourneyDetailPage() {
           {durationLabel || driveDate ? (
             <p className="mt-3 text-center text-sm text-muted-foreground">
               {durationLabel}
-              {journey?.experienceName ? ` · ${journey.experienceName}` : ""}
+              {journey?.experienceName ? ` · ${profileDisplayName(journey.experienceName)}` : ""}
               {driveDate ? ` · ${new Date(driveDate).toLocaleDateString()}` : ""}
             </p>
           ) : null}
@@ -273,7 +276,7 @@ function JourneyDetailPage() {
             />
           ) : (
             <p className="mt-8 text-center text-xl font-light text-muted-foreground">
-              {journey?.experienceName ?? "Create a condensed piece"}
+              {journey ? profileDisplayName(journey.experienceName) : "Create a condensed piece"}
             </p>
           )}
 
@@ -432,12 +435,12 @@ function JourneyDetailPage() {
               <p className="mt-4 text-xl font-light">Exactly what is shared</p>
               <ul className="mt-6 space-y-2 text-sm">
                 {SHARE_DISCLOSURE.shared.map((s) => (
-                  <li key={s}>✓ {s}</li>
+                  <li key={s} className="flex items-start gap-2"><UiIcon icon={Check} className="mt-0.5" /> {s}</li>
                 ))}
               </ul>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                 {SHARE_DISCLOSURE.notShared.map((s) => (
-                  <li key={s}>✕ {s}</li>
+                  <li key={s} className="flex items-start gap-2"><UiIcon icon={X} className="mt-0.5" /> {s}</li>
                 ))}
               </ul>
               <label className="mt-6 flex items-center gap-3 text-sm">

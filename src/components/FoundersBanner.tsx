@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -238,7 +240,7 @@ export function FoundersBanner({
           aria-label="Dismiss Founders Pack banner"
           className="order-2 shrink-0 sm:order-none px-1.5 text-sm leading-none text-muted-foreground hover:text-foreground"
         >
-          ×
+          <UiIcon icon={X} className="size-3.5" />
         </button>
       </div>
       <AccountSignInDialog

@@ -543,6 +543,7 @@ Root layout (`__root.tsx`) renders `<Outlet />` and global providers/Toaster. No
 - Muted: #8A8A8A.
 - Accent: extremely restrained; use white or subtle opacity shifts.
 - Error: soft red only when necessary.
+- Iconography: use restrained, single-colour outline SVGs for interface icons, inheriting the surrounding colour. Keep brand marks and the O))) Smiles/distance symbols. Keep seasonal brand colours within their badges, but do not use platform emoji as interface icons or in generated card text. Label the control and hide decorative icons from assistive technology.
 
 ### 8.4 Motion
 

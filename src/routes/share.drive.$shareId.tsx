@@ -1,3 +1,4 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
 import { track } from "@/lib/analytics/track";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -97,7 +98,7 @@ function ShareDriveSongPage() {
       <ElcamosoMark intensity={0.5} waveResponse={0.75} className="mx-auto mt-10 h-10 w-auto" />
       <p className="mt-8 text-2xl font-light">{payload.title}</p>
       <p className="mt-2 text-sm text-muted-foreground">
-        {payload.experienceName}
+        {profileDisplayName(payload.experienceName)}
         {payload.durationMs ? ` · ${Math.max(1, Math.round(payload.durationMs / 60000))} min` : ""}
       </p>
 

@@ -96,7 +96,7 @@ export function SilentCaptureHud({
       <button
         type="button"
         onClick={onStop}
-        className="mt-14 h-14 w-full max-w-xs rounded-full border border-foreground/40 text-[11px] tracking-[0.22em] uppercase"
+        className="drive-display-stop mt-14 h-14 w-full max-w-xs rounded-full border border-foreground/40 text-[11px] tracking-[0.22em] uppercase"
       >
         Stop &amp; Create Journey
       </button>

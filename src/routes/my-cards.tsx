@@ -1,3 +1,4 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
 import { SmilesSymbolRow } from "@/components/smiles/SmilesSymbols";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -73,7 +74,7 @@ function MyCardsPage() {
             units={loadSmilesSettings().units}
           />
           <span className="text-right text-xs text-muted-foreground">
-            {card.profileName} · {fmtDistance(card.distanceKm, loadSmilesSettings().units)}
+            {profileDisplayName(card.profileName)} · {fmtDistance(card.distanceKm, loadSmilesSettings().units)}
             <br />
             {new Date(card.createdAt).toLocaleString()}
           </span>

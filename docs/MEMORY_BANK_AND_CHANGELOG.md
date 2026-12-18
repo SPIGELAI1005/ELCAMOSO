@@ -211,6 +211,22 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-18 (Drive display size)
+
+- Added device-local Drive display presets from 1× to 2×. They enlarge main Drive
+  controls and readouts, with responsive caps for smaller viewports and no
+  change to the Tesla browser's own zoom. The 1× and 1.2× presets keep the
+  existing layout. Upper presets reflow only in a narrow or short window.
+  The setting is locked during a drive.
+
+### 2026-12-18 (Interface iconography)
+
+- Replaced platform emoji and icon-like glyphs with consistent monochrome
+  outlines in Smiles cards, sound controls, feedback, and seasonal UI. Share
+  images retain the O))) marks and use plain type for scores and fuel copy.
+- The post-drive Smiles summary now places its close control within the card
+  header, with a large tap target and Escape dismissal preserved.
+
 ### 2026-12-18 (Coyote V8 crank)
 
 - Suppressed the remaining high starter whine heard on Start Drive. Preserve the

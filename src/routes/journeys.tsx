@@ -1,3 +1,4 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createSeoHeadFromPath } from "@/lib/seo";
@@ -112,7 +113,7 @@ function JourneysPage() {
                 className="flex items-start justify-between gap-4 py-7 hover:opacity-90"
               >
                 <div>
-                  <p className="text-lg font-light">{j.song?.title ?? j.experienceName}</p>
+                  <p className="text-lg font-light">{j.song?.title ?? profileDisplayName(j.experienceName)}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {Math.max(1, Math.round(j.durationMs / 60000))} min · {j.experienceKind}
                     {j.song ? " · Drive Song" : ""}

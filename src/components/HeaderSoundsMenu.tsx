@@ -1,7 +1,8 @@
 "use client";
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Ghost, TreePine } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useMemo, useState } from "react";
 
 import { AccountSignInDialog } from "@/components/AccountSignInDialog";
@@ -383,18 +384,18 @@ export function HeaderSoundsMenu({
                 <span className="min-w-0 truncate normal-case tracking-normal">{profile.name}</span>
                 {halloween && !locked ? (
                   <span
-                    className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-black uppercase"
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-black uppercase"
                     style={{ background: HALLOWEEN_ORANGE }}
                   >
-                    🎃 Special
+                    <UiIcon icon={Ghost} className="size-2.5" /> Special
                   </span>
                 ) : null}
                 {christmas && !locked ? (
                   <span
-                    className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
                     style={{ background: CHRISTMAS_RED }}
                   >
-                    🎄 Special
+                    <UiIcon icon={TreePine} className="size-2.5" /> Special
                   </span>
                 ) : null}
                 {special && !locked ? (

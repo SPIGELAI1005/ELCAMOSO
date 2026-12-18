@@ -127,7 +127,7 @@ export interface DriveCockpitProps {
 
 /** Round paddle / stop controls: 36px → 54px (+50%). */
 const GEAR_ROW_BTN =
-  "flex h-[3.375rem] w-[3.375rem] min-h-[3.375rem] min-w-[3.375rem] shrink-0 items-center justify-center rounded-full border border-border text-[0.8125rem] leading-none tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:border-foreground/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-35";
+  "drive-display-round flex h-[3.375rem] w-[3.375rem] min-h-[3.375rem] min-w-[3.375rem] shrink-0 items-center justify-center rounded-full border border-border text-[0.8125rem] leading-none tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:border-foreground/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-35";
 
 function CockpitGearLadder({
   gearCount,
@@ -179,6 +179,7 @@ function CockpitGearLadder({
             "border-[color-mix(in_oklab,var(--cockpit-redline)_70%,transparent)] font-semibold tracking-[0.14em] text-[var(--cockpit-redline)] hover:border-[var(--cockpit-redline)] hover:text-[var(--cockpit-redline)] bg-[color-mix(in_oklab,var(--cockpit-redline)_8%,transparent)]",
           )}
           aria-label="Stop Drive"
+          data-inline-drive-stop
         >
           Stop
         </button>
@@ -579,7 +580,7 @@ export function DriveCockpit({
               aria-label={unread ? `Messages (${unread} new)` : "Messages and feedback"}
               title="Feedback"
               onClick={() => setFeedbackOpen(true)}
-              className="relative flex h-10 w-[3.75rem] shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-foreground/80 shadow-[0_0_14px_rgba(229,57,53,0.18)] backdrop-blur-md transition-colors hover:border-[#e53935]/60 hover:text-foreground"
+              className="drive-display-feedback relative flex h-10 w-[3.75rem] shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-foreground/80 shadow-[0_0_14px_rgba(229,57,53,0.18)] backdrop-blur-md transition-colors hover:border-[#e53935]/60 hover:text-foreground"
             >
               <svg
                 viewBox="-2 0 94 72"
@@ -614,11 +615,21 @@ export function DriveCockpit({
         </div>
       </header>
 
+      <div className="drive-display-primary-stop relative z-[1] mt-2 hidden w-full justify-center">
+        <button
+          type="button"
+          className="drive-display-stop inline-flex min-w-32 items-center justify-center rounded-full border border-[#e53935]/75 bg-black/70 px-6 text-sm font-medium tracking-[0.16em] text-[#ff7771] uppercase hover:bg-[#e53935]/15 focus-visible:outline-2 focus-visible:outline-offset-2"
+          onClick={onStop}
+        >
+          Stop Drive
+        </button>
+      </div>
+
       <section
         className="drive-cockpit__centre relative z-[1] mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col items-center justify-center py-2 sm:py-4"
         aria-label="Speed and drivetrain"
       >
-        <div className="relative mx-auto mt-3 aspect-square w-[min(58vw,220px)] max-w-full place-items-center sm:mt-5 sm:w-[280px]">
+        <div className="drive-display-instrument relative mx-auto mt-3 aspect-square w-[min(58vw,220px)] max-w-full place-items-center sm:mt-5 sm:w-[280px]">
           <ModeTachometer
             themeId={tachThemeId}
             introKey={`${profile.id}:${activeMoodId}`}
@@ -766,7 +777,11 @@ export function DriveCockpit({
                 });
               }}
             />
-          ) : null}
+          ) : (
+            <button type="button" data-inline-drive-stop className={cn(COCKPIT_FOOTER_BTN, "drive-display-fallback-stop drive-display-stop mt-2 hidden min-w-32 px-4 text-foreground")} onClick={onStop}>
+              Stop Drive
+            </button>
+          )}
           {modeNotice ? (
             <p
               role="status"
@@ -850,7 +865,7 @@ export function DriveCockpit({
           <button
             type="button"
             onClick={() => nudgeVolume(-1)}
-            className="flex h-14 w-14 min-h-14 min-w-14 items-center justify-center rounded-full border border-border text-lg"
+            className="drive-display-round flex h-14 w-14 min-h-14 min-w-14 items-center justify-center rounded-full border border-border text-lg"
             aria-label="Volume down"
           >
             −
@@ -872,7 +887,7 @@ export function DriveCockpit({
           <button
             type="button"
             onClick={() => nudgeVolume(1)}
-            className="flex h-14 w-14 min-h-14 min-w-14 items-center justify-center rounded-full border border-border text-lg"
+            className="drive-display-round flex h-14 w-14 min-h-14 min-w-14 items-center justify-center rounded-full border border-border text-lg"
             aria-label="Volume up"
           >
             +

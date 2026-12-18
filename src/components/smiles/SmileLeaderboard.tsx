@@ -1,3 +1,5 @@
+import { Crown } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useRef, useState } from "react";
 
 import { notifySmilesChanged, useSmileStatus } from "@/components/smiles/SmileRewards";
@@ -126,10 +128,10 @@ export function SmileLeaderboard({ onNote }: { onNote?: ((note: string) => void)
                       {r.badge === "crown" ? (
                         <span
                           title="Legend"
-                          aria-label="Legend crown"
-                          className="shrink-0 text-[11px]"
+                          role="img" aria-label="Legend crown"
+                          className="inline-flex shrink-0"
                         >
-                          ♛
+                          <UiIcon icon={Crown} className="size-3.5" />
                         </span>
                       ) : r.badge === "mark" ? (
                         <span

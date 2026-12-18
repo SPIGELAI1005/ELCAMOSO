@@ -1,3 +1,4 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/smiles-card")({
     return {
       ...(Number.isFinite(n) ? { s: Math.max(0, Math.min(100, Math.round(n))) } : {}),
       ...(typeof search["d"] === "string" ? { d: search["d"].slice(0, 16) } : {}),
-      ...(typeof search["p"] === "string" ? { p: search["p"].slice(0, 40) } : {}),
+      ...(typeof search["p"] === "string" ? { p: profileDisplayName(search["p"]).slice(0, 40) } : {}),
     };
   },
   component: SmilesCardPage,

@@ -1,3 +1,5 @@
+import { Pause, Play } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useState } from "react";
 import type { ExperienceKind } from "@/lib/experiences";
 import { cn } from "@/lib/utils";
@@ -79,7 +81,7 @@ export function ModeDemoButton({ src, className }: { src: string; className?: st
       )}
     >
       <span aria-hidden className="inline-block w-3 text-center">
-        {state === "playing" ? "❚❚" : "▶"}
+        <UiIcon icon={state === "playing" ? Pause : Play} className="size-3.5" />
       </span>
       {label}
     </button>

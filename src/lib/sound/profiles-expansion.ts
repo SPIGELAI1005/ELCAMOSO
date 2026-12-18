@@ -1042,7 +1042,7 @@ export const EXPANSION_PROFILES: SoundProfile[] = [
   },
   {
     id: "santa-christmas-sleigh",
-    name: "Santa Christmas Sleigh 🛷",
+    name: "Santa Christmas Sleigh",
     category: "Festive",
     traits: ["Reindeer", "Christmas Bells", "Snow"],
     description:
