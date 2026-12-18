@@ -52,6 +52,7 @@ import {
   v10ShiftIntensity,
   type V10VoiceId,
 } from "./v10-shift";
+import { coyoteCruiseTexture, hasSteadyCoyoteCruise } from "./cruise";
 import { COYOTE_V8_VOICING, afterfireStrength, gritCurve, type CoyoteVoicing } from "./voicing";
 
 /** Output trim so the bank sits at the old V8's loudness through the shared master chain. */
@@ -215,6 +216,8 @@ export interface CoyoteDiagnostics {
   alignedPoints: number[];
   /** Voicing id (american-muscle-v8 = the plain Coyote). */
   voicing: string;
+  /** Target level of the optional low idle texture under steady cruise. */
+  cruiseIdleGain: number;
   /** Ge-Squared O))) afterfire bangs played. */
   afterfireShots: number;
 }
@@ -300,6 +303,16 @@ export class CoyoteV8Synth {
   private readonly voicing: CoyoteVoicing;
   /** Redline of the drivetrain that drives this sound (race-mode rpm thresholds). */
   private readonly redlineRpm: number;
+  private readonly cruiseIdleEnabled: boolean;
+  private steadySeconds = 0;
+  private cruiseIdleGain = 0;
+  private cruiseIdleQuietSince: number | null = null;
+  private cruiseIdle: {
+    src: AudioBufferSourceNode;
+    highpass: BiquadFilterNode;
+    lowpass: BiquadFilterNode;
+    gain: GainNode;
+  } | null = null;
   private toneNodes: AudioNode[] = [];
   private afterfireBuffer: AudioBuffer | null = null;
   private afterfireLastAt = -10;
@@ -311,8 +324,10 @@ export class CoyoteV8Synth {
     onStartup?: () => void;
     voicing?: CoyoteVoicing;
     redlineRpm?: number;
+    cruiseIdle?: boolean;
   }) {
     this.startupAllowed = options?.startup !== false;
+    this.cruiseIdleEnabled = options?.cruiseIdle === true;
     this.onStartup = options?.onStartup ?? null;
     this.voicing = options?.voicing ?? COYOTE_V8_VOICING;
     this.redlineRpm = options?.redlineRpm ?? COYOTE_REDLINE_RPM;
@@ -381,7 +396,8 @@ export class CoyoteV8Synth {
       ready: Boolean(this.buffer),
       fallback: Boolean(this.fallback),
       activePoints: [...this.points.keys()].map((i) => COYOTE_RPM_POINTS[i] ?? 0),
-      liveSources: this.points.size * 3 + this.live.size + (this.fallback ? 1 : 0),
+      liveSources:
+        this.points.size * 3 + this.live.size + (this.fallback ? 1 : 0) + (this.cruiseIdle ? 1 : 0),
       oneShotsFired: this.oneShotsFired,
       recentOneShots: [...this.shotLog],
       rpm: this.rpm,
@@ -396,6 +412,7 @@ export class CoyoteV8Synth {
         .map((v) => COYOTE_RPM_POINTS[v.index] ?? 0),
       voicing: this.voicing.id,
       afterfireShots: this.afterfireShots,
+      cruiseIdleGain: this.cruiseIdleGain,
     };
   }
 
@@ -490,11 +507,95 @@ export class CoyoteV8Synth {
       this.mixLoads = this.loads;
     }
     this.rpm = rpm;
+    if (this.cruiseIdleEnabled) this.updateCruiseTexture(state, rpm, t, dt);
 
     if (this.buffer) this.updateLoops(rpm, t);
     else if (this.fallback) this.updateFallback(rpm, t);
     this.updateEvents(state, rpm, t);
     this.lastState = state;
+  }
+
+  private updateCruiseTexture(state: DriveState, rpm: number, t: number, dt: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.buffer || !this.loopBus) return;
+    const steady =
+      hasSteadyCoyoteCruise(state, rpm, this.lastState?.gear ?? state.gear) &&
+      t >= this.holdLoopsUntil;
+    // A real shift, brake or new pull gets immediate priority; the layer takes time to return.
+    this.steadySeconds = steady ? Math.min(4, this.steadySeconds + dt) : 0;
+    const at = Math.max(t, ctx.currentTime);
+    const texture = coyoteCruiseTexture(this.steadySeconds, rpm, at);
+
+    if (!this.cruiseIdle && texture.idleGain > 0.004) {
+      const idle = coyoteLoopFor(0, "light")!;
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffer;
+      src.loop = true;
+      src.loopStart = idle.start;
+      src.loopEnd = idle.end;
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = "highpass";
+      highpass.frequency.value = 34;
+      highpass.Q.value = 0.5;
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 125;
+      lowpass.Q.value = 0.5;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(gain);
+      gain.connect(this.loopBus);
+      src.start(at, idle.start);
+      this.cruiseIdle = { src, highpass, lowpass, gain };
+    }
+    const layer = this.cruiseIdle;
+    if (layer) {
+      const next = texture.idleGain < 0.004 ? 0 : texture.idleGain;
+      if (next === 0) this.cruiseIdleQuietSince ??= at;
+      else this.cruiseIdleQuietSince = null;
+      if (next === 0 && this.cruiseIdleGain > 0) {
+        layer.gain.gain.setTargetAtTime(0, at, 0.17);
+        this.cruiseIdleGain = 0;
+      } else {
+        this.cruiseIdleGain = setParam(layer.gain.gain, next, at, 0.35, this.cruiseIdleGain, 0.004);
+      }
+      if (this.cruiseIdleQuietSince !== null && at - this.cruiseIdleQuietSince > 2.5) {
+        this.stopCruiseIdle(at);
+      }
+    }
+
+    // Add a small amount of real recorded on-load tone to the same aligned crank,
+    // not pitch LFOs or discrete fake throttle events.
+    if (texture.loadMix > 0.001) {
+      const lift = this.mixLoads.light * texture.loadMix;
+      this.mixLoads = {
+        ...this.mixLoads,
+        light: this.mixLoads.light - lift,
+        on: this.mixLoads.on + lift,
+      };
+    }
+  }
+
+  private stopCruiseIdle(at: number) {
+    const layer = this.cruiseIdle;
+    if (!layer) return;
+    this.cruiseIdle = null;
+    this.cruiseIdleGain = 0;
+    this.cruiseIdleQuietSince = null;
+    const disconnect = () => {
+      layer.src.disconnect();
+      layer.highpass.disconnect();
+      layer.lowpass.disconnect();
+      layer.gain.disconnect();
+    };
+    layer.src.onended = disconnect;
+    try {
+      layer.src.stop(at);
+    } catch {
+      disconnect();
+    }
   }
 
   /** Playback rate of a voice for an automated rpm (aligned voices are never clamped). */
@@ -1079,24 +1180,51 @@ export class CoyoteV8Synth {
     g.gain.value = level * 10 ** (shot.gainDb / 20);
     src.connect(g);
     const when = Math.max(at, ctx.currentTime);
-    // The bank has two fixed synthetic starter tones during the crank. Cut those
-    // bands only in this startup, then restore them as the engine catches.
-    const starterCuts: BiquadFilterNode[] = [];
-    let output: AudioNode = g;
+    // The deployed bank's first 0.62 s has a pitched starter whine in addition to
+    // the mechanical crank. The narrow cuts alone leave audible sidebands.
+    // Keep the crank's low compression sound, then crossfade back to the full
+    // recording as the engine catches. Driving loops never go through this path.
+    const starterNodes: AudioNode[] = [];
     if (id === "startup") {
-      for (const hz of [1180, 2360]) {
-        const cut = ctx.createBiquadFilter();
-        cut.type = "peaking";
-        cut.frequency.value = hz;
-        cut.Q.value = 6;
-        cut.gain.setValueAtTime(-22, when);
-        cut.gain.setTargetAtTime(0, when + 0.64, 0.045);
-        output.connect(cut);
-        output = cut;
-        starterCuts.push(cut);
+      let crank: AudioNode = g;
+      for (let i = 0; i < 2; i++) {
+        const low = ctx.createBiquadFilter();
+        low.type = "lowpass";
+        low.frequency.value = 460;
+        low.Q.value = 0.7;
+        crank.connect(low);
+        crank = low;
+        starterNodes.push(low);
       }
+
+      for (const hz of [1180, 2360]) {
+        const notch = ctx.createBiquadFilter();
+        notch.type = "notch";
+        notch.frequency.value = hz;
+        notch.Q.value = 6;
+        crank.connect(notch);
+        crank = notch;
+        starterNodes.push(notch);
+      }
+
+      const filtered = ctx.createGain();
+      const original = ctx.createGain();
+      const catchStart = when + 0.625;
+      const catchEnd = when + 0.68;
+      filtered.gain.setValueAtTime(1, when);
+      filtered.gain.setValueAtTime(1, catchStart);
+      filtered.gain.linearRampToValueAtTime(0, catchEnd);
+      original.gain.setValueAtTime(0, when);
+      original.gain.setValueAtTime(0, catchStart);
+      original.gain.linearRampToValueAtTime(1, catchEnd);
+      crank.connect(filtered);
+      g.connect(original);
+      filtered.connect(bus);
+      original.connect(bus);
+      starterNodes.push(filtered, original);
+    } else {
+      g.connect(bus);
     }
-    output.connect(bus);
     src.start(when, shot.start, shot.duration);
     this.live.add(src);
     this.oneShotsFired += 1;
@@ -1109,7 +1237,7 @@ export class CoyoteV8Synth {
       this.pendingPops = this.pendingPops.filter((p) => p.src !== src);
       src.disconnect();
       g.disconnect();
-      for (const cut of starterCuts) cut.disconnect();
+      for (const node of starterNodes) node.disconnect();
     };
   }
 
@@ -1345,6 +1473,7 @@ export class CoyoteV8Synth {
       }
     }
     this.live.clear();
+    this.stopCruiseIdle(t);
     if (this.fallback) {
       try {
         this.fallback.src.stop();

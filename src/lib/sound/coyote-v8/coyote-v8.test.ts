@@ -279,10 +279,10 @@ describe("Coyote V8 startup is once per drive", () => {
         ).coyote;
         const filters = vi.spyOn(ctx, "createBiquadFilter");
         synth.attachBuffer(ctx.createBuffer(1, 48000 * 61, 48000));
-        const cutHz = filters.mock.results.flatMap(({ value }) =>
-          value?.type === "peaking" ? [value.frequency.value] : [],
+        const crankFilters = filters.mock.results.flatMap(({ value }) =>
+          value?.type === "lowpass" ? [value.frequency.value] : [],
         );
-        expect(cutHz).toEqual(expect.arrayContaining([1180, 2360]));
+        expect(crankFilters).toEqual([460, 460]);
         expect(engine.getCoyoteDiagnostics()?.recentOneShots).toEqual(["startup@0.05"]);
         if (id === "santa-sleigh") expect(engine.christmasBellsDiagnostics()).not.toBeNull();
       }

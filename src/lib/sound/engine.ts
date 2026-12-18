@@ -1661,8 +1661,10 @@ export class SoundEngine {
       const startup =
         !(globalThis as { __ELC_COYOTE_NO_STARTUP?: boolean }).__ELC_COYOTE_NO_STARTUP &&
         this.coyoteStartupCtx !== ctx;
+      const requestedId = this.requestedProfile?.id ?? profile.id;
       const coyote = new CoyoteV8Synth({
         startup,
+        cruiseIdle: requestedId === "american-muscle-v8" || requestedId === "santa-sleigh",
         onStartup: () => {
           this.coyoteStartupCtx = ctx;
         },
