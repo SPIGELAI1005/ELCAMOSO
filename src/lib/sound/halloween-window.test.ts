@@ -68,9 +68,9 @@ describe("Halloween pinned list", () => {
     expect(halloweenPinned(list, BEFORE).rest).toHaveLength(3);
   });
   it("Sounds menu shows the Halloween group first in the window and hides it after", () => {
-    expect(profilesByCategory(IN)[0]!.category).toBe("Halloween 🎃 Special");
+    expect(profilesByCategory(IN)[0]!.category).toBe("Halloween Special");
     const after = profilesByCategory(AFTER);
-    expect(after[0]!.category).not.toBe("Halloween 🎃 Special");
+    expect(after[0]!.category).not.toBe("Halloween Special");
     expect(after.flatMap((g) => g.profiles.map((p) => p.id))).toContain("dracula-carriage");
   });
 });

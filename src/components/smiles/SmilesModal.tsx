@@ -1,6 +1,14 @@
+import { X } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { Link } from "@tanstack/react-router";
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { SmilesCard } from "@/components/smiles/SmilesCard";
 import type { JourneySummary } from "@/lib/journey/types";
 import { getProfile } from "@/lib/sound/profiles";
@@ -21,7 +29,8 @@ export function SmilesModal({
     <Dialog open={Boolean(journey)} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         data-testid="smiles-modal"
-        className="max-h-[92dvh] w-[calc(100vw-1.5rem)] z-[200] max-w-xl overflow-y-auto rounded-[32px] border-white/10 bg-black/60 px-4 pb-4 pt-14 backdrop-blur-2xl sm:px-6 sm:pb-6 sm:pt-16 [&>button]:top-3 [&>button]:right-3 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:border [&>button]:border-white/25 [&>button]:p-0"
+        hideClose
+        className="z-[200] max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-xl gap-3 overflow-y-auto rounded-[32px] border-white/10 bg-black/60 p-3 backdrop-blur-2xl sm:p-4"
       >
         <DialogTitle className="sr-only">Smiles per Mile</DialogTitle>
         <DialogDescription className="sr-only">
@@ -37,6 +46,14 @@ export function SmilesModal({
               distanceM={journey.distanceM ?? 0}
               durationMs={journey.durationMs}
               trace={null}
+              closeControl={
+                <DialogClose
+                  aria-label="Close Smiles per Mile"
+                  className="-mr-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/20 text-foreground/75 transition-colors hover:border-white/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <UiIcon icon={X} className="size-[18px]" />
+                </DialogClose>
+              }
               live={journey.smiles}
             />
             <div className="grid gap-2 sm:grid-cols-2">

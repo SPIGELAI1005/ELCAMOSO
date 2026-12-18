@@ -1313,3 +1313,115 @@
     display: none;
   }
 }
+
+/* Device-local sizing for the Drive UI, not browser zoom. Keep viewport breakpoints,
+   fixed chrome and the audio graph unchanged. Only increase targets that can reflow. */
+[data-drive-display-size] {
+  --drive-start-base: 9.25rem;
+  --drive-display-main-hit: clamp(3.5rem, calc(3.5rem * var(--drive-display-scale)), 5.25rem);
+  --drive-display-round-hit: clamp(3.375rem, min(calc(3.375rem * var(--drive-display-scale)), calc((100vw - 5.5rem) / 4)), 5.25rem);
+}
+@media (min-width: 40rem) {
+  [data-drive-display-size] { --drive-start-base: 10.1rem; }
+}
+@media (min-width: 64rem) {
+  [data-drive-display-size] { --drive-start-base: 12.85rem; }
+}
+@media (min-width: 80rem) {
+  [data-drive-display-size] { --drive-start-base: 14.35rem; }
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) .drive-display-start {
+  height: max(var(--drive-start-base), min(calc(var(--drive-start-base) * var(--drive-display-scale)), 62vw, 45dvh));
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) .drive-display-change-experience {
+  min-height: 3rem;
+  padding-inline: 1rem;
+  font-size: clamp(0.6875rem, calc(0.625rem * var(--drive-display-scale)), 1rem);
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) :is(.drive-cockpit__footer button, .drive-display-stop) {
+  min-height: var(--drive-display-main-hit);
+  font-size: clamp(0.75rem, calc(0.6875rem * var(--drive-display-scale)), 1rem);
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) .drive-display-round {
+  min-width: var(--drive-display-round-hit);
+  min-height: var(--drive-display-round-hit);
+  font-size: clamp(0.8125rem, calc(0.8125rem * var(--drive-display-scale)), 1rem);
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) .drive-display-feedback {
+  min-height: min(calc(2.5rem * var(--drive-display-scale)), 3.75rem);
+  min-width: min(calc(3.75rem * var(--drive-display-scale)), 5rem, 24vw);
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) .drive-cockpit__speed {
+  font-size: clamp(3.75rem, calc(13vw * var(--drive-display-scale)), 8.5rem);
+}
+[data-drive-display-band="large"] .drive-display-fallback-stop {
+  display: flex;
+}
+/* Standard and 1.2× never swap the order or placement of the cockpit controls. */
+@media (max-width: 39.99rem), (orientation: landscape) and (max-height: 48rem) {
+  [data-drive-display-band="large"] .drive-display-primary-stop {
+    display: flex;
+    align-items: flex-start;
+  }
+  [data-drive-display-band="large"] [data-inline-drive-stop] {
+    display: none;
+  }
+  [data-drive-display-band="large"] .drive-cockpit__footer [aria-label="Master volume"] {
+    order: -1;
+  }
+}
+[data-drive-display-size]:not([data-drive-display-size="1"]) .drive-cockpit__footer button:not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+}
+@media (min-width: 40rem) and (orientation: landscape) and (max-height: 36rem) {
+  /* Move the parked promotion out of the way only when the large layout reflows. */
+  [data-drive-display-band="large"] .drive-display-parked-banner {
+    position: relative;
+    order: 4;
+    inset: auto;
+  }
+  [data-drive-display-band="large"] .drive-display-setup {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 1.25rem;
+  }
+  [data-drive-display-band="large"] .drive-display-primary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "experience start";
+    max-width: 52rem;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+  }
+  [data-drive-display-band="large"] .drive-display-experience { grid-area: experience; }
+  [data-drive-display-band="large"] .drive-display-start { grid-area: start; justify-self: center; }
+}
+@media (min-width: 40rem) and (orientation: landscape) and (max-height: 48rem) {
+  [data-drive-display-band="large"] .drive-cockpit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "header header" "instrument stop" "instrument controls";
+    align-content: start;
+    column-gap: 1.25rem;
+  }
+  [data-drive-display-band="large"] .drive-cockpit__header {
+    grid-area: header;
+  }
+  [data-drive-display-band="large"] .drive-display-primary-stop {
+    grid-area: stop;
+  }
+  [data-drive-display-band="large"] .drive-cockpit__centre {
+    grid-area: instrument;
+  }
+  [data-drive-display-band="large"] .drive-cockpit__footer {
+    grid-area: controls;
+  }
+}
+@media (orientation: landscape) and (max-height: 36rem) {
+  [data-drive-display-band="large"] .drive-display-instrument {
+    width: clamp(8.5rem, 32dvh, 12.5rem);
+  }
+  [data-drive-display-band="large"] .drive-cockpit__speed {
+    font-size: clamp(3rem, calc(10dvh * var(--drive-display-scale)), 5.25rem);
+  }
+}

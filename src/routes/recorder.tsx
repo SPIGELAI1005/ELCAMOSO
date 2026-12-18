@@ -255,9 +255,9 @@ function DriveRecorderPage() {
       });
       const j = (await res.json().catch(() => ({}))) as { error?: string; pathname?: string };
       if (!res.ok) throw new Error(j.error ?? `Upload failed (${res.status})`);
-      setMessage((m) => ({ ...m, [log.id]: `✅ Uploaded: ${j.pathname}` }));
+      setMessage((m) => ({ ...m, [log.id]: `Uploaded: ${j.pathname}` }));
     } catch (e) {
-      setMessage((m) => ({ ...m, [log.id]: `❌ ${e instanceof Error ? e.message : String(e)}` }));
+      setMessage((m) => ({ ...m, [log.id]: `Upload failed: ${e instanceof Error ? e.message : String(e)}` }));
     }
   }, []);
 

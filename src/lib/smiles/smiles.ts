@@ -286,10 +286,10 @@ export function fmtMass(kg: number, u: SmilesUnits) {
   return u === "us" ? `${(kg * 2.20462).toFixed(1)} lb` : `${kg.toFixed(1)} kg`;
 }
 export function smileLabel(score: number) {
-  if (score >= 80) return "Big grin 😁";
-  if (score >= 55) return "Proper smile 😄";
-  if (score >= 30) return "Smirk 🙂";
-  return "Calm cruise 😌";
+  if (score >= 80) return "Big grin";
+  if (score >= 55) return "Proper smile";
+  if (score >= 30) return "Smirk";
+  return "Calm cruise";
 }
 function num(v: unknown, d: number) {
   return typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e4 ? v : d;

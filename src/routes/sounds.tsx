@@ -1,3 +1,5 @@
+import { Play, Star } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createSeoHeadFromPath } from "@/lib/seo";
@@ -483,7 +485,15 @@ function Sounds() {
                         </span>
                         <span className="mt-2 block text-xs tracking-[0.18em] text-muted-foreground uppercase">
                           {profile.traits.join(" · ")}
-                          {starred ? " · ★" : ""}
+                          {starred ? (
+                            <>
+                              <UiIcon
+                                icon={Star}
+                                className="ml-1 inline-block size-3 fill-current align-[-2px]"
+                              />
+                              <span className="sr-only"> · Favorited</span>
+                            </>
+                          ) : null}
                           {isPlaying ? " · Listening" : isSelected ? " · Selected" : ""}
                         </span>
                       </button>
@@ -497,7 +507,7 @@ function Sounds() {
                             : "border-border"
                         }`}
                       >
-                        ▶
+                        <UiIcon icon={Play} />
                       </button>
                     </li>
                   );
@@ -629,14 +639,19 @@ function Sounds() {
               <button
                 type="button"
                 onClick={() => toggleFavourite(detail.id)}
-                className="h-11 text-sm"
+                aria-pressed={settings.favourites.includes(detail.id)}
+                className="inline-flex h-11 items-center gap-2 text-sm"
                 aria-label={
                   settings.favourites.includes(detail.id)
                     ? `Unstar ${detail.name}`
                     : `Star ${detail.name}`
                 }
               >
-                {settings.favourites.includes(detail.id) ? "♥ Favorite" : "♡ Favorite"}
+                <UiIcon
+                  icon={Star}
+                  className={settings.favourites.includes(detail.id) ? "fill-current" : "fill-none"}
+                />
+                {settings.favourites.includes(detail.id) ? "Favorited" : "Favorite"}
               </button>
               {access.canDriveWithProfile(detail.id) ? (
                 <button

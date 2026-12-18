@@ -37,7 +37,7 @@ describe("Santa Christmas Sleigh profile", () => {
   it("is a new Festive profile with its emoji name, next to the existing ones", () => {
     const p = getProfile(SANTA_CHRISTMAS_SLEIGH_ID);
     expect(p.id).toBe("santa-christmas-sleigh");
-    expect(p.name).toBe("Santa Christmas Sleigh 🛷");
+    expect(p.name).toBe("Santa Christmas Sleigh");
     expect(p.category).toBe("Festive");
     expect(p.traits).toHaveLength(3);
     expect(p.drivetrainMode).toBe("continuous");

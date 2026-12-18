@@ -1,3 +1,7 @@
+import { DriveDisplaySizePicker } from "@/components/drive/DriveDisplaySizePicker";
+import { isDriveDisplayLocked } from "@/lib/drive/display-size";
+import { useDriveDisplaySize } from "@/lib/drive/useDriveDisplaySize";
+import { useSessionSelector } from "@/lib/store/session-store";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createSeoHeadFromPath } from "@/lib/seo";
@@ -85,8 +89,8 @@ const WORKSPACES: Workspace[] = [
     id: "driving",
     step: "02",
     title: "Driving",
-    hint: "Smart switching, ducking",
-    keywords: "driving drive smart switch auto rule suggest ducking call",
+    hint: "Display size, smart switching, ducking",
+    keywords: "driving drive display size zoom accessibility larger touch cockpit tesla smart switch auto rule suggest ducking call",
   },
   {
     id: "sensors",
@@ -788,8 +792,13 @@ function DriveWorkspace({
   settings: ReturnType<typeof useSettings>["settings"];
   update: ReturnType<typeof useSettings>["update"];
 }) {
+  const { displayLocked } = useSessionSelector((snap) => ({ displayLocked: isDriveDisplayLocked(snap) }));
+  const { size, changeSize } = useDriveDisplaySize(displayLocked);
   return (
     <div className="space-y-12">
+      <Block title="Drive display">
+        <DriveDisplaySizePicker size={size} onChange={changeSize} disabled={displayLocked} />
+      </Block>
       <Block title="Smart Sound Profile switching">
         <p className="mt-2 text-sm text-muted-foreground">
           Switch by speed band, hour, drive minutes, or Motion context. Hold on Drive keeps your

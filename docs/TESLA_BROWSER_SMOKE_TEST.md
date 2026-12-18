@@ -45,6 +45,13 @@ Field checklist for opening ELCAMOSO in a Tesla (or similar) in-car browser whil
 
 ---
 
+### Drive display size
+
+- Set **1×, 1.2×, 1.5× or 2×** using the size shortcut next to Share Sound before starting, or under Settings → Driving.
+- Confirm the browser remembers the choice, even after reopening the page.
+- Check that 1× and 1.2× keep the standard control order. At 1.5× and 2×, check that only tight viewports move the Stop and volume controls; verify that none require horizontal scrolling.
+- Confirm the selector is unavailable during an active or suspended drive. Test while parked; the setting does not detect gear position or change Tesla's browser zoom.
+
 ## 2. `/demo` (no sensors)
 
 | Step                                                                      | Pass? | Notes |

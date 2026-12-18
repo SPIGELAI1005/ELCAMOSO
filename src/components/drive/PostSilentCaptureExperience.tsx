@@ -1,3 +1,5 @@
+import { Pause, Play } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ElcamosoMark } from "@/components/ElcamosoLogo";
@@ -238,7 +240,8 @@ export function PostSilentCaptureExperience({
                   className="mt-4 inline-flex h-14 w-full items-center justify-center rounded-full bg-primary text-[11px] tracking-[0.22em] text-primary-foreground uppercase"
                   data-testid="silent-play"
                 >
-                  {playing ? "Pause" : "▶ Play song"}
+                  <UiIcon icon={playing ? Pause : Play} className="mr-1.5 inline-block size-3.5 align-[-2px]" />
+                  {playing ? "Pause" : "Play song"}
                 </button>
                 <button
                   type="button"

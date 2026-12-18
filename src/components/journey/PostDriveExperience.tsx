@@ -1,3 +1,4 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { DriveDnaViz } from "@/components/journey/DriveDnaViz";
@@ -59,7 +60,7 @@ export function PostDriveExperience({
                 YOUR DRIVE HAS A SOUND.
               </p>
               <p className="mt-3 text-base font-light sm:mt-4 sm:text-lg [@media(max-height:820px)]:mt-2">
-                {mins} min · {journey.experienceName}
+                {mins} min · {profileDisplayName(journey.experienceName)}
               </p>
             </div>
             <div className="mt-5 text-left sm:mt-6 [@media(max-height:820px)]:mt-4">

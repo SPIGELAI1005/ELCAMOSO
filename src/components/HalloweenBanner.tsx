@@ -1,3 +1,5 @@
+import { Ghost } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { HALLOWEEN_ARTICLE_PATH, HALLOWEEN_ORANGE, HALLOWEEN_TAG, isHalloweenWindow } from "@/lib/halloween/halloween";
@@ -19,8 +21,9 @@ export function HalloweenBanner({ className }: { className?: string }) {
       className={cn("flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b px-4 py-2 text-xs", className)}
       style={{ borderColor: `${HALLOWEEN_ORANGE}55`, background: `linear-gradient(90deg, #0b0705, ${HALLOWEEN_ORANGE}26, #0b0705)` }}
     >
-      <span className="font-semibold tracking-[0.18em] uppercase" style={{ color: HALLOWEEN_ORANGE }}>
-        {HALLOWEEN_TAG}
+      <span className="inline-flex items-center gap-1.5 font-semibold tracking-[0.18em] uppercase" style={{ color: HALLOWEEN_ORANGE }}>
+        <UiIcon icon={Ghost} className="size-3" />
+          {HALLOWEEN_TAG}
       </span>
       <span className="text-foreground/90">Dracula Carriage and Police Patrol are here, both free until 1 Nov.</span>
       <Link

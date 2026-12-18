@@ -1,6 +1,6 @@
 import { HALLOWEEN_PROFILE_IDS, isHalloweenWindow } from "@/lib/sound/profile-access-config";
 
-export const HALLOWEEN_TAG = "Halloween 🎃 Special";
+export const HALLOWEEN_TAG = "Halloween Special";
 /** Distinctive pumpkin orange for the Halloween tag, banner and article accents. */
 export const HALLOWEEN_ORANGE = "#ff7a1a";
 export const HALLOWEEN_ARTICLE_PATH = "/news/halloween";

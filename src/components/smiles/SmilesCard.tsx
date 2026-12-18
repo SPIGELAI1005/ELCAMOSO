@@ -1,6 +1,10 @@
+import { profileDisplayName } from "@/lib/sound/profile-display-name";
+import { SmilesFuelIcon } from "@/components/smiles/SmilesFuelIcon";
+import { Pencil } from "lucide-react";
+import { UiIcon } from "@/components/ui/ui-icon";
 import { useOptionalFounder } from "@/lib/entitlements/EntitlementsProvider";
 import { FounderBadge } from "@/components/FoundersBanner";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { CARD_THEMES, type CardTheme } from "@/lib/smiles/themes";
 import { rememberSmilesCard } from "@/lib/smiles/useSmilesCards";
@@ -65,7 +69,52 @@ export function SmilesLogo({ className }: { className?: string }) {
   );
 }
 
+function SmilesCardHeader({
+  closeControl,
+  founder,
+  quiet,
+}: {
+  closeControl?: ReactNode;
+  founder?: ReactNode;
+  quiet?: boolean;
+}) {
+  const title = cn(
+    "text-[9px] tracking-[0.14em] uppercase",
+    quiet ? "text-white/40" : "text-[#e53935]",
+  );
+  const brand = (
+    <>
+      <SmilesLogo className="h-[22px] w-auto shrink-0" />
+      <span className="text-[13px] font-normal tracking-[0.3em]">ELCAMOSO</span>
+      {founder}
+    </>
+  );
+  return closeControl ? (
+    <div className="-mt-2 mb-5 flex items-center justify-between gap-3 border-b border-white/8 pb-3.5">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">{brand}</div>
+        <div className={cn(title, "mt-1.5")}>Smiles per Mile</div>
+      </div>
+      {closeControl}
+    </div>
+  ) : (
+    <div className="mb-5 flex items-center gap-2.5 border-b border-white/8 pb-4">
+      {brand}
+      <span className={cn(title, "ml-auto whitespace-nowrap")}>Smiles per Mile</span>
+    </div>
+  );
+}
+
+function SmilesCardCaption() {
+  return (
+    <p className="text-center text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
+      Smiles per Mile
+    </p>
+  );
+}
+
 export interface SmilesCardProps {
+  closeControl?: ReactNode;
   journeyId: string;
   profileId: string;
   profileName: string;
@@ -200,7 +249,9 @@ export function SmilesCard(props: SmilesCardProps) {
         r,
         settings,
         props.profileName,
-        smileStatus.available ? { total: smileStatus.balance, level: smileStatus.level.name } : undefined,
+        smileStatus.available
+          ? { total: smileStatus.balance, level: smileStatus.level.name }
+          : undefined,
         theme,
       );
     } catch {
@@ -227,20 +278,15 @@ export function SmilesCard(props: SmilesCardProps) {
   if (tooShort) {
     return (
       <section data-testid="smiles-card">
-        <p className="text-center text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
-          Smiles per Mile
-        </p>
+        {!props.closeControl ? <SmilesCardCaption /> : null}
         <div
           data-testid="smiles-too-short"
-          className="relative mt-4 overflow-hidden rounded-[28px] border border-white/12 bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02))] p-6 backdrop-blur-xl"
+          className={cn(
+            "relative overflow-hidden rounded-[28px] border border-white/12 bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02))] p-6 backdrop-blur-xl",
+            !props.closeControl && "mt-4",
+          )}
         >
-          <div className="mb-5 flex items-center gap-2.5 border-b border-white/8 pb-4">
-            <SmilesLogo className="h-[22px] w-auto" />
-            <span className="text-[13px] font-normal tracking-[0.3em]">ELCAMOSO</span>
-            <span className="ml-auto text-[9px] tracking-[0.14em] whitespace-nowrap text-white/40 uppercase">
-              Smiles per Mile
-            </span>
-          </div>
+          <SmilesCardHeader quiet closeControl={props.closeControl} />
           <div className="flex items-center gap-5">
             <svg
               viewBox="0 0 100 100"
@@ -288,23 +334,22 @@ export function SmilesCard(props: SmilesCardProps) {
 
   return (
     <section data-testid="smiles-card">
-      {toast ? <SmileToast amount={toast.amount} label={toast.label} onDone={() => setToast(null)} /> : null}
-      <p className="text-center text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
-        Smiles per Mile
-      </p>
+      {toast ? (
+        <SmileToast amount={toast.amount} label={toast.label} onDone={() => setToast(null)} />
+      ) : null}
+      {!props.closeControl ? <SmilesCardCaption /> : null}
       <div
         data-theme={theme.id}
         style={{ background: theme.css, borderColor: theme.border }}
-        className="relative mt-4 overflow-hidden rounded-[28px] border p-6 shadow-[0_0_40px_rgba(229,57,53,.08)] backdrop-blur-xl"
+        className={cn(
+          "relative overflow-hidden rounded-[28px] border p-6 shadow-[0_0_40px_rgba(229,57,53,.08)] backdrop-blur-xl",
+          !props.closeControl && "mt-4",
+        )}
       >
-        <div className="mb-5 flex items-center gap-2.5 border-b border-white/8 pb-4">
-          <SmilesLogo className="h-[22px] w-auto" />
-          <span className="text-[13px] font-normal tracking-[0.3em]">ELCAMOSO</span>
-          {founder ? <FounderBadge seat={founder.seat} /> : null}
-          <span className="ml-auto text-[9px] tracking-[0.14em] whitespace-nowrap text-[#e53935] uppercase">
-            Smiles per Mile
-          </span>
-        </div>
+        <SmilesCardHeader
+          closeControl={props.closeControl}
+          founder={founder ? <FounderBadge seat={founder.seat} /> : null}
+        />
 
         <div className="flex items-center gap-5">
           <svg
@@ -375,7 +420,8 @@ export function SmilesCard(props: SmilesCardProps) {
 
         <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <Tile
-            k={`${r.fuel.emoji} ${r.fuel.name}${r.fuel.fun ? " · fun estimate" : ""}`}
+            k={`${r.fuel.name}${r.fuel.fun ? " · fun estimate" : ""}`}
+            icon={<SmilesFuelIcon icon={r.fuel.icon} />}
             v={fmtFuel(r.amount, r.fuel.unit, u)}
             s={
               r.fuel.unit === "L" && r.fuel.perKm < 1
@@ -414,7 +460,8 @@ export function SmilesCard(props: SmilesCardProps) {
             data-testid="smiles-edit"
             className="inline-flex h-6 items-center gap-1 rounded-full border border-white/20 px-2.5 text-[10px] tracking-[0.12em] text-foreground/80"
           >
-            ✎ Edit
+            <UiIcon icon={Pencil} className="size-3" />
+            Edit
           </button>
         </div>
 
@@ -478,10 +525,25 @@ function shortName(n: string) {
   return n.length > 14 ? "Engine" : n;
 }
 
-function Tile({ k, v, s, red }: { k: string; v: string; s: string; red?: boolean }) {
+function Tile({
+  k,
+  v,
+  s,
+  red,
+  icon,
+}: {
+  k: string;
+  v: string;
+  s: string;
+  red?: boolean;
+  icon?: ReactNode;
+}) {
   return (
     <div className="rounded-[18px] border border-white/8 bg-white/[0.025] p-3.5">
-      <small className="text-[11px] text-muted-foreground">{k}</small>
+      <small className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        {icon}
+        <span>{k}</span>
+      </small>
       <b className={cn("mt-1.5 block text-2xl font-light", red && "text-[#e53935]")}>{v}</b>
       <small className="text-[11px] text-muted-foreground">{s}</small>
     </div>
@@ -708,8 +770,7 @@ export async function renderShareImage(
   g.font = F(300, 30);
   {
     // symbol row: "19 [smile]  /  2.6 [O)))]"
-    const dist =
-      s.units === "us" ? (r.distanceKm / KM_PER_MI).toFixed(1) : r.distanceKm.toFixed(1);
+    const dist = s.units === "us" ? (r.distanceKm / KM_PER_MI).toFixed(1) : r.distanceKm.toFixed(1);
     const dLabel = s.units === "us" ? "MILES" : "KM";
     const smileSym = (x: number, y: number, sc: number) => {
       // O))) rotated 90° clockwise: arcs below the O, all white
@@ -768,11 +829,15 @@ export async function renderShareImage(
     g.fillStyle = "#8a8a8a";
     g.font = F(300, 18);
     g.letterSpacing = "4px";
-    g.fillText("SMILES", aCenter, base + 32);
-    g.fillText(dLabel, bCenter, base + 32);
+    g.fillText("SMILES", aCenter, base + 24);
+    g.fillText(dLabel, bCenter, base + 24);
     g.letterSpacing = "0px";
     g.font = F(300, 22);
-    g.fillText(`${profileName} · ${r.smilesPerMile.toFixed(1)} smiles per mile`, cx, 880);
+    g.fillText(
+      `${profileDisplayName(profileName)} · ${r.smilesPerMile.toFixed(1)} smiles per mile`,
+      cx,
+      882,
+    );
   }
   if (r.hasFuel) {
     const cells: [string, string, boolean][] = [
@@ -783,12 +848,10 @@ export async function renderShareImage(
     g.fillStyle = "#cfcfcf";
     g.font = F(300, 32);
     g.fillText(
-      `${r.fuel.emoji} ${r.fuel.quip.replace("{a}", fmtFuel(r.amount, r.fuel.unit, s.units))}`.slice(
-        0,
-        64,
-      ),
+      r.fuel.quip.replace("{a}", fmtFuel(r.amount, r.fuel.unit, s.units)),
       cx,
-      1150,
+      1132,
+      W - 180,
     );
     cells.forEach(([k, v, red], i) => {
       const x = 90 + i * 310;
@@ -816,7 +879,11 @@ export async function renderShareImage(
     g.letterSpacing = "6px";
     g.fillStyle = "#f2f2f2";
     g.font = F(300, 28);
-    g.fillText(`${smiles.total.toLocaleString("en")} SMILES · ${smiles.level.toUpperCase()}`, cx, 1140);
+    g.fillText(
+      `${smiles.total.toLocaleString("en")} SMILES · ${smiles.level.toUpperCase()}`,
+      cx,
+      1181,
+    );
     g.letterSpacing = "0px";
   }
   logo(cx - 150, 1205, 0.55, "#777");

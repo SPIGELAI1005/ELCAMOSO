@@ -1,4 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { DriveDisplaySizeShortcut } from "@/components/drive/DriveDisplaySizePicker";
+import { isDriveDisplayLocked } from "@/lib/drive/display-size";
+import { useDriveDisplaySize } from "@/lib/drive/useDriveDisplaySize";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { FoundersBanner } from "@/components/FoundersBanner";
 import { DriveSpecialBanner } from "@/components/DriveSpecialBanner";
 import { HalloweenBanner } from "@/components/HalloweenBanner";
@@ -178,6 +181,19 @@ function DriveScreen() {
   const { status, error, state, sessionSnap, start, stop } = useDriveSession({
     demoMotion: settings.demoMotion,
   });
+
+  const displayLocked = isDriveDisplayLocked(sessionSnap);
+  const { size: driveDisplaySize, changeSize } = useDriveDisplaySize(displayLocked);
+
+  useEffect(() => {
+    if (
+      status === "driving" &&
+      driveDisplaySize >= 1.5 &&
+      window.matchMedia("(max-width: 39.99rem), (orientation: landscape) and (max-height: 48rem)").matches
+    ) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [status, driveDisplaySize]);
 
   useHaptics({
     enabled: settings.haptics,
@@ -399,16 +415,21 @@ function DriveScreen() {
   const safetyMode = sessionSnap.safetyMode || Boolean(cockpit);
 
   return (
-    <main className="relative flex min-h-screen flex-col px-6 pt-6 pb-10 sm:px-10">
+    <main
+      className="relative flex min-h-screen flex-col px-6 pt-6 pb-10 sm:px-10"
+      data-drive-display-size={driveDisplaySize}
+      data-drive-display-band={driveDisplaySize >= 1.5 ? "large" : "standard"}
+      style={{ "--drive-display-scale": driveDisplaySize } as CSSProperties}
+    >
       <h1 className="sr-only">Drive</h1>
       {status === "idle" ? (
         <FoundersBanner
           compact
-          className="fixed inset-x-0 bottom-0 z-30 hidden border-t border-b-0 sm:block"
+          className="drive-display-parked-banner fixed inset-x-0 bottom-0 z-30 hidden border-t border-b-0 sm:block"
         />
       ) : null}
       {status === "idle" ? (
-        <HalloweenBanner className="fixed inset-x-0 bottom-[29px] z-30 border-t sm:bottom-[29px]" />
+        <HalloweenBanner className="drive-display-parked-banner fixed inset-x-0 bottom-[29px] z-30 border-t sm:bottom-[29px]" />
       ) : null}
       {status === "idle" ? (
         <>
@@ -417,7 +438,7 @@ function DriveScreen() {
           {/* Desktop: unchanged fixed strip above the founders bar. */}
           <DriveSpecialBanner
             snow={false}
-            className="fixed inset-x-0 bottom-[29px] z-30 hidden border-t sm:flex sm:bottom-[29px]"
+            className="drive-display-parked-banner fixed inset-x-0 bottom-[29px] z-30 hidden border-t sm:flex sm:bottom-[29px]"
           />
         </>
       ) : null}
@@ -548,7 +569,7 @@ function DriveScreen() {
       ) : (
         <>
           <DriveProfileBackdrop profileId={displayed.id} className="z-0" />
-          <div className="relative z-[1] flex flex-1 flex-col items-center justify-center gap-10 text-center">
+          <div className="drive-display-setup relative z-[1] flex flex-1 flex-col items-center justify-center gap-10 text-center">
             {googleAuthNotice ? (
               <p
                 className="max-w-sm rounded-full border border-border px-5 py-3 text-xs text-muted-foreground"
@@ -568,47 +589,55 @@ function DriveScreen() {
                 New here? Run the 3-step setup
               </Link>
             ) : null}
-            <div>
-              <p className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
-                Selected experience
-              </p>
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="mt-2 text-2xl font-light hover:opacity-80"
-              >
-                {selectedExperience.name}
-              </button>
-              {displayed.lockedPreview ? (
-                <p
-                  data-testid="shared-sound-locked"
-                  className="mt-2 text-[10px] tracking-[0.22em] text-muted-foreground uppercase"
-                >
-                  {SOUND_PACKAGE_LABEL[packageForProfile(displayed.id)]} sound · playing free V10 until you upgrade
+            <div className="drive-display-primary contents">
+              <div className="drive-display-experience">
+                <p className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
+                  Selected experience
                 </p>
-              ) : null}
-              <p className="mt-3 text-sm text-muted-foreground">
-                {selectedExperience.tagline || profile.traits.join(" · ")}
-              </p>
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="mt-4 text-[10px] tracking-[0.22em] text-muted-foreground uppercase hover:text-foreground"
-              >
-                Change experience
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="mt-2 text-2xl font-light hover:opacity-80"
+                >
+                  {selectedExperience.name}
+                </button>
+                {displayed.lockedPreview ? (
+                  <p
+                    data-testid="shared-sound-locked"
+                    className="mt-2 text-[10px] tracking-[0.22em] text-muted-foreground uppercase"
+                  >
+                    {SOUND_PACKAGE_LABEL[packageForProfile(displayed.id)]} sound · playing free V10 until you upgrade
+                  </p>
+                ) : null}
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {selectedExperience.tagline || profile.traits.join(" · ")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="drive-display-change-experience mt-4 text-[10px] tracking-[0.22em] text-muted-foreground uppercase hover:text-foreground"
+                >
+                  Change experience
+                </button>
+              </div>
+              <StartDriveMarkControl
+                className="drive-display-start"
+                reducedMotion={reducedMotion}
+                waveResponse={profile.voice.waveResponse}
+                revealFace
+                lines={
+                  settings.driveOutputMode === "capture" ? ["Silent", "Capture"] : ["Start", "Drive"]
+                }
+                onStart={() => void handleStart()}
+              />
             </div>
-            <StartDriveMarkControl
-              reducedMotion={reducedMotion}
-              waveResponse={profile.voice.waveResponse}
-              revealFace
-              lines={
-                settings.driveOutputMode === "capture" ? ["Silent", "Capture"] : ["Start", "Drive"]
-              }
-              onStart={() => void handleStart()}
-            />
             <div className="flex w-full max-w-md flex-col items-center gap-4">
-              <ShareSoundButton profileId={displayed.id} locale={settings.language} />
+              <div className="relative flex w-full max-w-xs items-center justify-center">
+                <ShareSoundButton profileId={displayed.id} locale={settings.language} />
+                {!displayLocked ? (
+                  <DriveDisplaySizeShortcut size={driveDisplaySize} onChange={changeSize} />
+                ) : null}
+              </div>
               <DriveModePicker
                 value={settings.driveOutputMode}
                 onChange={(driveOutputMode) => update({ driveOutputMode })}
