@@ -211,6 +211,11 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-23 (Aircraft fine-tuning)
+
+- Keep Private Jet's existing raw Ge-Squared-derived moving sound and Turbine Jet's Rocket Car-derived foundation, parked turbofan, wing checks and launch accents. George explicitly wants those characters, not a realistic-turbine replacement.
+- Add a small aircraft-only filtered airflow layer: quiet at pull-away, grows with road speed and thrust, subtly varies in cruise, and decays gradually on lift. No shared random stream, new alert, gear sound, extra engine graph, or changes to V10, V8, Ge-Squared, horse/carriages or music profiles.
+
 ### 2026-12-18 (GPS setup help)
 
 - Added a collapsed GPS help guide beside the Drive retry button, with Safari and Chrome location steps in English, German, and Romanian.

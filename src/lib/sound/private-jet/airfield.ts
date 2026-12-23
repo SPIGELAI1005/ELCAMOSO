@@ -6,6 +6,7 @@
  *   No Ge-Squared (V8-based) idle at all: its buses are gated to silence.
  * - Moving / accelerating / cruising: Ge-Squared takes over (equal-power crossfade).
  * - Take-off (strong launch from slow): turbo whistle on top.
+ * - Moving: a separate quiet, speed/load-shaped airflow wash, with a gentle release tail.
  *
  * The Ge-Squared synth is built by the engine as usual (alias base) on the gated buses
  * returned here; nothing inside it is changed.
@@ -17,6 +18,12 @@ import { ImprovedSynth } from "@/lib/sound/realism/improved-synth";
 import { audioRandomState, seedAudioRandom } from "@/lib/sound/rng";
 import type { StrategyBuses } from "@/lib/sound/realism/types";
 import { createAfterburnerVoice, type AfterburnerVoice } from "./afterburner";
+import {
+  createFlightAirflowVoice,
+  PRIVATE_JET_FLIGHT_AIRFLOW,
+  type FlightAirflowStyle,
+  type FlightAirflowVoice,
+} from "./flight-airflow";
 import {
   PRIVATE_JET_WHISTLE,
   createTakeoffWhistleVoice,
@@ -64,6 +71,8 @@ export interface AirfieldConfig {
   wingSeed: number;
   /** Fighter Jet: afterburner light + reheat roar on take-off. */
   afterburner: boolean;
+  /** Optional continuous aircraft-only wash; omitted for baseline/offline comparisons. */
+  flightAirflow?: FlightAirflowStyle;
 }
 
 export const PRIVATE_JET_AIRFIELD: AirfieldConfig = {
@@ -72,6 +81,7 @@ export const PRIVATE_JET_AIRFIELD: AirfieldConfig = {
   wingCheck: PRIVATE_JET_WING_CHECK,
   wingSeed: 20261124,
   afterburner: false,
+  flightAirflow: PRIVATE_JET_FLIGHT_AIRFLOW,
 };
 
 /** Seconds a branch must be fully silent before it is disconnected. */
@@ -127,6 +137,7 @@ export interface JetAirfield {
     whistle: ReturnType<TakeoffWhistleVoice["diagnostics"]>;
     wingChecks: ReturnType<WingCheckVoice["diagnostics"]>;
     afterburner: ReturnType<AfterburnerVoice["diagnostics"]> | null;
+    flightAirflow: ReturnType<FlightAirflowVoice["diagnostics"]> | null;
   };
 }
 
@@ -168,6 +179,9 @@ export function createJetAirfield(
   const wings = createWingCheckVoice(ctx, overlayDestination, cfg.wingSeed, cfg.wingCheck);
   const afterburner: AfterburnerVoice | null = cfg.afterburner
     ? createAfterburnerVoice(ctx, overlayDestination)
+    : null;
+  const flightAirflow = cfg.flightAirflow
+    ? createFlightAirflowVoice(ctx, overlayDestination, cfg.flightAirflow)
     : null;
   let gate = 0;
   let lastT: number | null = null;
@@ -235,6 +249,7 @@ export function createJetAirfield(
       // The bed only matters while it is audible.
       if (!bedBuilt && !disposed) buildBed();
       if (bedOk && gate < 0.999) onBedRandom(() => turbofan.update(turbofanBedState(state), t));
+      flightAirflow?.update(state, t);
       whistle.update(state, t);
       wings.update(state, t);
       afterburner?.update(whistle.diagnostics().gate, Math.max(0, state.speed || 0) * 3.6, t);
@@ -248,6 +263,7 @@ export function createJetAirfield(
       whistle: whistle.diagnostics(),
       wingChecks: wings.diagnostics(),
       afterburner: afterburner?.diagnostics() ?? null,
+      flightAirflow: flightAirflow?.diagnostics() ?? null,
     }),
     dispose() {
       if (disposed) return;
@@ -256,6 +272,7 @@ export function createJetAirfield(
       whistle.dispose();
       wings.dispose();
       afterburner?.dispose();
+      flightAirflow?.dispose();
       disposeGainNodes(nodes);
     },
   };

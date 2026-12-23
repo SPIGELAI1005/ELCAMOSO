@@ -90,7 +90,7 @@ The product prioritizes:
   - `environmental` — carriages, wind, storm, rain, ocean, zen, horse, playful characters: event sequencing; no combustion RPM.
   - `musical` — arcade, synthwave, deep bass, heartbeat: constrained harmonic/rhythmic response.
 - **Built-in catalogue:** the runtime registry is authoritative (57 selectable profiles as of 2026-09-26). Garage customs remain separate. Public IDs, ordering and entitlement keys must remain stable.
-- **Turbine Jet:** NASA-style stack (low jet broadband, fan broadband, blade-passing tone + harmonics, HF compressor/turbine, discrete tones). Roar dominates; tones stay embedded.
+- **Aircraft:** preserve the intentional raw cinematic propulsion identity of Private Jet Oberpfaffenhofen (Ge-Squared-derived) and Turbine Jet (Rocket Car-derived). Parked turbofan and takeoff effects remain distinct. A quiet aircraft-only filtered airflow bed follows speed and simulated thrust, with restrained cruise variation and gradual lift-off decay; no shared engine-bank changes or new cue.
 - **Speed Boat water:** regime-based (displacement → incipient/developed cavitation → planing), not speed→louder.
 - **Oide Wiesn Tractor:** Lanz-style hot-bulb (~280–650 RPM), individual two-stroke fires + flywheel inertia; throttle loads stroke before cadence rises.
 - **Original path:** legacy harmonic-core + texture/rhythm engine kept for development A/B comparison (`synthesisMode: "original" | "improved"`).

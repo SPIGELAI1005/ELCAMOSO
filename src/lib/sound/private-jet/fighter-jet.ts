@@ -11,6 +11,7 @@
  *   with speed, both gated by the shared take-off detection.
  */
 import type { AirfieldConfig } from "./airfield";
+import { TURBINE_JET_FLIGHT_AIRFLOW } from "./flight-airflow";
 
 /** Rocket Car runs louder than the old Turbine Jet makeup; see FIGHTER_JET_BED_TRIM. */
 export const FIGHTER_JET_ENGINE_GAIN_DB = 1.5;
@@ -52,4 +53,5 @@ export const FIGHTER_JET_AIRFIELD: AirfieldConfig = {
   },
   wingSeed: 0x46a17e7,
   afterburner: true,
+  flightAirflow: TURBINE_JET_FLIGHT_AIRFLOW,
 };
