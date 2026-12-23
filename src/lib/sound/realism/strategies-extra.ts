@@ -1,3 +1,4 @@
+import { createCoffeeMachineLayer } from "@/lib/sound/dsp/coffee-machine";
 import { createDebrisLayer } from "@/lib/sound/dsp/debris-layer";
 import { createRocketLayer, createThrustBassLayer } from "@/lib/sound/dsp/rocket-layer";
 import { createTimeMachineLayer } from "@/lib/sound/dsp/time-machine-layer";
@@ -1088,6 +1089,12 @@ export const EXPANSION_STRATEGIES: ProfileStrategy[] = [
           level: 0.12,
         }),
       ];
+    },
+  },
+  {
+    id: "coffee-machine",
+    build(ctx, buses) {
+      return [createCoffeeMachineLayer(ctx, buses.body)];
     },
   },
 ];

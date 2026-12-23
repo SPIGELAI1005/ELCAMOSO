@@ -2505,6 +2505,31 @@ export const CATALOG_TUNING_BY_PROFILE: Record<PublicProfileId, CatalogTuningRec
       transitionTauSeconds: 0.24,
     },
   },
+  "coffee-machine": {
+    profileId: "coffee-machine",
+    family: familyForProfile("coffee-machine"),
+    intendedIdentity: "Espresso machine: vibration pump, grinder, brewing and steam",
+    previousSource: "None; original procedural sound",
+    diagnosedProblem: "New standalone profile",
+    chosenRenderer: "improved-strategy",
+    layerOrderBalance: "Pump + load-sensitive grinder + liquid bubbles + release steam",
+    rpmLoadShaping: "Gearless, smooth speed and acceleration",
+    bassBodyAdjustment: "Soft mechanical pump harmonics",
+    harshnessTreatment: "Band-limited grinder and steam; quieter at low speed",
+    transmissionEvents: "No gear events; pressure release with cooldown",
+    sampleStatus: "procedural-only",
+    changedCode: ["dsp/coffee-machine.ts", "strategies-extra.ts"],
+    baselineCapturePath: "artifacts/audio-lab/coffee-machine__baseline",
+    afterCapturePath: "artifacts/audio-lab/coffee-machine__after",
+    automatedCheck: "pass",
+    humanListeningStatus: "unverified",
+    deviceStatus: "unverified",
+    outcome: "experience-tuned",
+    audibleRationale: "Original coherent espresso-machine layers and quiet cruise",
+    designFamilyHint: "heavy-mechanical",
+    experienceOverlay: { transitionTauSeconds: 0.24, phases: { cruiseIntrusiveScale: 0.78, accelerationTexture: 1.08 } },
+  },
+
 };
 
 export function catalogTuningForProfile(profileId: string): CatalogTuningRecord | null {
