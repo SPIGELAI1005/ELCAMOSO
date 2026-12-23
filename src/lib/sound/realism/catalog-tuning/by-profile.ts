@@ -2526,6 +2526,7 @@ export const CATALOG_TUNING_BY_PROFILE: Record<PublicProfileId, CatalogTuningRec
     deviceStatus: "unverified",
     outcome: "experience-tuned",
     audibleRationale: "Original coherent espresso-machine layers and quiet cruise",
+    designFamilyHint: "heavy-mechanical",
     experienceOverlay: { transitionTauSeconds: 0.24, phases: { cruiseIntrusiveScale: 0.78, accelerationTexture: 1.08 } },
   },
 
