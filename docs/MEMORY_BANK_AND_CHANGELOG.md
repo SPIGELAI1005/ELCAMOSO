@@ -211,6 +211,10 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-23 (Coffee Machine profile)
+
+- Added Coffee Machine as a continuous, gearless Machines profile (Drive+): original espresso pump, load-sensitive grinder, irregular brewing bubbles, pressure-release steam, with a quiet low-speed start and gentle cruise variation. Includes an original hero, coffee Smiles fuel and search terms. Existing sound profiles are unchanged.
+
 ### 2026-12-18 (GPS setup help)
 
 - Added a collapsed GPS help guide beside the Drive retry button, with Safari and Chrome location steps in English, German, and Romanian.

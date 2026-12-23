@@ -74,6 +74,7 @@ const PROFILE_IDS_WITH_HERO = [
   "classic-vespa",
   "caravan-carriage",
   "santa-christmas-sleigh",
+  "coffee-machine",
   "ge-squared",
   "ge-squared-90",
   "police-patrol",

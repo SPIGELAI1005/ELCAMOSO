@@ -55,6 +55,7 @@ export const PROFILE_LOUDNESS: Record<string, number> = {
   snowmobile: 0.96,
   tank: 1.0,
   "construction-monster": 1.04,
+  "coffee-machine": 1.04,
   "horse-gallop": 1.0,
   dragon: 1.0,
   "thunder-beast": 1.02,

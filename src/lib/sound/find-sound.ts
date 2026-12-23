@@ -37,6 +37,7 @@ const ALIASES: Record<string, string[]> = {
     "temporal",
     "zeitmaschine",
   ],
+  "coffee-machine": ["coffee", "espresso", "cappuccino", "kaffee", "grinder", "brewing", "barista"],
   "deep-bass-pulse": ["bass", "sub", "cabin boom", "low end"],
   "zen-drive": ["zen", "calm", "meditat", "peaceful", "quiet"],
   "rain-drive": ["rain", "wet", "storm road"],

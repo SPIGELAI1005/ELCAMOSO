@@ -91,6 +91,7 @@ The product prioritizes:
   - `musical` — arcade, synthwave, deep bass, heartbeat: constrained harmonic/rhythmic response.
 - **Built-in catalogue:** the runtime registry is authoritative (57 selectable profiles as of 2026-09-26). Garage customs remain separate. Public IDs, ordering and entitlement keys must remain stable.
 - **Turbine Jet:** NASA-style stack (low jet broadband, fan broadband, blade-passing tone + harmonics, HF compressor/turbine, discrete tones). Roar dominates; tones stay embedded.
+- **Coffee Machine:** original gearless espresso sound. Speed controls a softened mechanical pump and bubbling brew; acceleration makes the grinder swell, unloading pressure creates a restrained steam release. No fake shifts or startup beeps.
 - **Speed Boat water:** regime-based (displacement → incipient/developed cavitation → planing), not speed→louder.
 - **Oide Wiesn Tractor:** Lanz-style hot-bulb (~280–650 RPM), individual two-stroke fires + flywheel inertia; throttle loads stroke before cadence rises.
 - **Original path:** legacy harmonic-core + texture/rhythm engine kept for development A/B comparison (`synthesisMode: "original" | "improved"`).

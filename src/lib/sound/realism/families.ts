@@ -39,6 +39,7 @@ const FAMILY_BY_ID: Record<string, ProfileFamily> = {
   snowmobile: "physical",
   tank: "physical",
   "construction-monster": "physical",
+  "coffee-machine": "physical",
   "maglev-train": "physical",
   "high-speed-train": "physical",
   submarine: "physical",

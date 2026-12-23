@@ -68,6 +68,7 @@ const coffee: FuelSpec = {
 };
 
 export const FUELS: Record<string, FuelSpec> = {
+  "coffee-machine": { ...coffee, quip: "Espresso express brewed {a}. Crema included!" },
   "american-muscle-v8": petrol(15, "That V8 would have gulped {a}. Murica."),
   "gt-v8": petrol(13, "The GT would have sipped — well, gulped — {a}."),
   "racing-v10": petrol(18, "{a} of high-octane screaming."),
