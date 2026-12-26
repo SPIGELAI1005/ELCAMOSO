@@ -211,6 +211,15 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-26 — Product maturity roadmap and P0 foundation (candidate, not production)
+
+- Owner approved the ordered security/reliability → Quick Start/navigation → performance/native → differentiation roadmap.
+- P0 changes verify release migrations transactionally against the authoritative Drizzle ledger, require quality and browser smoke checks, preserve current sound signatures, and document production acceptance/rollback.
+- Optional AI starts local and requires explicit per-use consent, bounded/validated inputs and durable provider budget. Existing motion remains local; no uploaded raw GPS or route.
+- Signed session validation is authoritative across instances, logout invalidates the current session, deletion invalidates the account's sessions. Safe Smiles rewards no longer depend on hard driving; previously earned balances remain intact. Private responses are not stored for offline use, and newly published audio must meet provenance/access review.
+- No production deployment or real account/payment/vehicle validation performed for the candidate. Existing aircraft fine-tuning remains withdrawn and Coffee Machine separately awaits an accessible reference. See `P0_RELEASE_GATE.md` and the traceability matrix before promotion.
+
+
 ### 2026-12-18 (GPS setup help)
 
 - Added a collapsed GPS help guide beside the Drive retry button, with Safari and Chrome location steps in English, German, and Romanian.

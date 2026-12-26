@@ -29,6 +29,8 @@ import {
   getProfile,
   registerCustomProfiles,
 } from "@/lib/sound/profiles";
+import { aiCopyFor } from "@/lib/cloud/ai-copy";
+import { AI_PROMPT_MAX_CHARS } from "@/lib/cloud/ai-contract";
 import { promptToSoundFn } from "@/lib/cloud/server-fns";
 import { nameFromTweaks } from "@/lib/sound/recipes";
 import { AudioPerfMeter } from "@/components/AudioPerfMeter";
@@ -108,6 +110,7 @@ function Studio() {
   const navigate = useNavigate();
   const { experience: sharedExperience } = Route.useSearch();
   const { settings, update } = useSettings();
+  const aiCopy = aiCopyFor(settings.language);
   const reducedMotion = useReducedMotion();
 
   const [baseId, setBaseId] = useState(SOUND_PROFILES[0]!.id);
@@ -123,6 +126,7 @@ function Studio() {
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [promptNote, setPromptNote] = useState<string | null>(null);
+  const [promptBusy, setPromptBusy] = useState(false);
   const [previewPreset, setPreviewPreset] = useState<PreviewPresetId>("cruise");
   const [studioMode, setStudioMode] = useState<StudioMode>("sound");
   const [symphonyPackId, setSymphonyPackId] = useState("symphony-cinematic-rock");
@@ -326,9 +330,11 @@ function Studio() {
     setSaved(`${sound.name} (${sound.takeLabel})`);
   };
 
-  const applyPrompt = async () => {
-    // Local deterministic parse first - never sends drive telemetry.
-    const local = studioPromptToParams(prompt);
+  const applyPrompt = async (cloud = false) => {
+    const q = prompt.trim().slice(0, AI_PROMPT_MAX_CHARS);
+    if (!q || promptBusy) return;
+    // Local deterministic parse first; music and fusion retain local-only parameter recipes.
+    const local = studioPromptToParams(q);
     if (local.mode === "symphony" && local.symphonyParams) {
       setStudioMode("symphony");
       setName(local.name);
@@ -346,31 +352,32 @@ function Studio() {
       setPromptNote("Fusion balance from your description - parameter config only.");
       return;
     }
-    // Sound mode: try server recipe when configured, else local recipe.
-    try {
-      const recipe = await promptToSoundFn({ data: { prompt } });
-      pushHistory();
-      setStudioMode("sound");
-      setName(recipe.name);
-      setNote(recipe.description);
-      setBaseId(recipe.baseId);
-      setTweaks(recipe.tweaks);
-      setEnvironmentId(recipe.environmentId);
-      setMix(recipe.mix);
-      setPromptNote("Sound recipe applied. Preview it, then keep shaping.");
-    } catch {
-      if (local.sound) {
-        pushHistory();
-        setStudioMode("sound");
-        setName(local.sound.name);
-        setNote(local.sound.description);
-        setBaseId(local.sound.baseId);
-        setTweaks(local.sound.tweaks);
-        setEnvironmentId(local.sound.environmentId);
-        setMix(local.sound.mix);
-        setPromptNote("Local keyword recipe (AI provider unavailable).");
+    if (!local.sound) return;
+    let recipe = local.sound;
+    let source: "ai" | "local" = "local";
+    if (cloud) {
+      setPromptBusy(true);
+      try {
+        const result = await promptToSoundFn({ data: { prompt: q, allowCloudAi: true } });
+        recipe = result.recipe;
+        source = result.source;
+      } catch {
+        /* Keep the on-device recipe if the cloud is unavailable. */
+      } finally {
+        setPromptBusy(false);
       }
     }
+    pushHistory();
+    setStudioMode("sound");
+    setName(recipe.name);
+    setNote(recipe.description);
+    setBaseId(recipe.baseId);
+    setTweaks(recipe.tweaks);
+    setEnvironmentId(recipe.environmentId);
+    setMix(recipe.mix);
+    setPromptNote(
+      source === "ai" ? aiCopy.studioAi : cloud ? aiCopy.studioFallback : aiCopy.studioLocal,
+    );
   };
 
   const saveSymphonyPreset = () => {
@@ -521,13 +528,11 @@ function Studio() {
             <p className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
               Describe
             </p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Parameter configuration from words - not real-time generative music. Telemetry is
-              never sent.
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">{aiCopy.studioHelp}</p>
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              maxLength={AI_PROMPT_MAX_CHARS}
               rows={2}
               placeholder='e.g. "cinematic rock that stays calm during cruising but explodes under strong acceleration"'
               className="mt-4 w-full resize-none border-b border-border bg-transparent py-2 text-sm outline-none"
@@ -535,9 +540,18 @@ function Studio() {
             <button
               type="button"
               onClick={() => void applyPrompt()}
+              disabled={promptBusy || !prompt.trim()}
               className="mt-4 h-10 rounded-full border border-border px-5 text-[10px] tracking-[0.2em] uppercase"
             >
               Apply description
+            </button>
+            <button
+              type="button"
+              disabled={promptBusy || !prompt.trim()}
+              onClick={() => void applyPrompt(true)}
+              className="mt-4 ml-2 min-h-11 rounded-full border border-border px-5 text-[10px] tracking-[0.16em] uppercase disabled:opacity-40"
+            >
+              {promptBusy ? aiCopy.refining : aiCopy.refine}
             </button>
             {promptNote ? <p className="mt-3 text-xs text-muted-foreground">{promptNote}</p> : null}
           </section>
@@ -874,12 +888,12 @@ function Studio() {
                               Or start from a feel
                             </h3>
                             <p className="mt-3 text-sm text-muted-foreground">
-                              Describe a mood. The recipe fills the dials above so you can keep
-                              shaping.
+                              {aiCopy.studioSoundHelp}
                             </p>
                             <textarea
                               value={prompt}
                               onChange={(e) => setPrompt(e.target.value)}
+                              maxLength={AI_PROMPT_MAX_CHARS}
                               aria-label="Sound prompt"
                               className="mt-5 min-h-20 w-full border border-border bg-transparent p-4 text-sm outline-none focus:border-foreground"
                             />
@@ -887,9 +901,18 @@ function Studio() {
                               <button
                                 type="button"
                                 onClick={() => void applyPrompt()}
+                                disabled={promptBusy || !prompt.trim()}
                                 className="h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.16em] uppercase"
                               >
                                 Make recipe
+                              </button>
+                              <button
+                                type="button"
+                                disabled={promptBusy || !prompt.trim()}
+                                onClick={() => void applyPrompt(true)}
+                                className="h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.16em] uppercase disabled:opacity-40"
+                              >
+                                {promptBusy ? aiCopy.refining : aiCopy.refine}
                               </button>
                               <button
                                 type="button"

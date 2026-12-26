@@ -48,7 +48,12 @@ export interface AdminIdentity {
 
 export interface AdminGuardDeps {
   /** Verify the signed session ticket / token. Null when invalid or expired. */
-  getSession: (token: string) => { userId: string; email: string; token: string } | null;
+  getSession: (
+    token: string,
+  ) =>
+    | { userId: string; email: string; token: string }
+    | null
+    | Promise<{ userId: string; email: string; token: string } | null>;
   /** True when the durable session has been revoked (sign-out). */
   isSessionRevoked?: (rawToken: string) => Promise<boolean>;
   /** Role from the users table, null when unknown / no DB. */
@@ -61,11 +66,11 @@ export async function assertAdmin(
   sessionToken: string | null | undefined,
   deps: AdminGuardDeps,
 ): Promise<AdminIdentity> {
-  const token = sessionToken?.trim();
+  const token = typeof sessionToken === "string" ? sessionToken.trim() : null;
   if (!token) throw new AdminAuthError(401);
-  const session = deps.getSession(token);
+  const session = await safe(async () => deps.getSession(token), null);
   if (!session) throw new AdminAuthError(401);
-  if (deps.isSessionRevoked && (await safe(() => deps.isSessionRevoked!(session.token), false))) {
+  if (deps.isSessionRevoked && (await safe(() => deps.isSessionRevoked!(session.token), true))) {
     throw new AdminAuthError(401, "Session revoked");
   }
   const email = normalizeEmail(session.email);

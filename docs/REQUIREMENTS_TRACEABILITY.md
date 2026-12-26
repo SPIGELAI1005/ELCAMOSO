@@ -14,6 +14,17 @@ Status meanings:
 - **External dependency**: requires credentials, infrastructure, licensed content, or hardware not
   present in the repository.
 
+## P0 product maturity (2026-12-26 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Account tickets rejected after logout/deletion across instances | Session-security integration tests on ephemeral PGlite; production existing-session and DB verification | Candidate; production gate |
+| AI stays local by default, explicit aggregate-only consent, capped cost and validated outputs | AI contract, quota database and transport tests; configured provider credentials and model availability | Candidate; live provider not verified |
+| Smiles value independent of dangerous driving and bounded by server policy | Smiles policy and redemption transaction tests; existing real balance reconciliation without modifying accounts | Candidate; production gate |
+| Offline privacy and reviewed media access | Service worker tests, public media governance inventory and signed manifest tests | Candidate; old public assets require rights review, no DRM claim |
+| Database migrations verified before release | Migration gate unit and PGlite rollback/reapplication test; production DB migration ledger check | Candidate; production gate |
+| Prevent new type/lint failures, unit/integration and browser regressions | GitHub Actions workflow; baseline ratchet; require checks via GitHub branch protection | Candidate; branch protection external |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |

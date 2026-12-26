@@ -6,6 +6,7 @@ import {
   getAccountSession,
   requestAccountSignIn,
   requireAccountSession,
+  signOutAccount,
   verifyAccountMagicLink,
 } from "@/lib/account/auth-service";
 import {
@@ -36,11 +37,13 @@ describe("account auth service", () => {
 
     const verified = await verifyAccountMagicLink(issuedToken!);
     expect(verified.email).toBe("driver@example.com");
-    expect(getAccountSession(verified.sessionToken)?.userId).toBe(verified.userId);
+    expect((await getAccountSession(verified.sessionToken))?.userId).toBe(verified.userId);
   });
 
-  it("rejects invalid session tokens for protected actions", () => {
-    expect(() => requireAccountSession("missing-token")).toThrow(/Authentication required/i);
+  it("rejects invalid session tokens for protected actions", async () => {
+    await expect(requireAccountSession("missing-token")).rejects.toThrow(
+      /Authentication required/i,
+    );
   });
 
   it("rejects reused magic links", async () => {
@@ -50,7 +53,7 @@ describe("account auth service", () => {
     await expect(verifyAccountMagicLink(token)).rejects.toThrow(/expired or invalid/i);
   });
 
-  it("accepts persisted session tokens until expiry", () => {
+  it("accepts persisted session tokens until expiry", async () => {
     saveAccountSession({
       token: "session-1",
       userId: "11111111-1111-4111-8111-111111111111",
@@ -58,7 +61,7 @@ describe("account auth service", () => {
       expiresAt: Date.now() + 60_000,
       createdAt: Date.now(),
     });
-    expect(requireAccountSession("session-1").email).toBe("driver@example.com");
+    expect((await requireAccountSession("session-1")).email).toBe("driver@example.com");
   });
 
   it("treats gmail and googlemail as the same in-memory account", async () => {
@@ -70,22 +73,47 @@ describe("account auth service", () => {
     const token = new URL(issued.verifyUrl!).searchParams.get("token")!;
     const verified = await verifyAccountMagicLink(token);
     expect(verified.email).toBe("george.m.neacsu@gmail.com");
-    const again = createSessionFromVerifiedEmail("george.m.neacsu@gmail.com");
+    const again = await createSessionFromVerifiedEmail("george.m.neacsu@gmail.com");
     expect(again.userId).toBe(verified.userId);
     expect(resolveUserIdForEmail("george.m.neacsu@googlemail.com")).toBe(verified.userId);
   });
 
-  it("does not mint a new id when a durable lookup is required and missing", () => {
+  it("does not mint a new id when a durable lookup is required and missing", async () => {
     const previous = process.env["DATABASE_URL"];
     process.env["DATABASE_URL"] = "postgres://pglite-test/elcamoso";
     try {
-      expect(() => createSessionFromVerifiedEmail("driver@example.com")).toThrow(
+      await expect(createSessionFromVerifiedEmail("driver@example.com")).rejects.toThrow(
         ACCOUNT_LOOKUP_FAILED_MESSAGE,
       );
       expect(resolveUserIdForEmail("driver@example.com")).toBeNull();
     } finally {
       if (previous === undefined) delete process.env["DATABASE_URL"];
       else process.env["DATABASE_URL"] = previous;
+    }
+  });
+
+  it("revokes the signed and opaque forms of only the logged-out local session", async () => {
+    const first = await createSessionFromVerifiedEmail("driver@example.com");
+    const second = await createSessionFromVerifiedEmail("driver@example.com");
+    const raw = (await requireAccountSession(first.sessionToken)).token;
+    await signOutAccount(first.sessionToken);
+    expect(await getAccountSession(first.sessionToken)).toBeNull();
+    expect(await getAccountSession(raw)).toBeNull();
+    expect((await requireAccountSession(second.sessionToken)).userId).toBe(second.userId);
+  });
+
+  it("fails closed in production without a shared authority", async () => {
+    const session = await createSessionFromVerifiedEmail("driver@example.com");
+    const oldEnv = process.env["ELCAMOSO_ENV"];
+    process.env["ELCAMOSO_ENV"] = "production";
+    try {
+      expect(await getAccountSession(session.sessionToken)).toBeNull();
+      await expect(createSessionFromVerifiedEmail("driver@example.com")).rejects.toThrow(
+        /not configured/i,
+      );
+    } finally {
+      if (oldEnv === undefined) delete process.env["ELCAMOSO_ENV"];
+      else process.env["ELCAMOSO_ENV"] = oldEnv;
     }
   });
 

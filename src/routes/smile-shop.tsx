@@ -12,6 +12,8 @@ import { useAccount } from "@/lib/account/AccountProvider";
 import {
   challengeEligibleAt,
   DAILY_SMILE_CAP,
+  JOURNEY_SMILES,
+  REFERRAL_BONUS,
   INVITE_MAX_MONTHS,
   LEVEL_UNLOCK_LINES,
   SMILE_LEVELS,
@@ -135,19 +137,16 @@ function SmileShopPage() {
         {isAuthenticated ? (
           <SmileLevelRing status={status} loading={loading} />
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Sign in to collect smiles from every drive.
-          </p>
+          <p className="text-sm text-muted-foreground">Sign in to collect daily journey Smiles.</p>
         )}
         <div className="text-xs leading-relaxed text-muted-foreground sm:text-right">
-          <div>Drive: smiles from your card</div>
-          <div>Share: +25% (once a day)</div>
+          <div>First eligible completed journey: up to {JOURNEY_SMILES} daily Smiles</div>
+          <div>Extra trips, longer drives, speed and sharing add no points.</div>
           <div>
-            Bring a friend: +100 smiles (150 for Founders); they get 1 month Drive+, you earn up to
-            6
+            Bring a friend: up to {REFERRAL_BONUS} Smiles for each of your first {INVITE_MAX_MONTHS}{" "}
+            qualifying friends; they get 1 month Drive+, you earn up to {INVITE_MAX_MONTHS}.
           </div>
-          <div>7-day streak: +50</div>
-          <div>Up to {DAILY_SMILE_CAP} a day (Founders reach it faster with 1.5×)</div>
+          <div>Up to {DAILY_SMILE_CAP} total daily Smiles (Founder multiplier 1.5×)</div>
         </div>
       </section>
 
@@ -158,9 +157,9 @@ function SmileShopPage() {
         <div className="text-[10px] tracking-[0.28em] text-[#e53935] uppercase">
           Monthly challenge
         </div>
-        <div className="mt-1 text-lg font-light">Most smiles in V10 Race mode</div>
+        <div className="mt-1 text-lg font-light">A new creative challenge is in development</div>
         <div className="text-xs text-muted-foreground">
-          Top 10 win a month of Drive+. Starts soon.
+          No competition based on driving speed or intensity.
           {isAuthenticated && challengeEligibleAt(status.level.name)
             ? " You're eligible."
             : " Reach Grinner to enter."}

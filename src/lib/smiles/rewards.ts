@@ -1,9 +1,11 @@
 /** Smile rewards: pure rules shared by server and UI (no DB here). */
 export const DAILY_SMILE_CAP = 150;
-export const SHARE_BONUS_RATE = 0.25;
+export { JOURNEY_SMILES } from "./policy";
+/** Historical share/streak awards remain in the ledger; no new bonuses. */
+export const SHARE_BONUS_RATE = 0;
 export const REFERRAL_BONUS = 100;
 export const INVITE_MAX_MONTHS = 6;
-export const STREAK_BONUS = 50;
+export const STREAK_BONUS = 0;
 export const STREAK_DAYS = 7;
 export const FOUNDER_MULTIPLIER = 1.5;
 

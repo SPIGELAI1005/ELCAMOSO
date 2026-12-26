@@ -1,4 +1,9 @@
-import { canonicalAccountEmail, normalizeAccountEmail } from "@/lib/account/canonical-email";
+import { randomUUID } from "node:crypto";
+import {
+  canonicalAccountEmail,
+  emailsAreSameAccount,
+  normalizeAccountEmail,
+} from "@/lib/account/canonical-email";
 import {
   ACCOUNT_SESSION_TTL_MS,
   MAGIC_LINK_TTL_MS,
@@ -25,8 +30,13 @@ import {
   verifyExchangedGoogleIdToken,
 } from "@/lib/account/google-oauth";
 import { mintAccountSessionTicket, verifyAccountSessionTicket } from "@/lib/account/session-ticket";
+import { isProductionRuntime } from "@/lib/account/session-cookie";
 import { sanitizeReturnTo } from "@/lib/account/return-to";
-import { assertSignupConsentsForNewAccount } from "@/lib/account/age-confirmation";
+import {
+  AGE_CONFIRMATION_REQUIRED_MESSAGE,
+  TERMS_ACCEPTANCE_REQUIRED_MESSAGE,
+  assertSignupConsentsForNewAccount,
+} from "@/lib/account/age-confirmation";
 import { readTurnstileSiteKey } from "@/lib/account/turnstile";
 import { assertTurnstileIfConfigured } from "@/lib/account/turnstile.server";
 import { assertAllowedAuthOrigin } from "@/lib/billing/checkout-origin";
@@ -99,32 +109,29 @@ export interface CompleteGoogleSignInResult extends CompleteGoogleSignInPublicRe
   sessionToken: string;
 }
 
-/** Write-through to Postgres (account_sessions) when DATABASE_URL is set. Never blocks sign-in. */
+/** Production cannot safely fall back to per-instance session state. */
+function durableSessionsRequired(): boolean {
+  return isProductionRuntime();
+}
+
+function hasSessionDb(): boolean {
+  return Boolean(process.env["DATABASE_URL"]);
+}
+
+/** Only issue a cookie after durable persistence succeeds. */
 async function persistSessionDurably(session: AccountSession): Promise<void> {
-  if (!process.env["DATABASE_URL"]) return;
+  if (!hasSessionDb()) {
+    if (durableSessionsRequired()) throw new Error("Account sessions are not configured.");
+    return;
+  }
+  const { persistAccountSession } = await import("@/lib/account/session-persistence.server");
+  await persistAccountSession(session);
+  // Founder allocation is deliberately not a prerequisite for secure sign-in.
   try {
-    const { persistAccountSession } = await import("@/lib/admin/admin-store.server");
-    await persistAccountSession(session);
     const { claimFounderSeat } = await import("@/lib/founders/founders.server");
     await claimFounderSeat(session.userId, session.email, session.createdAt);
   } catch (error) {
-    console.error(
-      "[account] session persist failed",
-      error instanceof Error ? error.message : error,
-    );
-  }
-}
-
-async function revokeSessionDurably(rawToken: string): Promise<void> {
-  if (!process.env["DATABASE_URL"]) return;
-  try {
-    const { revokeAccountSession } = await import("@/lib/admin/admin-store.server");
-    await revokeAccountSession(rawToken);
-  } catch (error) {
-    console.error(
-      "[account] session revoke failed",
-      error instanceof Error ? error.message : error,
-    );
+    console.error("[account] founder claim failed", error instanceof Error ? error.message : error);
   }
 }
 
@@ -132,20 +139,28 @@ async function revokeSessionDurably(rawToken: string): Promise<void> {
  * With DATABASE_URL, the same verified email always maps to the same account id on every
  * instance (users table), so purchases stay attached across sign-ins and cold starts.
  */
-async function syncDurableUserIdForEmail(email: string): Promise<void> {
+async function syncDurableUserIdForEmail(
+  email: string,
+  consents?: { ageConfirmed: boolean; termsAccepted: boolean },
+): Promise<void> {
   if (!process.env["DATABASE_URL"]) return;
   const canonical = canonicalAccountEmail(email);
   const { resolveDurableUserIdForEmail } = await import("@/lib/billing/durable-state.server");
-  const durableId = await resolveDurableUserIdForEmail(canonical, () =>
-    createUserForEmail(canonical),
-  );
+  const durableId = await resolveDurableUserIdForEmail(canonical, () => {
+    // Re-check at the exact moment a new durable account is needed. A previously
+    // existing account could have been deleted between verification and issuance.
+    if (consents && !consents.ageConfirmed) throw new Error(AGE_CONFIRMATION_REQUIRED_MESSAGE);
+    if (consents && !consents.termsAccepted) throw new Error(TERMS_ACCEPTANCE_REQUIRED_MESSAGE);
+    return randomUUID();
+  });
   if (!durableId) throw new Error(ACCOUNT_LOOKUP_FAILED_MESSAGE);
   registerUserEmail(canonical, durableId);
 }
 
 /**
  * Point an existing session ticket at the durable user id for this email.
- * Used so an old Founder #2 ticket starts reading Founder #1 after deploy/merge.
+ * Existing duplicate accounts still resolve to the preferred account while both are live.
+ * A deleted/merged-away identity must reauthenticate; session validation never remaps it.
  * On lookup failure, keep the ticket id (do not mint a new one).
  */
 export async function resolveSessionUserId(session: {
@@ -175,10 +190,12 @@ function createSessionToken(): string {
  * Preserves existing userId / Stripe mapping via createUserForEmail.
  * Never call with an unverified client-supplied email.
  */
-export function createSessionFromVerifiedEmail(
+export async function createSessionFromVerifiedEmail(
   email: string,
   now = Date.now(),
-): VerifyMagicLinkResult {
+): Promise<VerifyMagicLinkResult> {
+  if (!hasSessionDb() && durableSessionsRequired())
+    throw new Error("Account sessions are not configured.");
   const canonical = canonicalAccountEmail(email);
   let userId = resolveUserIdForEmail(canonical);
   if (!userId) {
@@ -195,10 +212,11 @@ export function createSessionFromVerifiedEmail(
     expiresAt: now + ACCOUNT_SESSION_TTL_MS,
     createdAt: now,
   };
-  saveAccountSession(session);
-  void persistSessionDurably(session);
+  const signedTicket = mintAccountSessionTicket(session);
+  await persistSessionDurably(session);
+  if (!hasSessionDb()) saveAccountSession(session);
   return {
-    sessionToken: mintAccountSessionTicket(session),
+    sessionToken: signedTicket,
     userId,
     email: canonical,
     expiresAt: session.expiresAt,
@@ -206,7 +224,7 @@ export function createSessionFromVerifiedEmail(
 }
 
 /** @deprecated Prefer createSessionFromVerifiedEmail — same behaviour. */
-function createSessionForEmail(email: string, now = Date.now()): VerifyMagicLinkResult {
+function createSessionForEmail(email: string, now = Date.now()): Promise<VerifyMagicLinkResult> {
   return createSessionFromVerifiedEmail(email, now);
 }
 
@@ -316,16 +334,19 @@ export async function verifyEmailOtp(input: {
     );
   }
 
+  let providerVerified = false;
   try {
     const verified = await getEmailOtpProvider().verifyOtp(normalized, code);
+    providerVerified = true;
     // Identity comes from the provider after verification — never from an unverified client claim alone.
     const pending = readPendingEmailOtp(normalized, now);
-    await assertSignupConsentsForNewAccount(verified.email, {
+    const consents = {
       ageConfirmed: Boolean(pending?.ageConfirmed || input.ageConfirmed),
       termsAccepted: Boolean(pending?.termsAccepted || input.termsAccepted),
-    });
-    await syncDurableUserIdForEmail(verified.email);
-    const session = createSessionFromVerifiedEmail(verified.email, now);
+    };
+    await assertSignupConsentsForNewAccount(verified.email, consents);
+    await syncDurableUserIdForEmail(verified.email, consents);
+    const session = await createSessionFromVerifiedEmail(verified.email, now);
     await clearEmailOtpVerifyFailures(normalized);
     clearPendingEmailOtp(normalized);
     const returnTo = sanitizeReturnTo(pending?.returnTo ?? input.returnTo ?? "/drive");
@@ -337,6 +358,11 @@ export async function verifyEmailOtp(input: {
         error.message === "Please accept the Terms of Use and Privacy Policy.")
     ) {
       throw error;
+    }
+    if (providerVerified) {
+      // The upstream code was valid but a durable sign-in could not be completed.
+      // Do not punish a user with OTP throttling for our storage outage.
+      throw new Error("Could not complete sign-in. Please try again with a new code.");
     }
     await recordEmailOtpVerifyFailure(normalized, now);
     if (error instanceof EmailOtpProviderError && error.code === "invalid_or_expired") {
@@ -406,7 +432,10 @@ export async function verifyAccountMagicLink(
   return createSessionForEmail(pending.email, now);
 }
 
-export function getGoogleSignInAvailability(): { available: boolean; turnstileSiteKey: string | null } {
+export function getGoogleSignInAvailability(): {
+  available: boolean;
+  turnstileSiteKey: string | null;
+} {
   return {
     available: isGoogleOAuthConfigured() || readSupabaseAuthConfig() != null,
     turnstileSiteKey: readTurnstileSiteKey(),
@@ -439,7 +468,10 @@ export function beginGoogleSignIn(
   }
   const { state, codeChallenge, nonce, pending } = createGoogleOAuthState(
     sanitizeReturnTo(returnTo),
-    { ageConfirmed: Boolean(options?.ageConfirmed), termsAccepted: Boolean(options?.termsAccepted) },
+    {
+      ageConfirmed: Boolean(options?.ageConfirmed),
+      termsAccepted: Boolean(options?.termsAccepted),
+    },
   );
   return {
     available: true,
@@ -465,12 +497,13 @@ export async function completeGoogleSignIn(
 
   if (pending.provider === "supabase") {
     const email = await exchangeSupabasePkceCode(code, pending.codeVerifier);
-    await assertSignupConsentsForNewAccount(email, {
+    const consents = {
       ageConfirmed: Boolean(pending.ageConfirmed),
       termsAccepted: Boolean(pending.termsAccepted),
-    });
-    await syncDurableUserIdForEmail(email);
-    return { ...createSessionForEmail(email, now), returnTo: pending.returnTo };
+    };
+    await assertSignupConsentsForNewAccount(email, consents);
+    await syncDurableUserIdForEmail(email, consents);
+    return { ...(await createSessionForEmail(email, now)), returnTo: pending.returnTo };
   }
 
   const tokens = await exchangeGoogleAuthorizationCode(code, pending.codeVerifier);
@@ -478,43 +511,79 @@ export async function completeGoogleSignIn(
   const idToken = tokens.id_token;
   if (!idToken) throw new Error("Google token response missing id_token.");
   const claims = await verifyExchangedGoogleIdToken(idToken, pending.nonce);
-  await assertSignupConsentsForNewAccount(claims.email, {
+  const consents = {
     ageConfirmed: Boolean(pending.ageConfirmed),
     termsAccepted: Boolean(pending.termsAccepted),
-  });
-  await syncDurableUserIdForEmail(claims.email);
-  const session = createSessionForEmail(claims.email, now);
+  };
+  await assertSignupConsentsForNewAccount(claims.email, consents);
+  await syncDurableUserIdForEmail(claims.email, consents);
+  const session = await createSessionForEmail(claims.email, now);
   return {
     ...session,
     returnTo: pending.returnTo,
   };
 }
 
-export function getAccountSession(sessionToken: string, now = Date.now()): AccountSession | null {
-  if (!sessionToken.trim()) return null;
-  const fromTicket = verifyAccountSessionTicket(sessionToken, now);
-  if (fromTicket) {
-    if (isAccountDeleted(fromTicket.userId)) return null;
-    saveAccountSession(fromTicket);
-    return fromTicket;
+/**
+ * A signature authenticates claims, not continued access. Never restore revoked, missing,
+ * expired, or orphaned sessions from a ticket. In dev without DB, restart invalidates sessions.
+ */
+export async function getAccountSession(
+  sessionToken: string,
+  now = Date.now(),
+): Promise<AccountSession | null> {
+  if (typeof sessionToken !== "string" || !sessionToken.trim() || sessionToken.length > 4096)
+    return null;
+  try {
+    if (!hasSessionDb() && durableSessionsRequired()) return null;
+    const fromTicket = verifyAccountSessionTicket(sessionToken, now);
+    if (!fromTicket && sessionToken.includes(".")) return null;
+    const rawToken = fromTicket?.token ?? sessionToken;
+    const stored = hasSessionDb()
+      ? await (
+          await import("@/lib/account/session-persistence.server")
+        ).readActiveAccountSession(rawToken, now)
+      : readAccountSession(rawToken, now);
+    if (!stored || isAccountDeleted(stored.userId)) return null;
+    if (
+      fromTicket &&
+      (fromTicket.userId !== stored.userId ||
+        !emailsAreSameAccount(fromTicket.email, stored.email) ||
+        fromTicket.createdAt !== stored.createdAt ||
+        fromTicket.expiresAt !== stored.expiresAt)
+    )
+      return null;
+    return stored;
+  } catch {
+    // No stale local/cookie fallback when the shared session authority is unavailable.
+    return null;
   }
-  const stored = readAccountSession(sessionToken, now);
-  if (stored && isAccountDeleted(stored.userId)) return null;
-  return stored;
 }
 
-export function requireAccountSession(sessionToken: string, now = Date.now()): AccountSession {
-  const session = getAccountSession(sessionToken, now);
+export async function requireAccountSession(
+  sessionToken: string,
+  now = Date.now(),
+): Promise<AccountSession> {
+  const session = await getAccountSession(sessionToken, now);
   if (!session) throw new Error("Authentication required");
   return session;
 }
 
-export function signOutAccount(sessionToken: string): void {
-  const session = getAccountSession(sessionToken);
-  if (session) {
-    deleteAccountSession(session.token);
-    void revokeSessionDurably(session.token);
+export async function signOutAccount(sessionToken: string): Promise<void> {
+  if (typeof sessionToken !== "string" || !sessionToken.trim() || sessionToken.length > 4096)
+    return;
+  // Do not call getAccountSession here: DB failure would look like an invalid session
+  // and a falsely successful logout. Revoke the verified raw token directly.
+  const ticket = verifyAccountSessionTicket(sessionToken);
+  if (!ticket && sessionToken.includes(".")) return;
+  const rawToken = ticket?.token ?? sessionToken;
+  if (hasSessionDb()) {
+    const { revokeAccountSession } = await import("@/lib/account/session-persistence.server");
+    await revokeAccountSession(rawToken);
+  } else if (durableSessionsRequired()) {
+    throw new Error("Could not confirm sign-out. Please try again.");
   }
+  deleteAccountSession(rawToken);
   deleteAccountSession(sessionToken);
 }
 

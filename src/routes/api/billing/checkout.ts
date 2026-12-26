@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/billing/checkout")({
         }
 
         try {
-          const session = requireAccountSessionFromRequest(request);
+          const session = await requireAccountSessionFromRequest(request);
           const consent =
             body &&
             typeof body === "object" &&

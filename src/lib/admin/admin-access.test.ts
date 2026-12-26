@@ -87,6 +87,21 @@ describe("admin guard", () => {
     ).toBe(401);
   });
 
+  it("fails closed even for allowlisted admins when the durable revocation check throws", async () => {
+    expect(
+      await status(
+        assertAdmin(
+          "good",
+          deps("george.m.neacsu@gmail.com", {
+            isSessionRevoked: async () => {
+              throw new Error("db offline");
+            },
+          }),
+        ),
+      ),
+    ).toBe(401);
+  });
+
   it("fails closed when the DB role lookup throws", async () => {
     expect(
       await status(

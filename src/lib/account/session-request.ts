@@ -3,7 +3,7 @@
  * HttpOnly cookie resolution lives in `session-cookies.server.ts` (server handlers).
  */
 export function tryResolveRequestSessionToken(explicit?: string | null): string | null {
-  const fromExplicit = explicit?.trim();
+  const fromExplicit = typeof explicit === "string" ? explicit.trim() : null;
   return fromExplicit || null;
 }
 

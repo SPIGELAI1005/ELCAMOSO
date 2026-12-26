@@ -67,7 +67,7 @@ describe("smile rewards", () => {
     expect(cappedAward(80, 100, false)).toBe(50);
     expect(cappedAward(80, 150, true)).toBe(0);
     expect(cappedAward(51, 0, true)).toBe(77);
-    expect(shareBonusBase(80)).toBe(20);
+    expect(shareBonusBase(80)).toBe(0);
   });
   it("streak + week", () => {
     const days = [

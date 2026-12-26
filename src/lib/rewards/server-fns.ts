@@ -19,7 +19,7 @@ export const getSoundSpinStatusFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     const accountId = session?.userId ?? null;
     if (accountId) {
       const { hydrateUserBillingState } = await import("@/lib/billing/durable-state.server");
@@ -41,7 +41,7 @@ export const claimSoundSpinFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const accountId = resolveAuthenticatedUserId(
+    const accountId = await resolveAuthenticatedUserId(
       tryResolveRequestSessionToken(data.sessionToken),
     );
     const { hydrateUserBillingState, persistEntitlementGrantsForAccount } = await import(
@@ -65,7 +65,7 @@ export const getSoundSpinClaimFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const accountId = resolveAuthenticatedUserId(
+    const accountId = await resolveAuthenticatedUserId(
       tryResolveRequestSessionToken(data.sessionToken),
     );
     return { claim: getClaimForAccount(accountId, data.claimId) };

@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/account/link-device")({
     handlers: {
       POST: async ({ request }) => {
         const token = readAccountSessionToken(request);
-        const session = token ? getAccountSession(token) : null;
+        const session = token ? await getAccountSession(token) : null;
         if (!session) return jsonResponse({ linked: false }, 401);
         const b = (await request.json().catch(() => null)) as { installId?: string } | null;
         try {

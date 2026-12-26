@@ -2,6 +2,13 @@
 import type { JourneyTraceV1 } from "@/lib/journey-trace";
 
 import { fuelFor, type FuelSpec, type FuelUnit } from "./fuels";
+import {
+  isRewardEligibleJourney,
+  JOURNEY_SMILES,
+  SMILES_MIN_DISTANCE_M,
+  SMILES_MIN_DURATION_MS,
+} from "./policy";
+export { SMILES_MIN_DISTANCE_M, SMILES_MIN_DURATION_MS } from "./policy";
 
 /** EUR → currency, rough (for fixed-price fuels only). */
 export const FX_FROM_EUR = { EUR: 1, USD: 1.08, GBP: 0.85, CHF: 0.95, RON: 4.97 } as const;
@@ -119,7 +126,7 @@ export interface SmilesResult {
   raceModeSec: number | null;
   hardShare: number;
   score: number;
-  /** Base points for a real drive kept on this sound (0..ENJOY_MAX). */
+  /** Fixed journey enjoyment score (not redeemable points). */
   enjoyPts: number;
   smilesPerMile: number;
   litres: number;
@@ -151,32 +158,20 @@ export function computeSmiles(input: SmilesInput, settings: SmilesSettings): Smi
     : (lv?.launches ?? 0);
   const sm = input.trace?.summary.smiles ?? lv;
   const dur = Math.max(1, input.durationMs);
-  const raceShare = sm ? Math.min(1, sm.raceModeMs / dur) : 0;
 
-  const launchPts = Math.min(40, launches * 6);
-  const motionPts = Math.min(30, hardShare * 200);
-  // Sounds without a rev counter (music, horses, carriages, spaceships, other
-  // "continuous" profiles) never report rpm, so rpm/race metrics stay 0 for them.
-  // Score those drives from motion instead, so every sound earns smiles alike.
-  const hasRpm = Boolean(sm && (sm.peakRpmFrac ?? 0) > 0);
-  // Some rpm profiles (e.g. high-revving EV hypercars) rarely reach 85 % of redline,
-  // so spirited motion always counts as a floor.
-  const revPts =
-    sm && hasRpm ? Math.max(motionPts, Math.min(30, (sm.nearRedlineMs / 60000) * 30)) : motionPts;
-  const racePts = sm && hasRpm ? raceShare * 30 : Math.max(sm ? raceShare * 30 : 0, motionPts);
-  // Enjoyment: keeping one sound on for a longer, real drive earns a modest base,
-  // even when calm. Grows with moving distance and moving time (diminishing
-  // returns), max ENJOY_MAX. Only counts real movement (> 4 km/h) and distance
-  // that is plausible for that moving time, so idling or GPS jitter earns 0.
+  // Ordinary calm and spirited trips earn the same fixed card score, provided
+  // the motion is plausible. This is not a safety rating or a wallet balance.
   const movingMs =
     lv && lv.movingMs > 0 ? lv.movingMs : samples.length ? (moving / samples.length) * dur : 0;
-  const enjoyPts = enjoymentPoints(km, movingMs);
-  const score = Math.round(Math.min(100, enjoyPts + launchPts + revPts + racePts));
+  const enjoyPts = isRewardEligibleJourney(input.distanceM, input.durationMs, movingMs)
+    ? JOURNEY_SMILES
+    : 0;
+  const score = enjoyPts;
 
   const fuel = fuelFor(input.profileId, input.category);
   const hasFuel = true;
-  const factor = 1 + 0.6 * Math.min(1, hardShare * 2) + 0.1 * raceShare;
-  const amount = km * fuel.perKm * factor;
+  // An illustrative fuel estimate, not a reward for accelerating harder.
+  const amount = km * fuel.perKm;
   const litres = fuel.unit === "L" ? amount : 0;
   const fuelCost = amount * unitPrice(fuel, settings);
   const evKwh = (km * EV_KWH_PER_100KM) / 100;
@@ -223,7 +218,13 @@ function readLife(): Record<string, LifeEntry> {
 export function rememberJourneySmiles(id: string, r: SmilesResult) {
   try {
     const all = readLife();
-    all[id] = { km: r.distanceKm, fuelCost: r.fuelCost, evCost: r.evCost, co2Kg: r.co2Kg, score: r.score };
+    all[id] = {
+      km: r.distanceKm,
+      fuelCost: r.fuelCost,
+      evCost: r.evCost,
+      co2Kg: r.co2Kg,
+      score: r.score,
+    };
     localStorage.setItem(LIFE_KEY, JSON.stringify(all));
   } catch {
     /* ignore */
@@ -299,10 +300,12 @@ function round2(v: number) {
 }
 
 /** Drives shorter than this get no Smiles score ("Too early to tell"). */
-export const SMILES_MIN_DISTANCE_M = 1000;
-export const SMILES_MIN_DURATION_MS = 60_000;
 export function isTooShortDrive(distanceM: number, durationMs: number): boolean {
-  return !(distanceM >= SMILES_MIN_DISTANCE_M && durationMs >= SMILES_MIN_DURATION_MS);
+  return (
+    !Number.isFinite(distanceM) ||
+    !Number.isFinite(durationMs) ||
+    !(distanceM >= SMILES_MIN_DISTANCE_M && durationMs >= SMILES_MIN_DURATION_MS)
+  );
 }
 /** Stable witty-line index (0..2) for a journey id. */
 export function tooShortVariant(seed: string): number {
@@ -311,15 +314,8 @@ export function tooShortVariant(seed: string): number {
   return h % 3;
 }
 
-/** Cap for the calm-drive "enjoyment" base (out of 100). */
-export const ENJOY_MAX = 25;
-/** Fastest plausible average moving speed; distance beyond this is ignored (GPS jitter). */
-const ENJOY_MAX_KMH = 250;
+/** Legacy helper used by tests and prior clients; now fixed, independent of trip length. */
+export const ENJOY_MAX = JOURNEY_SMILES;
 export function enjoymentPoints(km: number, movingMs: number): number {
-  const movingMin = Math.max(0, movingMs) / 60000;
-  if (movingMin < 1 || km < SMILES_MIN_DISTANCE_M / 1000) return 0;
-  const realKm = Math.min(km, (movingMin / 60) * ENJOY_MAX_KMH);
-  const d = 12 * (1 - Math.exp(-realKm / 15));
-  const t = 13 * (1 - Math.exp(-movingMin / 25));
-  return Math.round(Math.min(ENJOY_MAX, d + t));
+  return isRewardEligibleJourney(km * 1000, movingMs, movingMs) ? JOURNEY_SMILES : 0;
 }

@@ -652,6 +652,18 @@ Before considering a feature complete, verify:
 
 ## 12. Open Opportunities / Roadmap
 
+### Owner-approved 2027 maturity roadmap (2026-12-26)
+
+Implement in priority order, with reviewed changes and independently verified releases. Preserve the standard Drive layout at 1× and existing V8/V10, Ge-Squared, horse/carriage, and aircraft sound signatures. Coffee Machine is a separate profile awaiting its reference recording.
+
+1. **P0 — security and reliability.** Durable session revocation and account deletion, input validation and provider budgets for explicitly optional AI, privacy-safe offline cache, fair non-speed-based Smiles rewards, media provenance/access review, migration and quality gates. Preserve earned rewards; never award additional value for dangerous acceleration or speed. No production promotion before migration and account compatibility have been verified.
+2. **P1 — Quick Start and discovery.** Parked device-specific setup (Tesla browser, phone Bluetooth, audition), verify audio/location/motion, precise GPS recovery and one-tap returning-user experience. Keep the existing safety gates and do not silently revive the disabled public Demo page. Simplify discoverability and Garage, recent/favorite profiles, saved setups, contrast and controls; keep advanced settings available while parked.
+3. **P2 — performance and resilience.** Instrument first sound, sensor recovery, long-drive stability and real device memory; optimize versioned on-demand assets/offline caching, durable shared relay/cloud state, and complete native iOS/Android validation. Incremental refactors with audio regression evidence, not a rewrite.
+4. **P3 — differentiation and growth.** Extend existing motion-responsive Sound DNA, adaptive journey, Silent Capture → Replay → Drive Song → Share, curated licensed collections and creator experiments. Measure retention/conversion before changing package economics.
+
+Proposed acceptance targets: first sound within 10 seconds on a supported device, more than 95% successful starts where usable GPS exists, safe recovery from sensor loss, 30-minute stable playback, no regression in owner-protected sound profiles. These are goals, not measured current performance.
+
+
 Shipped on the current app (session spine first):
 
 1. Multi-source sensor fusion (GPS + DeviceMotion + phone relay + optional Tesla Fleet Telemetry). Architecture: `docs/DYNAMIC_DRIVE_ARCHITECTURE.md`, Tesla onboarding: `docs/dynamic-drive/tesla-telemetry.md`.

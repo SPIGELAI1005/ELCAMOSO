@@ -9,14 +9,12 @@ import { useAccount } from "@/lib/account/AccountProvider";
 import { createSeoHeadFromPath } from "@/lib/seo";
 import {
   DAILY_SMILE_CAP,
+  JOURNEY_SMILES,
   FOUNDER_MULTIPLIER,
   INVITE_MAX_MONTHS,
   REFERRAL_BONUS,
-  SHARE_BONUS_RATE,
   LEVEL_UNLOCK_LINES,
   SMILE_LEVELS,
-  STREAK_BONUS,
-  STREAK_DAYS,
 } from "@/lib/smiles/rewards";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +27,7 @@ const LEVEL_LINES: Record<string, string> = {
   Cruiser: "Everyone starts here. Welcome aboard.",
   Smiler: "The corners of your mouth know.",
   Grinner: "Passengers have noticed.",
-  Joyrider: "You take the long way home. On purpose.",
+  Joyrider: "You make ordinary journeys more joyful.",
   Legend: "The road smiles back.",
 };
 
@@ -66,15 +64,20 @@ function CrewPage() {
   const refLink =
     isAuthenticated && status.refCode ? `https://www.elcamoso.com/?ref=${status.refCode}` : null;
   const earn: [string, string][] = [
-    ["Drive", "Every Smiles card pays out its smiles."],
-    ["Share", `+${Math.round(SHARE_BONUS_RATE * 100)}% on top, once a day.`],
-    [`${STREAK_DAYS}-day streak`, `+${STREAK_BONUS}. Drive daily, grin weekly.`],
+    [
+      "Drive",
+      `Up to ${JOURNEY_SMILES} Smiles for the first eligible completed journey of the day. Speed, duration and distance never increase the award.`,
+    ],
+    ["Share", "Share a memory while parked. No points are awarded for sharing."],
     [
       "Bring a friend",
-      `They get 1 month Drive+ free, you earn up to ${INVITE_MAX_MONTHS} months. Plus +${REFERRAL_BONUS} smiles.`,
+      `They get 1 month Drive+ free, you earn up to ${INVITE_MAX_MONTHS} months and up to ${REFERRAL_BONUS} Smiles per qualifying friend, within the daily cap.`,
     ],
-    ["Daily cap", `${DAILY_SMILE_CAP} a day. Leave some joy for tomorrow.`],
-    ["Founders", `${FOUNDER_MULTIPLIER}x on everything.`],
+    [
+      "Daily cap",
+      `Up to ${DAILY_SMILE_CAP} total a day. There is no reason to drive more for points.`,
+    ],
+    ["Founders", `${FOUNDER_MULTIPLIER}x on eligible awards, up to the daily cap.`],
   ];
 
   return (
@@ -93,7 +96,8 @@ function CrewPage() {
             <span className="mt-2 block text-foreground">Collect the smiles.</span>
           </h1>
           <p className="mt-6 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-            Every good drive earns Smiles. Stack them, level up, and spend them in the Smile Shop.
+            Enjoy the journeys you already make. Earn Smiles without changing your route, speed or
+            driving style, and spend them in the Smile Shop.
           </p>
         </header>
 
@@ -152,10 +156,10 @@ function CrewPage() {
           <SmileLeaderboard />
         </Section>
 
-        <Section id="challenge" eyebrow="Monthly challenge" title="Something's revving">
+        <Section id="challenge" eyebrow="Monthly challenge" title="Creative sound journeys">
           <div className="rounded-3xl border border-[#e53935]/40 bg-[radial-gradient(ellipse_at_0%_0%,rgba(229,57,53,0.22),transparent_60%)] p-5">
-            <div className="text-foreground">Most smiles in V10 Race mode</div>
-            <div className="text-xs">Top 10 win a month of Drive+. Starts soon.</div>
+            <div className="text-foreground">A new creative challenge is in development</div>
+            <div className="text-xs">No competition based on driving speed or intensity.</div>
           </div>
         </Section>
 
@@ -168,8 +172,9 @@ function CrewPage() {
             <>
               <p>
                 {"Bring a friend: they get 1 month Drive+ free, you earn up to 6 months."} Unlocks
-                once they confirm their email and finish a real drive. Plus +{REFERRAL_BONUS} smiles
-                for you, always.
+                once they confirm their email and submit an eligible journey summary. Up to{" "}
+                {REFERRAL_BONUS} Smiles for each of your first {INVITE_MAX_MONTHS} qualifying
+                friends, within the daily cap.
               </p>
               <p className="text-[#e53935]" data-testid="invite-months">
                 {status.inviteMonths} of {INVITE_MAX_MONTHS} free months earned

@@ -49,6 +49,10 @@ import { TeslaRoadTestHud } from "@/components/TeslaRoadTestHud";
 import { isDriveDebugModeActive } from "@/lib/diagnostics/debug-mode";
 import type { MotionPipelineMetrics } from "@/lib/motion/pipeline-metrics";
 import { formatSpeed, t, type Locale } from "@/lib/i18n";
+import { aiCopyFor } from "@/lib/cloud/ai-copy";
+import { coarseCoachInput } from "@/lib/cloud/ai-contract";
+import { coachCopy } from "@/lib/cloud/store";
+import type { TraceAggregates } from "@/lib/drive/traces";
 import { driveCoachFn } from "@/lib/cloud/server-fns";
 import { getProfile, type SoundProfile } from "@/lib/sound/profiles";
 import { PostDriveExperience } from "@/components/journey/PostDriveExperience";
@@ -176,6 +180,7 @@ function DriveScreen() {
   const [relaySessionId, setRelaySessionId] = useState<string | null>(null);
   const [showTeslaUpgrade, setShowTeslaUpgrade] = useState(false);
   const { settings, update, loaded, loadReport } = useSettings();
+  const aiCopy = aiCopyFor(settings.language);
   const { isAdmin, isLoading: accountLoading } = useAccount();
   const playableId = resolveVisibleProfileId(settings.profileId, isAdmin);
   const profile = getProfile(playableId);
@@ -191,7 +196,8 @@ function DriveScreen() {
     if (
       status === "driving" &&
       driveDisplaySize >= 1.5 &&
-      window.matchMedia("(max-width: 39.99rem), (orientation: landscape) and (max-height: 48rem)").matches
+      window.matchMedia("(max-width: 39.99rem), (orientation: landscape) and (max-height: 48rem)")
+        .matches
     ) {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
@@ -207,6 +213,10 @@ function DriveScreen() {
   const [showIntense, setShowIntense] = useState(false);
   const [showCapturePermission, setShowCapturePermission] = useState(false);
   const [coach, setCoach] = useState<string | null>(null);
+  const [coachAggregates, setCoachAggregates] = useState<TraceAggregates | null>(null);
+  const [coachBusy, setCoachBusy] = useState(false);
+  const [coachSource, setCoachSource] = useState<"local" | "ai" | "fallback">("local");
+  const coachGeneration = useRef(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [postDriveJourneyId, setPostDriveJourneyId] = useState<string | null>(null);
   const [smilesJourney, setSmilesJourney] = useState<JourneySummary | null>(null);
@@ -267,7 +277,16 @@ function DriveScreen() {
       }
     }
     if (apply) update({ profileId: sharedSound });
-  }, [loaded, settings.profileId, sharedSound, update, lockedFallbackId, sharedAccess, isAdmin, accountLoading]);
+  }, [
+    loaded,
+    settings.profileId,
+    sharedSound,
+    update,
+    lockedFallbackId,
+    sharedAccess,
+    isAdmin,
+    accountLoading,
+  ]);
 
   useEffect(() => {
     if (!activateTrial) return;
@@ -320,6 +339,11 @@ function DriveScreen() {
       : null;
 
   const handleStart = () => {
+    ++coachGeneration.current;
+    setCoachAggregates(null);
+    setCoach(null);
+    setCoachBusy(false);
+    setCoachSource("local");
     if (!settings.safetyAcknowledged) {
       setShowSafety(true);
       return;
@@ -389,9 +413,31 @@ function DriveScreen() {
       window.setTimeout(() => setSmilesJourney(finished), 600);
     }
     if (aggregates && shouldPlayLiveAudio(before.driveOutputMode ?? "live")) {
-      void driveCoachFn({ data: { aggregates } }).then((result) => {
-        setCoach(`${result.summary} ${result.suggestion}`);
+      const result = coachCopy(aggregates);
+      ++coachGeneration.current;
+      setCoachAggregates(aggregates);
+      setCoach(`${result.summary} ${result.suggestion}`);
+      setCoachSource("local");
+      setCoachBusy(false);
+    }
+  };
+
+  // Explicit, one-use opt-in only after the drive. The automatic summary stays on-device.
+  const refineCoach = async () => {
+    if (!coachAggregates || coachBusy || status !== "idle" || sessionSnap.safetyMode) return;
+    const generation = coachGeneration.current;
+    setCoachBusy(true);
+    try {
+      const result = await driveCoachFn({
+        data: { aggregates: coarseCoachInput(coachAggregates), allowCloudAi: true },
       });
+      if (generation !== coachGeneration.current) return;
+      if (result.suggestion) setCoach(`${coachCopy(coachAggregates).summary} ${result.suggestion}`);
+      setCoachSource(result.source === "ai" ? "ai" : "fallback");
+    } catch {
+      if (generation === coachGeneration.current) setCoachSource("fallback");
+    } finally {
+      if (generation === coachGeneration.current) setCoachBusy(false);
     }
   };
 
@@ -608,7 +654,8 @@ function DriveScreen() {
                     data-testid="shared-sound-locked"
                     className="mt-2 text-[10px] tracking-[0.22em] text-muted-foreground uppercase"
                   >
-                    {SOUND_PACKAGE_LABEL[packageForProfile(displayed.id)]} sound · playing free V10 until you upgrade
+                    {SOUND_PACKAGE_LABEL[packageForProfile(displayed.id)]} sound · playing free V10
+                    until you upgrade
                   </p>
                 ) : null}
                 <p className="mt-3 text-sm text-muted-foreground">
@@ -628,7 +675,9 @@ function DriveScreen() {
                 waveResponse={profile.voice.waveResponse}
                 revealFace
                 lines={
-                  settings.driveOutputMode === "capture" ? ["Silent", "Capture"] : ["Start", "Drive"]
+                  settings.driveOutputMode === "capture"
+                    ? ["Silent", "Capture"]
+                    : ["Start", "Drive"]
                 }
                 onStart={() => void handleStart()}
               />
@@ -645,7 +694,27 @@ function DriveScreen() {
                 onChange={(driveOutputMode) => update({ driveOutputMode })}
               />
             </div>
-            {coach ? <p className="max-w-sm text-sm text-muted-foreground">{coach}</p> : null}
+            {coach && !safetyMode && status === "idle" ? (
+              <div className="max-w-sm text-sm text-muted-foreground">
+                <p>{coach}</p>
+                <p className="mt-2 text-xs">
+                  {coachSource === "ai"
+                    ? aiCopy.coachAi
+                    : coachSource === "fallback"
+                      ? aiCopy.coachFallback
+                      : aiCopy.coachLocal}
+                </p>
+                <p className="mt-2 text-xs">{aiCopy.coachHelp}</p>
+                <button
+                  type="button"
+                  disabled={coachBusy}
+                  onClick={() => void refineCoach()}
+                  className="mt-3 min-h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.16em] uppercase disabled:opacity-40"
+                >
+                  {coachBusy ? aiCopy.refining : aiCopy.refine}
+                </button>
+              </div>
+            ) : null}
             {!safetyMode ? (
               <Link
                 to="/replay"

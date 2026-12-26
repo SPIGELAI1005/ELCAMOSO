@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import type { SmilesCardInput } from "@/lib/smiles/cards";
+import { validateCardInput } from "./cards-input";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -9,7 +9,7 @@ async function currentUserId(): Promise<string | null> {
   const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
   const token = tryResolveRequestSessionToken(null);
   if (!token) return null;
-  const session = getAccountSession(token);
+  const session = await getAccountSession(token);
   if (!session) return null;
   return resolveSessionUserId(session);
 }
@@ -39,36 +39,30 @@ export const listSmilesCardsFn = createServerFn({ method: "POST" }).handler(asyn
 });
 
 export const saveSmilesCardFn = createServerFn({ method: "POST" })
-  .inputValidator((data: SmilesCardInput & { durationMs?: number | undefined }) => {
-    if (typeof data.journeyId !== "string" || data.journeyId.length > 120)
-      throw new Error("Bad card");
-    if (typeof data.profileId !== "string" || data.profileId.length > 80)
-      throw new Error("Bad card");
-    if (JSON.stringify(data.result ?? {}).length > 8000) throw new Error("Bad card");
-    return {
-      journeyId: data.journeyId,
-      profileId: data.profileId,
-      profileName: String(data.profileName).slice(0, 80),
-      score: Math.max(0, Math.min(100, Number(data.score) || 0)),
-      distanceKm: Math.max(0, Number(data.distanceKm) || 0),
-      result: data.result,
-      durationMs: data.durationMs == null ? undefined : Math.max(0, Number(data.durationMs) || 0),
-    };
-  })
+  .inputValidator(validateCardInput)
   .handler(async ({ data }) => {
     const { hasCardsDb, saveCard } = await import("./cards.server");
     const userId = await currentUserId();
     if (!userId || !hasCardsDb()) return { cloud: false, smiles: null };
-    const { durationMs, ...cardData } = data;
+    const { consumeSmileWrite } = await import("./write-limit.server");
+    if (!(await consumeSmileWrite(userId, "card"))) return { cloud: false, smiles: null };
+    const { durationMs, movingMs, completedAt, ...cardData } = data;
     await saveCard(userId, cardData);
     const { awardCard } = await import("./rewards.server");
+    // The leaderboard uses a built-in catalog label, never user-entered names.
+    const { SOUND_PROFILES } = await import("@/lib/sound/profiles");
+    const { isAdminOnlyProfile } = await import("@/lib/sound/admin-only-profiles");
+    const sound = isAdminOnlyProfile(data.profileId)
+      ? "Private sound"
+      : (SOUND_PROFILES.find((p) => p.id === data.profileId)?.name ?? "Custom sound");
     const smiles = await awardCard(userId, {
       journeyId: data.journeyId,
-      score: data.score,
       distanceKm: data.distanceKm,
-      sound: data.profileName,
+      sound,
       country: await requestCountry(),
       durationMs,
+      movingMs,
+      completedAt,
     });
     return { cloud: true, smiles };
   });

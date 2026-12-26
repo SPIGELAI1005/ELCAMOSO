@@ -8,7 +8,7 @@ export const getAccountSessionFn = createServerFn({ method: "POST" })
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
     if (!token) return { authenticated: false as const, isAdmin: false as const };
-    const session = getAccountSession(token);
+    const session = await getAccountSession(token);
     if (!session) return { authenticated: false as const, isAdmin: false as const };
     const userId = await resolveSessionUserId(session);
     let isAdmin = false;
@@ -107,8 +107,10 @@ export const signOutAccountFn = createServerFn({ method: "POST" })
     const { signOutAccount } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken, clearAccountSessionCookie } =
       await import("@/lib/account/session-cookies.server");
-    const token = tryResolveRequestSessionToken(data.sessionToken);
-    if (token) signOutAccount(token);
+    // The device's HttpOnly cookie takes priority over an optional legacy bearer.
+    const token =
+      tryResolveRequestSessionToken() ?? tryResolveRequestSessionToken(data.sessionToken);
+    if (token) await signOutAccount(token);
     clearAccountSessionCookie();
     return { ok: true as const };
   });
@@ -159,7 +161,7 @@ export const exportAccountDataFn = createServerFn({ method: "POST" }).handler(as
   const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
   const { exportAccountData } = await import("@/lib/account/delete-account.server");
   const token = tryResolveRequestSessionToken();
-  const session = token ? getAccountSession(token) : null;
+  const session = token ? await getAccountSession(token) : null;
   if (!token || !session) throw new Error("Sign in to export your data.");
   const userId = await resolveSessionUserId(session);
   return exportAccountData({ userId, email: session.email });
@@ -176,10 +178,10 @@ export const deleteAccountDataFn = createServerFn({ method: "POST" })
       await import("@/lib/account/session-cookies.server");
     const { deleteAccountData } = await import("@/lib/account/delete-account.server");
     const token = tryResolveRequestSessionToken();
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!token || !session) throw new Error("Sign in to delete your data.");
     const userId = await resolveSessionUserId(session);
-    const result = await deleteAccountData({ userId, sessionToken: token });
+    const result = await deleteAccountData({ userId, sessionEmail: session.email });
     if (result.ok) clearAccountSessionCookie();
     return result;
   });

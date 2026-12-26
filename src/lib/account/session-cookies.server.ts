@@ -25,7 +25,7 @@ export function currentRequestHost(): string | null {
 }
 
 export function tryResolveRequestSessionToken(explicit?: string | null): string | null {
-  const fromExplicit = explicit?.trim();
+  const fromExplicit = typeof explicit === "string" ? explicit.trim() : null;
   if (fromExplicit) return fromExplicit;
   try {
     const fromCookie = getCookie(ACCOUNT_SESSION_COOKIE_NAME)?.trim();

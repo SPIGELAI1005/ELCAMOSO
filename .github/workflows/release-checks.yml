@@ -1,0 +1,68 @@
+name: Release checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Migration contract and asset safety
+        run: |
+          node --test scripts/migration-gate.test.mjs scripts/public-audio-governance.test.mjs scripts/sw-privacy.test.mjs
+          node scripts/check-public-audio.mjs
+      - name: TypeScript and lint regression gate
+        run: node scripts/check-quality.mjs
+      - name: Unit and integration tests
+        run: npm test
+      - name: Production-mode application build (without live credentials)
+        run: npm run build
+        env:
+          VERCEL_ENV: preview
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Public-route and cockpit regression
+        run: |
+          npm run test:e2e -- e2e/landing.spec.ts e2e/routes-smoke.spec.ts e2e/drive-gps-help.spec.ts e2e/drive-display-size.spec.ts e2e/smiles-modal.spec.ts
+        env:
+          E2E_BROWSER_CHANNEL: chromium
+          E2E_REUSE: "0"
+      - name: Test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

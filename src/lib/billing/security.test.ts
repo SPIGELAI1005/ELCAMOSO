@@ -143,7 +143,7 @@ describe("account session token storage", () => {
     resetAccountAuthStoreForTests();
   });
 
-  it("resolves sessions by bearer token after hashed storage", () => {
+  it("resolves sessions by bearer token after hashed storage", async () => {
     saveAccountSession({
       token: "visible-session-token",
       userId: USER_A,
@@ -151,8 +151,8 @@ describe("account session token storage", () => {
       expiresAt: Date.now() + 60_000,
       createdAt: Date.now(),
     });
-    expect(getAccountSession("visible-session-token")?.userId).toBe(USER_A);
-    expect(getAccountSession("wrong-token")).toBeNull();
+    expect((await getAccountSession("visible-session-token"))?.userId).toBe(USER_A);
+    expect(await getAccountSession("wrong-token")).toBeNull();
   });
 });
 

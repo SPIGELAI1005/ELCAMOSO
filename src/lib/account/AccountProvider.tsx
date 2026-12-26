@@ -170,11 +170,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [refresh, session, update]);
 
   const signOut = useCallback(async () => {
-    try {
-      await signOutAccountFn({ data: {} });
-    } catch {
-      // Local sign-out still clears client state.
-    }
+    // A shared car is not signed out until the server confirms durable revocation.
+    // Leave the account visible after a network failure so the user can retry.
+    await signOutAccountFn({ data: {} });
     clearPersistedAccountSession();
     setSession(null);
     setIsAdmin(false);

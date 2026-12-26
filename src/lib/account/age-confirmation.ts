@@ -16,8 +16,9 @@ export function isTermsAccepted(value: unknown): boolean {
 }
 
 export async function accountExistsForEmail(email: string): Promise<boolean> {
-  if (resolveUserIdForEmail(email)) return true;
-  if (!process.env["DATABASE_URL"]) return false;
+  // The durable account is authoritative in production. A stale local alias after
+  // account deletion must not exempt a brand-new signup from consent.
+  if (!process.env["DATABASE_URL"]) return Boolean(resolveUserIdForEmail(email));
   try {
     const existing = await resolveDurableUserIdForEmail(email);
     return Boolean(existing);

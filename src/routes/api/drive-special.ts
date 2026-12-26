@@ -14,7 +14,7 @@ const jsonResponse = (body: unknown) =>
 async function handle(request: Request, claimedSeconds: number) {
   const now = Date.now();
   const token = readAccountSessionToken(request);
-  const session = token ? getAccountSession(token, now) : null;
+  const session = token ? await getAccountSession(token, now) : null;
   if (!session) return jsonResponse({ mode: "signed_out" });
   try {
     const user = await resolveEntitlementUser({ sessionToken: token, now });

@@ -14,7 +14,7 @@ export const getFounderSoundPicksFn = createServerFn({ method: "GET" }).handler(
   const { getAccountSession } = await import("@/lib/account/auth-service");
   const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
   const token = tryResolveRequestSessionToken();
-  const session = token ? getAccountSession(token) : null;
+  const session = token ? await getAccountSession(token) : null;
   if (!session) throw new Error("Sign in first");
   const { founderPicksSnapshot } = await import("@/lib/founders/sound-picks.server");
   return founderPicksSnapshot(session.userId);
@@ -27,7 +27,7 @@ export const saveFounderSoundPicksFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in first");
     const { loadFounderRecord } = await import("@/lib/founders/founders.server");
     const rec = await loadFounderRecord(session.userId);
@@ -49,7 +49,7 @@ export const confirmFounderSoundPicksFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in first");
     const { loadFounderRecord } = await import("@/lib/founders/founders.server");
     const rec = await loadFounderRecord(session.userId);
@@ -74,7 +74,7 @@ export const setTestCrewOptInFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in first");
     const { setTestCrewOptIn } = await import("@/lib/founders/founders.server");
     const rec = await setTestCrewOptIn(session.userId, Boolean(data.optIn));

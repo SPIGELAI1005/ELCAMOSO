@@ -4,7 +4,7 @@ export const getBlackFridayWelcomeFn = createServerFn({ method: "GET" }).handler
   const { getAccountSession } = await import("@/lib/account/auth-service");
   const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
   const token = tryResolveRequestSessionToken();
-  const session = token ? getAccountSession(token) : null;
+  const session = token ? await getAccountSession(token) : null;
   if (!session) return { seen: true };
   const { hasSeenBlackFridayWelcomeServer } =
     await import("@/lib/drive-special-cap/bf-welcome.server");
@@ -17,7 +17,7 @@ export const markBlackFridayWelcomeSeenFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in first");
     const { markBlackFridayWelcomeSeenServer } =
       await import("@/lib/drive-special-cap/bf-welcome.server");

@@ -12,7 +12,7 @@ const jsonResponse = (body: unknown) =>
 
 async function handle(request: Request, claimedSeconds: number) {
   const token = readAccountSessionToken(request);
-  const signedIn = Boolean(token && getAccountSession(token));
+  const signedIn = Boolean(token && (await getAccountSession(token)));
   try {
     const result = await recordGuestHeartbeat({
       ip: clientIpFromRequest(request),

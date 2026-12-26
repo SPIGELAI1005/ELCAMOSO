@@ -25,7 +25,7 @@ export const createTeslaUpgradeTokenFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     const created = createTeslaUpgradeToken({
       userId: session?.userId ?? null,
       clientDriveSessionId: data.clientDriveSessionId,
@@ -73,7 +73,7 @@ export const beginTeslaUpgradeCheckoutFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in required");
 
     bindUserToTeslaUpgradeToken(data.token, session.userId);
