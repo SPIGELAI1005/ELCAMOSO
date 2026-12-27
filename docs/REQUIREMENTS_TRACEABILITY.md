@@ -141,3 +141,11 @@ production-complete release yet. The hard blockers are:
 4. Rerun live route, sitemap, OG, WebSocket, mobile, and physical Tesla acceptance.
 5. Complete emit-point wiring for the remaining consent-gated product analytics.
 6. Decide whether Drive Reel remains a highlight marker or becomes a rendered/exportable product.
+
+## 2026-12-27 P1 parked discovery candidate
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Four primary destinations, stable URLs, secondary routes retained | BrandNav / PrimaryBottomNav / Discover | e2e/discovery.spec.ts, landing smoke |
+| Local bounded actual listening history and reset, no location or cloud | RecentSoundsBridge / discovery / device reset | discovery.test.ts, e2e/discovery.spec.ts |
+| Visible/entitled collections and parked-only interactions | Discover / Garage / DrivingInteractionGate | discovery.test.ts, browser discovery and display checks |

@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandNav } from "@/components/BrandNav";
+import { RecentSoundsBridge } from "@/components/RecentSoundsBridge";
 import { PrimaryBottomNav } from "@/components/PrimaryBottomNav";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { deliverPendingDrive, refreshBroadcast } from "@/lib/inbox/inbox";
@@ -169,8 +170,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const onRumoso =
-    pathname === "/rumoso" || pathname.startsWith("/rumoso/") || pathname === "/run";
+  const onRumoso = pathname === "/rumoso" || pathname.startsWith("/rumoso/") || pathname === "/run";
   const showMiniPlayer = pathname !== "/" && !onRumoso;
   const [hydrated, setHydrated] = useState(false);
 
@@ -200,6 +200,7 @@ function RootComponent() {
             <DynamicDriveTrialBridge />
             <VehicleTelemetryBridge />
             <TelemetryBridge />
+            <RecentSoundsBridge />
             {onRumoso ? null : <BrandNav />}
             <AppChrome showMiniPlayer={showMiniPlayer} standalone={onRumoso} />
             <CookieConsent />
@@ -211,7 +212,13 @@ function RootComponent() {
   );
 }
 
-function AppChrome({ showMiniPlayer, standalone = false }: { showMiniPlayer: boolean; standalone?: boolean }) {
+function AppChrome({
+  showMiniPlayer,
+  standalone = false,
+}: {
+  showMiniPlayer: boolean;
+  standalone?: boolean;
+}) {
   useEffect(() => {
     // Deliver a drive left unfinished when the tab was closed (drive route handles its own pop-up).
     if (!window.location.pathname.startsWith("/drive")) void deliverPendingDrive();
@@ -222,9 +229,10 @@ function AppChrome({ showMiniPlayer, standalone = false }: { showMiniPlayer: boo
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const onDrive = pathname === "/drive" || pathname.startsWith("/drive/");
   const hideTop = safetyMode && onDrive;
-  const padTop = standalone || hideTop
-    ? "pt-[env(safe-area-inset-top,0px)]"
-    : "pt-[calc(3.85rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.4rem+env(safe-area-inset-top,0px))]";
+  const padTop =
+    standalone || hideTop
+      ? "pt-[env(safe-area-inset-top,0px)]"
+      : "pt-[calc(3.85rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.4rem+env(safe-area-inset-top,0px))]";
   const padBottom =
     standalone || (safetyMode && onDrive)
       ? "pb-[env(safe-area-inset-bottom,0px)]"

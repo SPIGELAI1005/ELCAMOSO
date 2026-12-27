@@ -1,3 +1,7 @@
+import { DrivingInteractionGate } from "@/components/DrivingInteractionGate";
+import { useRecentSounds } from "@/lib/sound/useRecentSounds";
+import { discoveryProfiles } from "@/lib/sound/discovery";
+import { useFeatureAccess } from "@/lib/entitlements/selectors";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -21,7 +25,11 @@ import {
 } from "@/lib/studio";
 
 export const Route = createFileRoute("/garage")({
-  component: Garage,
+  component: () => (
+    <DrivingInteractionGate surface="garage">
+      <Garage />
+    </DrivingInteractionGate>
+  ),
   head: () => createSeoHeadFromPath("/garage"),
 });
 
@@ -29,6 +37,8 @@ function Garage() {
   const navigate = useNavigate();
   const { settings, update } = useSettings();
   const { isAdmin } = useAccount();
+  const access = useFeatureAccess();
+  const recent = useRecentSounds();
   const reducedMotion = useReducedMotion();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
@@ -45,12 +55,26 @@ function Garage() {
 
   const customs = settings.customSounds;
   const families = groupTakes(customs);
-  const favourites = settings.favourites
-    .map((id) => getProfile(id))
-    .filter((p) => p && settings.favourites.includes(p.id));
-  const recentlyUsed = deriveRecentlyUsed(settings);
+  const visible = visibleProfileList(allProfiles(), isAdmin);
+  const favourites = discoveryProfiles(
+    "favorites",
+    visible,
+    settings.favourites,
+    recent,
+    access.canDriveWithProfile,
+  );
+  const recentlyUsed = discoveryProfiles(
+    "recent",
+    visible,
+    settings.favourites,
+    recent,
+    access.canDriveWithProfile,
+  );
 
-  const select = (id: string) => update({ profileId: id });
+  const select = (id: string) => {
+    if (visible.some((p) => p.id === id) && access.canDriveWithProfile(id))
+      update({ profileId: id });
+  };
 
   const remove = (id: string) => {
     const next = customs.filter((c) => c.id !== id);
@@ -140,7 +164,7 @@ function Garage() {
       }),
     });
 
-  const active = getProfile(settings.profileId);
+  const active = visible.find((p) => p.id === settings.profileId) ?? getProfile("racing-v10");
 
   return (
     <main className="min-h-screen">
@@ -262,7 +286,9 @@ function Garage() {
                 <div className="mt-4 flex flex-wrap gap-3">
                   {settings.experienceFavourites.map((id) => {
                     const saved = settings.savedFusionPresets.find((s) => s.id === id);
-                    const profile = visibleProfileList(allProfiles(), isAdmin).find((p) => p.id === id);
+                    const profile = visibleProfileList(allProfiles(), isAdmin).find(
+                      (p) => p.id === id,
+                    );
                     const label = saved?.name ?? profile?.name ?? id;
                     const profileId = saved?.id ?? (profile ? id : null);
                     return (
@@ -472,6 +498,7 @@ function Garage() {
                     <button
                       key={p.id}
                       onClick={() => select(p.id)}
+                      disabled={!access.canDriveWithProfile(p.id)}
                       className={`h-11 rounded-full border px-6 text-[11px] tracking-[0.16em] uppercase ${
                         settings.profileId === p.id
                           ? "border-foreground bg-foreground text-background"
@@ -479,6 +506,7 @@ function Garage() {
                       }`}
                     >
                       {p.name}
+                      {!access.canDriveWithProfile(p.id) ? " · Locked" : ""}
                     </button>
                   ))}
                 </div>
@@ -487,7 +515,7 @@ function Garage() {
 
             <section className="mt-16">
               <h2 className="text-[11px] tracking-[0.34em] text-muted-foreground uppercase">
-                Recently Used
+                Recently Played
               </h2>
               {recentlyUsed.length === 0 ? (
                 <p className="mt-6 text-sm text-muted-foreground">No recent sounds yet.</p>
@@ -497,6 +525,7 @@ function Garage() {
                     <button
                       key={p.id}
                       onClick={() => select(p.id)}
+                      disabled={!access.canDriveWithProfile(p.id)}
                       className={`h-11 rounded-full border px-6 text-[11px] tracking-[0.16em] uppercase ${
                         settings.profileId === p.id
                           ? "border-foreground bg-foreground text-background"
@@ -504,6 +533,7 @@ function Garage() {
                       }`}
                     >
                       {p.name}
+                      {!access.canDriveWithProfile(p.id) ? " · Locked" : ""}
                     </button>
                   ))}
                 </div>
@@ -776,41 +806,6 @@ function groupTakes(sounds: CustomSound[]) {
     id,
     takes: takes.sort((a, b) => a.createdAt - b.createdAt),
   }));
-}
-
-/** Last drive profile, then Studio customs by recency, then favourites. */
-function deriveRecentlyUsed(settings: ReturnType<typeof useSettings>["settings"]) {
-  if (!settings.lastDriveAt && !settings.customSounds.length && !settings.favourites.length) {
-    return [];
-  }
-
-  const seen = new Set<string>();
-  const out: ReturnType<typeof getProfile>[] = [];
-
-  const push = (id: string) => {
-    if (!id || seen.has(id)) return;
-    const profile = getProfile(id);
-    if (!profile) return;
-    seen.add(id);
-    out.push(profile);
-  };
-
-  if (settings.lastDriveAt) push(settings.profileId);
-
-  const customsByRecency = [...settings.customSounds].sort((a, b) => b.createdAt - a.createdAt);
-  for (const sound of customsByRecency) {
-    push(sound.id);
-    if (out.length >= 8) break;
-  }
-
-  if (out.length < 8) {
-    for (const id of settings.favourites) {
-      push(id);
-      if (out.length >= 8) break;
-    }
-  }
-
-  return out;
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {

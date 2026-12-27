@@ -211,6 +211,12 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P1 navigation and discovery (candidate, not production)
+
+- Four primary destinations replace overlapping Sounds and Explore shortcuts outside Drive. Discover keeps /sounds, links to experience families and Studio, and prioritizes search, curated collections and direct favorite/preview actions. More keeps secondary routes, existing footer/legal/account links remain.
+- Device-local listening history stores at most 12 profile IDs after a running audition or audible Drive; excludes silent capture and passive selection, includes clear-history and full reset. Garage uses actual history, not guessed current selection, favorites or custom creation dates. Admin-only and unknown IDs are filtered; recommended profiles require current drive access.
+- Preserve all sound assets/engine code, existing Drive cockpit and resizing, pricing, permissions and access. Discover/Garage hide complex content at driving safety speed. Saved cabin setups remain a follow-up before P2. Browser validation also uncovered existing guest premium preview fallback (GT V8 selection is clamped to Racing V10 by EntitlementEnforcer); retain access gates and resolve bounded parked preview separately before P2.
+
 ### 2026-12-27 — P1 Quick Start (candidate, not production)
 
 - First Start Drive and legacy `/onboarding` lead to the same parked Quick Start: Tesla browser, other EV via phone Bluetooth, or immediate short engine sample without GPS. Returning drivers keep the existing cockpit, selected profile (including landing Start during promotions), display preferences and Start behavior; existing help button and GPS error expose setup again.

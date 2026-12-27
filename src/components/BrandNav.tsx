@@ -42,36 +42,33 @@ type NavLinkItem = NavLeaf & { kind: "link" };
 type NavEntry = NavLinkItem | NavGroup;
 
 /** Desktop + mobile primary navigation (groups render as dropdown / accordion). */
-const NAV_ENTRIES: NavEntry[] = [
-  { kind: "link", to: "/", key: "nav.home" },
+const PRIMARY_ENTRIES: NavLinkItem[] = [
   { kind: "link", to: "/drive", key: "nav.drive", accent: true },
-  // Sounds profile picker is rendered separately (HeaderSoundsMenu) in red.
-  {
-    kind: "group",
-    id: "explore",
-    key: "nav.explore",
-    items: [
-      { to: "/explore", key: "nav.explore" },
-      ...(DEMO_PAGE_ENABLED ? [{ to: "/demo", key: "nav.demo" }] : []),
-    ],
-  },
-  { kind: "link", to: "/pricing", key: "nav.pricing" },
-  {
-    kind: "group",
-    id: "about",
-    key: "nav.about",
-    accent: true,
-    items: [
-      { to: "/story", key: "nav.story" },
-      { to: "/science", key: "nav.science" },
-      { to: "/crew", key: "nav.crew" },
-      { to: "/news", key: "nav.news" },
-    ],
-  },
+  { kind: "link", to: "/sounds", key: "nav.discover" },
+  { kind: "link", to: "/garage", key: "nav.myGarage" },
   { kind: "link", to: "/settings", key: "nav.settings" },
 ];
-
-const DESKTOP_ENTRIES = NAV_ENTRIES.filter((entry) => !(entry.kind === "link" && entry.to === "/"));
+const MORE: NavGroup = {
+  kind: "group",
+  id: "more",
+  key: "nav.more",
+  items: [
+    { to: "/explore", key: "nav.explore" },
+    { to: "/studio", key: "nav.studio" },
+    ...(DEMO_PAGE_ENABLED ? [{ to: "/demo", key: "nav.demo" }] : []),
+    { to: "/pricing", key: "nav.pricing" },
+    { to: "/story", key: "nav.story" },
+    { to: "/science", key: "nav.science" },
+    { to: "/crew", key: "nav.crew" },
+    { to: "/news", key: "nav.news" },
+  ],
+};
+const NAV_ENTRIES: NavEntry[] = [
+  { kind: "link", to: "/", key: "nav.home" },
+  ...PRIMARY_ENTRIES,
+  MORE,
+];
+const DESKTOP_ENTRIES: NavEntry[] = [...PRIMARY_ENTRIES, MORE];
 
 function isNavLinkActive(pathname: string, to: string) {
   if (to === "/") return pathname === "/";
@@ -125,7 +122,7 @@ function DesktopNavGroup({
       <div
         id={`nav-submenu-${group.id}`}
         role="menu"
-        className="absolute top-full left-0 z-[60] mt-1 min-w-[11.5rem] border border-border/70 bg-background/95 p-1.5 tracking-[0.14em] uppercase shadow-lg backdrop-blur-md"
+        className="absolute top-full right-0 z-[60] mt-1 min-w-[11.5rem] border border-border/70 bg-background/95 p-1.5 tracking-[0.14em] uppercase shadow-lg backdrop-blur-md"
       >
         {group.items.map((item) => {
           const active = isNavLinkActive(pathname, item.to);
@@ -255,9 +252,15 @@ export function BrandNav() {
         </div>
 
         {/* Centered Sounds shortcut (mobile + desktop). */}
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 flex -translate-x-1/2 items-center">
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 flex -translate-x-1/2 items-center lg:hidden">
           <div className="pointer-events-auto">
-            <HeaderSoundsMenu language={settings.language} variant="nav" />
+            {onDrive ? (
+              <HeaderSoundsMenu language={settings.language} variant="nav" />
+            ) : (
+              <Link to="/" aria-label="ELCAMOSO home" className="inline-flex md:hidden">
+                <ElcamosoMark className="h-9 w-auto" />
+              </Link>
+            )}
           </div>
         </div>
 
@@ -265,6 +268,7 @@ export function BrandNav() {
           className="z-10 hidden min-w-0 items-center gap-3 overflow-visible text-xs tracking-[0.14em] uppercase lg:flex xl:gap-4 xl:text-[13px]"
           aria-label="Primary"
         >
+          {onDrive ? <HeaderSoundsMenu language={settings.language} variant="nav" /> : null}
           {DESKTOP_ENTRIES.map((entry) => {
             if (entry.kind === "group") {
               return (
@@ -355,49 +359,6 @@ export function BrandNav() {
                       {t(settings.language, entry.key)}
                     </Link>
                   );
-                  if (entry.to === "/drive") {
-                    const soundsActive = isNavLinkActive(pathname, "/sounds");
-                    const studioActive = isNavLinkActive(pathname, "/studio");
-                    const garageActive = isNavLinkActive(pathname, "/garage");
-                    return (
-                      <Fragment key="drive-sounds-mobile">
-                        {link}
-                        <Link
-                          to="/sounds"
-                          aria-current={soundsActive ? "page" : undefined}
-                          onClick={closeSheet}
-                          className={cn(
-                            "px-4 py-4 text-sm tracking-[0.2em] uppercase",
-                            navLinkClassName(soundsActive, true),
-                          )}
-                        >
-                          {t(settings.language, "nav.sounds")}
-                        </Link>
-                        <Link
-                          to="/studio"
-                          aria-current={studioActive ? "page" : undefined}
-                          onClick={closeSheet}
-                          className={cn(
-                            "px-4 py-4 text-sm tracking-[0.2em] uppercase",
-                            navLinkClassName(studioActive),
-                          )}
-                        >
-                          {t(settings.language, "nav.studio")}
-                        </Link>
-                        <Link
-                          to="/garage"
-                          aria-current={garageActive ? "page" : undefined}
-                          onClick={closeSheet}
-                          className={cn(
-                            "px-4 py-4 text-sm tracking-[0.2em] uppercase",
-                            navLinkClassName(garageActive),
-                          )}
-                        >
-                          {t(settings.language, "nav.garage")}
-                        </Link>
-                      </Fragment>
-                    );
-                  }
                   return <Fragment key={entry.to}>{link}</Fragment>;
                 })}
                 <AccountMenu variant="row" onNavigate={closeSheet} />
