@@ -1,5 +1,8 @@
 # Monetization funnel analytics
 
+> Dec 27 P2 update: the old browser in-memory funnel transport described below is retired because no dashboard or durable consumer reads its log. Client custom events still dispatch locally; signed server-side billing events are retained. The acknowledged Usage Insights API is the reporting path. A separate durable, consent-aware funnel schema is future work; do not interpret this historical description as live conversion reporting.
+
+
 **Status:** Implemented on existing ELCAMOSO telemetry (2026-08-29)
 
 **Related:** `src/lib/telemetry/analytics.ts`, `src/lib/telemetry/monetization-analytics.ts`, `docs/monetization-audit.md`

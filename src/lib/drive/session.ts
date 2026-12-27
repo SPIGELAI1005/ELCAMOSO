@@ -325,6 +325,7 @@ class DriveSession {
   private status: SessionStatus = "idle";
   private error: string | null = null;
   private hasImu = false;
+  private simulatedDrive = false;
   private demo: DemoControls = { ...DEMO_DEFAULTS };
   private auditionKmh = 60;
   private beginning = 0;
@@ -495,6 +496,22 @@ class DriveSession {
   snapshot(): SessionSnapshot {
     if (!this.cached) this.cached = this.read();
     return this.cached;
+  }
+
+  /** Analytics observes running, unmuted live rendering, never motion or samples. */
+  getPlaybackAnalyticsSample() {
+    if (
+      this.status !== "running" ||
+      this.ducking ||
+      this.config.isAdmin ||
+      (this.kind !== "drive" && this.kind !== "audition") ||
+      (this.kind === "drive" &&
+        (this.simulatedDrive || !shouldPlayLiveAudio(this.config.driveOutputMode)))
+    )
+      return null;
+    const clockMs = this.engine?.getPlaybackClockMs?.(this.config.profileId);
+    if (clockMs == null || !Number.isFinite(clockMs)) return null;
+    return { profileId: this.config.profileId, kind: this.kind, clockMs };
   }
 
   private safeMeter(): MeterReading | null {
@@ -996,6 +1013,7 @@ class DriveSession {
         this.nativeCapture = await this.motionCaptureProvider.getStatus();
       }
       this.syncVehicleTelemetryProvider();
+      this.simulatedDrive = opts?.demoMotion === true;
       this.status = "running";
       this.kind = "drive";
       this.lastTick = performance.now();

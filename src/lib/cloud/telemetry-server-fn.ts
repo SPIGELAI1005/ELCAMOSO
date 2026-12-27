@@ -1,11 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import type { TelemetryBatch } from "@/lib/telemetry/store";
-
-/** Client-safe entry for TelemetryBridge - no cloud/garage handler imports. */
+/** Compatibility for older cached clients. Do not retain or log supplied data.
+ * The durable opt-in Usage Insights API is the reporting pipeline. */
 export const ingestTelemetryFn = createServerFn({ method: "POST" })
-  .inputValidator((data: TelemetryBatch) => data)
-  .handler(async ({ data }) => {
-    const { ingestTelemetry } = await import("@/lib/telemetry/store");
-    return ingestTelemetry(data);
-  });
+  .inputValidator((_data: unknown) => null)
+  .handler(async () => ({ accepted: 0 }));

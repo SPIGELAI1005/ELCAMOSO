@@ -6,6 +6,9 @@ export const ANALYTICS_EVENT_TYPES = [
   "session_start",
   "drive_end",
   "sound_listen",
+  "playback_start",
+  "playback_time",
+  "playback_end",
   "shift_mode",
   "smiles_shown",
   "smiles_shared",
@@ -43,6 +46,7 @@ const PROP_KEYS = new Set([
   "kind",
   "score",
   "test",
+  "complete",
 ]);
 
 const profileMap = new Map(SOUND_PROFILES.map((p) => [p.id, p]));
@@ -100,6 +104,17 @@ export function cleanEvent(raw: unknown, now = Date.now()): AnalyticsEvent | nul
     bounded("durationMs", 86400_000);
   }
   if (e.t === "sound_listen") bounded("ms", 86400_000);
+  if (e.t === "playback_start" || e.t === "playback_time" || e.t === "playback_end") {
+    if (!profile || (source["kind"] !== "drive" && source["kind"] !== "audition")) return null;
+    p["profileId"] = profile.id;
+    p["kind"] = source["kind"];
+    if (e.t !== "playback_start") {
+      bounded("ms", 86400_000);
+      if (typeof p["ms"] !== "number" || p["ms"] <= 0) return null;
+    }
+    if (e.t === "playback_end") p["complete"] = source["complete"] === true;
+  }
+
   if (
     e.t === "shift_mode" &&
     profile &&
@@ -170,6 +185,12 @@ export interface DayAggregate {
   plays: Record<string, number>;
   listenMs: Record<string, number>;
   quickSkips: Record<string, number>;
+  drivePlaybackStarts: Record<string, number>;
+  auditionPlaybackStarts: Record<string, number>;
+  drivePlaybackMs: Record<string, number>;
+  auditionPlaybackMs: Record<string, number>;
+  driveShortSegments: Record<string, number>;
+  auditionShortSegments: Record<string, number>;
   shiftModes: Record<string, number>;
   smilesShown: number;
   smilesShared: number;
@@ -191,6 +212,12 @@ export function emptyDay(day: string): DayAggregate {
     plays: {},
     listenMs: {},
     quickSkips: {},
+    drivePlaybackStarts: {},
+    auditionPlaybackStarts: {},
+    drivePlaybackMs: {},
+    auditionPlaybackMs: {},
+    driveShortSegments: {},
+    auditionShortSegments: {},
     shiftModes: {},
     smilesShown: 0,
     smilesShared: 0,
@@ -233,6 +260,23 @@ export function addBatch(days: Map<string, DayAggregate>, b: AnalyticsBatch) {
         inc(a.plays, prof);
         inc(a.listenMs, prof, ms);
         if (ms < 10_000) inc(a.quickSkips, prof);
+        break;
+      }
+      case "playback_start":
+      case "playback_time":
+      case "playback_end": {
+        const kind = p["kind"];
+        if (kind !== "drive" && kind !== "audition") break;
+        if (e.t === "playback_start")
+          inc(kind === "drive" ? a.drivePlaybackStarts : a.auditionPlaybackStarts, prof);
+        if (e.t === "playback_time")
+          inc(
+            kind === "drive" ? a.drivePlaybackMs : a.auditionPlaybackMs,
+            prof,
+            Number(p["ms"] ?? 0),
+          );
+        if (e.t === "playback_end" && p["complete"] === true && Number(p["ms"]) < 10_000)
+          inc(kind === "drive" ? a.driveShortSegments : a.auditionShortSegments, prof);
         break;
       }
       case "shift_mode":
@@ -279,7 +323,19 @@ export function mergeDays(list: DayAggregate[]) {
       "test",
     ] as const)
       t[k] += a[k];
-    for (const k of ["plays", "listenMs", "quickSkips", "shiftModes", "topErrors"] as const)
+    for (const k of [
+      "plays",
+      "listenMs",
+      "quickSkips",
+      "shiftModes",
+      "topErrors",
+      "drivePlaybackStarts",
+      "auditionPlaybackStarts",
+      "drivePlaybackMs",
+      "auditionPlaybackMs",
+      "driveShortSegments",
+      "auditionShortSegments",
+    ] as const)
       for (const [x, v] of Object.entries(a[k])) inc(t[k], x, v);
   }
   return t;

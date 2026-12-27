@@ -144,6 +144,48 @@ describe("admin usage report", () => {
     expect(result.total.drives).toBe(8);
     expect(result.issues).toContain("legacy-overlap");
   });
+  it("preserves historical cockpit counts separately from observed rendering", async () => {
+    const day = dayOf(NOW);
+    const store = fixture([
+      [
+        "analytics/daily/" + day + ".json",
+        { ...emptyDay(day), plays: { "racing-v10": 9 }, listenMs: { "racing-v10": 90000 } },
+      ],
+      [
+        "analytics/raw/" + day + "/v2-1798372800000-32c4d2ec-a7d1-4f07-9212-abae615b5924.json",
+        {
+          deviceId: "device-new",
+          device: "tesla",
+          events: [
+            { t: "playback_start", at: NOW, p: { profileId: "racing-v10", kind: "drive" } },
+            {
+              t: "playback_time",
+              at: NOW,
+              p: { profileId: "racing-v10", kind: "drive", ms: 5000 },
+            },
+            {
+              t: "playback_end",
+              at: NOW,
+              p: { profileId: "racing-v10", kind: "drive", ms: 5000, complete: true },
+            },
+            {
+              t: "playback_start",
+              at: NOW,
+              p: { profileId: "gt-v8", kind: "audition", test: true },
+            },
+          ],
+        },
+      ],
+    ]);
+    const result = await readUsageReport(store, 7, NOW);
+    if (result.status === "unavailable") throw Error("missing");
+    expect(result.total.plays["racing-v10"]).toBe(9);
+    expect(result.total.drivePlaybackStarts["racing-v10"]).toBe(1);
+    expect(result.total.drivePlaybackMs["racing-v10"]).toBe(5000);
+    expect(result.total.driveShortSegments["racing-v10"]).toBe(1);
+    expect(result.total.auditionPlaybackStarts).toEqual({});
+    expect(result.total.test).toBe(1);
+  });
   it("retains historical raw events older than ingestion's 45-day submission window", async () => {
     const store = fixture([
       ["analytics/raw/2026-10-30/older.json", batch("2026-10-30", "device-01")],

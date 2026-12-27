@@ -579,7 +579,7 @@ Root layout (`__root.tsx`) renders `<Outlet />` and global providers/Toaster. No
 - Motion: multi-source fusion in `src/lib/motion/sensor-fusion.ts` (GPS, DeviceMotion, phone relay, vehicle telemetry). Delta GPS speed when `GeolocationCoordinates.speed` is null (`src/lib/drive/gps-speed.ts`). Drive context classifier is on-device (`src/lib/drive/context.ts`). `PowertrainSimulator` runs for every virtual-transmission profile on live drives (`virtual_transmission` is FREE); Dynamic Drive (`settings.dynamicDrive` + `dynamic_drive` entitlement, or Demo) unlocks rev-match and the advanced transient tier (`shouldUseDynamicPowertrain`, `dynamicDriveExtrasActive`). Demo motion: `src/lib/drive/demo-physics.ts`. Architecture guide: `docs/DYNAMIC_DRIVE_ARCHITECTURE.md`. Drive traces live in IndexedDB, not the service worker cache.
 - **i18n:** EN / DE / RO dictionaries in `src/lib/i18n`, plus metric/imperial units.
 - **Auth / Cloud:** Opt-in **ELCAMOSO Cloud** via thin `createServerFn` wrappers in `src/lib/cloud/server-fns.ts`. Keys stay on the server. User-facing name is ELCAMOSO Cloud, never Supabase.
-- **Telemetry:** Opt-in usage insights and on-device crash log. Ingest via `ingestTelemetryFn`. Share codes via `createShareFn` / `loadShareFn` (payload URLs are the durable share path).
+- **Telemetry:** Opt-in Usage Insights via the acknowledged analytics API; crash logs and custom events stay on-device except explicit user-authorized feedback. The legacy browser telemetry sink is retired. Share codes via `createShareFn` / `loadShareFn` (payload URLs are the durable share path).
 - **Tests:** Vitest (`npm test`). Audio regression lives under `src/lib/sound/regression/`.
 - **PWA:** `public/manifest.webmanifest` plus `public/sw.js` (shell precache). Drive traces are not cached by the worker.
 
@@ -729,3 +729,8 @@ P1 parked catalog preview contract: a locked sound may be auditioned only as an 
 ### P2 Usage Insights delivery
 
 Usage Insights remains explicitly opt-in. Its admin-reporting pipeline uses a bounded device-local transactional outbox with immutable batch IDs, matching server acknowledgments and private create-only storage; seven-day expiry and capacity limits prevent unbounded buffering. No arbitrary error text, raw location or private URL paths enter this pipeline. Clear pending local data when opt-out is observed. Use durable bounded quotas, no dashboard GET compaction, and label all reports according to actual opt-in coverage and scan completeness. See `docs/P2_ANALYTICS_DELIVERY.md` for rollout limitations and remaining telemetry work.
+
+
+### P2 playback quality metrics
+
+Report observed browser audio-engine playback separately for live Drive and parked audition. Require a running non-muted audio context and observed advancing audio clock while the foreground tab has explicit Usage Insights consent; do not infer playback from a mounted cockpit. Periodic bounded duration checkpoints and separate start/end events exclude known admin, simulated Drive, silent capture, replay, and A/B paths. User-created names, waveforms, motion and precise location are never included. Counts are conservative observed rendering segments, not verified physical cabin sound, listener presence or skips. Legacy cockpit measurements remain labeled separately. See `docs/P2_PLAYBACK_METRICS.md`.
