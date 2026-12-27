@@ -1,19 +1,10 @@
-/**
- * Client-side anonymous analytics. Only active when the user enabled
- * Settings → Usage insights (analyticsEnabled). Events are batched in
- * localStorage and sent at most every 15 minutes or when the tab is hidden,
- * so each session costs ~1–3 Blob writes.
- */
+/** Consent-only, transactional outbox. Acknowledgment (not beacon acceptance)
+ * is the sole successful-delivery signal. No GPS, private paths or error text. */
 import { readSettings } from "@/lib/drive/settings";
 import { installId } from "@/lib/telemetry/analytics";
 import { detectDevice } from "@/lib/feedback/feedback-core";
-
-import type { AnalyticsEvent, AnalyticsEventType } from "./events";
-
-const Q = "elcamoso.analytics.queue.v1";
-const LAST = "elcamoso.analytics.lastFlush.v1";
-const FLUSH_EVERY_MS = 15 * 60_000;
-const MAX_QUEUE = 300;
+import { cleanEvent, type AnalyticsEvent, type AnalyticsEventType } from "./events";
+import { acknowledge, changeOutbox, emptyOutbox, enqueue, failed, lease } from "./outbox";
 
 function enabled() {
   try {
@@ -22,92 +13,121 @@ function enabled() {
     return false;
   }
 }
-function readQ(): AnalyticsEvent[] {
+let controller: AbortController | undefined;
+function clearIfDisabled() {
+  // Retire the old queue instead of transmitting possibly sensitive legacy error text.
   try {
-    const v = JSON.parse(localStorage.getItem(Q) ?? "[]");
-    return Array.isArray(v) ? v : [];
+    localStorage.removeItem("elcamoso.analytics.queue.v1");
+    localStorage.removeItem("elcamoso.analytics.lastFlush.v1");
   } catch {
-    return [];
+    /* blocked storage */
   }
+  if (enabled()) return;
+  controller?.abort();
+  void changeOutbox((s) => {
+    delete s.pending;
+    Object.assign(s, emptyOutbox());
+  }).catch(() => undefined);
 }
-function writeQ(l: AnalyticsEvent[]) {
-  try {
-    localStorage.setItem(Q, JSON.stringify(l.slice(-MAX_QUEUE)));
-  } catch {
-    /* ignore */
-  }
-}
-
 export function track(t: AnalyticsEventType, p?: AnalyticsEvent["p"]) {
-  if (typeof window === "undefined" || !enabled()) return;
-  writeQ([...readQ(), { t, at: Date.now(), ...(p ? { p } : {}) }]);
-  maybeFlush(false);
-}
-
-function device() {
-  return detectDevice(navigator.userAgent, window.innerWidth) as
-    | "tesla"
-    | "phone"
-    | "tablet"
-    | "desktop";
-}
-
-export function maybeFlush(force: boolean) {
   if (typeof window === "undefined") return;
-  const q = readQ();
-  if (!q.length) return;
   if (!enabled()) {
-    writeQ([]);
+    clearIfDisabled();
     return;
   }
-  const last = Number(localStorage.getItem(LAST) ?? 0);
-  const gap = Date.now() - last;
-  if (force ? gap < 120_000 : gap < FLUSH_EVERY_MS) return;
-  const body = JSON.stringify({ deviceId: installId(), device: device(), events: q });
-  localStorage.setItem(LAST, String(Date.now()));
-  writeQ([]);
-  const sent =
-    typeof navigator.sendBeacon === "function" &&
-    navigator.sendBeacon("/api/analytics", new Blob([body], { type: "application/json" }));
-  if (!sent) {
-    void fetch("/api/analytics", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
-      keepalive: true,
-    }).catch(() => writeQ([...q, ...readQ()]));
+  const event = cleanEvent({ t, at: Date.now(), p });
+  if (!event) return;
+  void changeOutbox((state) => {
+    if (enabled()) enqueue(state, event);
+  })
+    .then(() => maybeFlush(false))
+    .catch(() => undefined);
+}
+function device() {
+  return detectDevice(navigator.userAgent, window.innerWidth) as
+    "tesla" | "phone" | "tablet" | "desktop";
+}
+export function maybeFlush(force: boolean) {
+  if (typeof window === "undefined") return;
+  if (!enabled()) {
+    clearIfDisabled();
+    return;
   }
+  if (controller) return;
+  void changeOutbox((state) =>
+    enabled()
+      ? lease(
+          state,
+          Date.now(),
+          force,
+          { deviceId: installId(), device: device() },
+          crypto.randomUUID(),
+        )
+      : undefined,
+  )
+    .then(async (batch) => {
+      if (!batch || !enabled()) return;
+      const abort = new AbortController();
+      controller = abort;
+      const timer = window.setTimeout(() => abort.abort(), 20_000);
+      try {
+        const response = await fetch("/api/analytics", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(batch),
+          keepalive: true,
+          signal: abort.signal,
+        });
+        if (!response.ok) throw new Error("Not acknowledged");
+        const ack = await response.json();
+        if (ack?.ok !== true || ack.batchId !== batch.batchId || ack.events !== batch.events.length)
+          throw new Error("Mismatched acknowledgment");
+        await changeOutbox((state) => acknowledge(state, batch.batchId, Date.now()));
+      } catch {
+        if (enabled())
+          await changeOutbox((state) => failed(state, batch.batchId, Date.now())).catch(
+            () => undefined,
+          );
+      } finally {
+        clearTimeout(timer);
+        if (controller === abort) controller = undefined;
+      }
+    })
+    .catch(() => undefined);
 }
 
 let installed = false;
-/** Call once on app start: session event, error hooks, flush on hide. */
 export function installAnalytics() {
   if (installed || typeof window === "undefined") return;
   installed = true;
-  track("session_start", { path: location.pathname.slice(0, 40) });
-  window.addEventListener("error", (e) => {
-    const target = e.target as HTMLElement | null;
-    if (target && target !== (window as unknown as HTMLElement) && "src" in target) {
-      const src = String((target as HTMLAudioElement).src ?? "");
-      if (/\.(mp3|wav|ogg|m4a|flac|opus)(\?|$)|sound-assets/i.test(src)) {
-        track("sound_load_fail", { kind: "asset" });
-        return;
+  clearIfDisabled();
+  track("session_start", { path: location.pathname });
+  window.addEventListener(
+    "error",
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target !== (window as unknown as HTMLElement) && "src" in target) {
+        const src = String((target as HTMLAudioElement).src ?? "");
+        if (/\.(mp3|wav|ogg|m4a|flac|opus)(\?|$)|sound-assets/i.test(src)) {
+          track("sound_load_fail", { kind: "asset" });
+          return;
+        }
       }
-    }
-    track("client_error", { msg: String(e.message || "error").slice(0, 80) });
-  }, true);
-  window.addEventListener("unhandledrejection", (e) => {
-    const msg = String((e.reason as Error)?.message ?? e.reason ?? "rejection").slice(0, 80);
-    track(/audio|decode|sound|worklet/i.test(msg) ? "sound_load_fail" : "client_error", { msg });
-  });
-  // Existing app telemetry hook: audio errors.
+      track("client_error", { kind: "javascript" });
+    },
+    true,
+  );
+  window.addEventListener("unhandledrejection", () => track("client_error", { kind: "rejection" }));
   window.addEventListener("elcamoso:analytics", (e) => {
-    const d = (e as CustomEvent<{ name: string }>).detail;
-    if (d?.name === "audio_error") track("sound_load_fail", { kind: "audio_error" });
+    if ((e as CustomEvent<{ name: string }>).detail?.name === "audio_error")
+      track("sound_load_fail", { kind: "audio_error" });
   });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) maybeFlush(true);
-  });
+  document.addEventListener("visibilitychange", () => maybeFlush(document.hidden));
   window.addEventListener("pagehide", () => maybeFlush(true));
-  window.setInterval(() => maybeFlush(false), 5 * 60_000);
+  window.addEventListener("online", () => maybeFlush(true));
+  window.addEventListener("elcamoso:settings", clearIfDisabled);
+  window.addEventListener("storage", (e) => {
+    if (!e.key || e.key === "elcamoso.settings") clearIfDisabled();
+  });
+  window.setInterval(() => maybeFlush(false), 120_000);
 }

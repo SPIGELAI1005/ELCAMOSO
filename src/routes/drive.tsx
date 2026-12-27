@@ -479,6 +479,7 @@ function DriveScreen() {
         km: Math.round((finished.distanceM ?? 0) / 100) / 10,
         durationMs: finished.durationMs,
         profileId: finished.profileId,
+        test: isAdmin || settings.demoMotion || before.kind === "demo",
       });
       // Always show the card after STOP; very short drives get a friendly note inside the card.
       window.setTimeout(() => setSmilesJourney(finished), 600);

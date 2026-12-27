@@ -33,6 +33,15 @@ Status meanings:
 | Honest one-shot location and optional motion diagnostics | `quick-start.test.ts`, denied/ready GPS and motion browser scenarios; shared GPS help | Candidate; actual iOS/Tesla sensor access manual |
 | Explicit parked start with real motion; preserve standard Drive | Browser first-run/returning, existing GPS recovery and display-size checks; native/intense gates | Candidate; physical-device acceptance manual |
 
+## P2 Usage Insights delivery (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Acknowledged persistent retries, expiry and consent clearing | `ingest.test.ts`, `analytics-outbox.spec.ts`; actual IndexedDB across reload | Candidate; production not exercised |
+| Private immutable storage, request bounds and event-specific minimization | `ingest.test.ts`, `events.test.ts`; configured private Blob required | Candidate; live Blob not tested |
+| Durable per-device/IP bucket and global ingest limits | `quota.integration.test.ts`; existing Postgres table, no migration | Candidate; production DB not tested |
+| Reports include new v2 records without rewriting legacy data | `usage-report.test.ts`; historical overlap remains explicitly partial | Candidate; live data not reconciled |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |

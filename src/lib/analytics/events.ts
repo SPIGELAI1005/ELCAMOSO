@@ -1,3 +1,6 @@
+import { SOUND_PROFILES } from "@/lib/sound/profiles";
+import { resolveDriveShiftPersona } from "@/lib/drive/drive-shift-persona";
+
 /** Anonymous analytics events (shared). No personal data, no locations. */
 export const ANALYTICS_EVENT_TYPES = [
   "session_start",
@@ -42,6 +45,80 @@ const PROP_KEYS = new Set([
   "test",
 ]);
 
+const profileMap = new Map(SOUND_PROFILES.map((p) => [p.id, p]));
+const publicPaths = new Set([
+  "/",
+  "/drive",
+  "/sounds",
+  "/garage",
+  "/settings",
+  "/explore",
+  "/studio",
+  "/pricing",
+]);
+const shareKinds = new Set([
+  "sound",
+  "drive-song",
+  "drive-sound",
+  "web-share",
+  "copy",
+  "download",
+  "whatsapp",
+  "facebook",
+  "telegram",
+  "email",
+]);
+/** The current ingestion protocol accepts only event-specific known labels and
+ * bounded aggregate numbers. Historical readers retain their original format. */
+export function cleanEvent(raw: unknown, now = Date.now()): AnalyticsEvent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as AnalyticsEvent;
+  if (
+    !ANALYTICS_EVENT_TYPES.includes(e.t) ||
+    !Number.isFinite(e.at) ||
+    e.at < now - 7 * 86400_000 ||
+    e.at > now + 60_000
+  )
+    return null;
+  const source = e.p ?? {};
+  const p: NonNullable<AnalyticsEvent["p"]> = {};
+  const profile =
+    typeof source["profileId"] === "string" ? profileMap.get(source["profileId"]) : undefined;
+  if (
+    profile &&
+    ["drive_end", "sound_listen", "shift_mode", "smiles_shown", "share_visit"].includes(e.t)
+  )
+    p["profileId"] = profile.id;
+  if (source["test"] === true || profile?.id === "caravan-carriage") p["test"] = true;
+  const bounded = (key: string, maximum: number) => {
+    const v = source[key];
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= maximum)
+      p[key] = Math.round(v * 10) / 10;
+  };
+  if (e.t === "drive_end") {
+    bounded("km", 2500);
+    bounded("durationMs", 86400_000);
+  }
+  if (e.t === "sound_listen") bounded("ms", 86400_000);
+  if (
+    e.t === "shift_mode" &&
+    profile &&
+    resolveDriveShiftPersona(profile).modes.some((mode) => mode.id === source["mode"])
+  )
+    p["mode"] = source["mode"]!;
+  if (e.t === "session_start" && typeof source["path"] === "string")
+    p["path"] = publicPaths.has(source["path"]) ? source["path"] : "other";
+  if (
+    (e.t === "share_visit" || e.t === "smiles_shared") &&
+    typeof source["kind"] === "string" &&
+    shareKinds.has(source["kind"])
+  )
+    p["kind"] = source["kind"];
+  if (e.t === "client_error") p["msg"] = "JavaScript";
+  if (e.t === "sound_load_fail") p["kind"] = source["kind"] === "asset" ? "asset" : "audio_error";
+  return { t: e.t, at: e.at, p };
+}
+
 export function sanitizeBatch(
   raw: unknown,
   options?: { historical?: boolean },
@@ -58,6 +135,11 @@ export function sanitizeBatch(
   const events: AnalyticsEvent[] = [];
   for (const e of list) {
     if (!e || typeof e !== "object") continue;
+    if (!options?.historical) {
+      const event = cleanEvent(e, now);
+      if (event) events.push(event);
+      continue;
+    }
     const ev = e as Record<string, unknown>;
     if (!ANALYTICS_EVENT_TYPES.includes(ev["t"] as AnalyticsEventType)) continue;
     if (options?.historical && typeof ev["at"] !== "number") continue;
