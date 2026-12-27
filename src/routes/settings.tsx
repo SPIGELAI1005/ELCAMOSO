@@ -16,6 +16,7 @@ import {
   restoreRecommended,
   type ImportMode,
 } from "@/lib/drive/settings";
+import { CabinSetupsPanel } from "@/components/CabinSetupsPanel";
 import { CabinEqPanel } from "@/components/CabinEqPanel";
 import { DEFAULT_SHIFT_FEEL } from "@/lib/drive/types-extra";
 import { t, type Locale } from "@/lib/i18n";
@@ -523,6 +524,7 @@ function SoundWorkspace({
       </Block>
 
       <CabinEqPanel value={settings.cabinEq} onChange={(cabinEq) => update({ cabinEq })} />
+      <CabinSetupsPanel locale={settings.language} onApply={(setup) => update(setup)} />
 
       {virtualTx ? (
         <PremiumFeatureGate

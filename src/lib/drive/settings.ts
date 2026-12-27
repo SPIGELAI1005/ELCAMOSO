@@ -1,3 +1,4 @@
+import { clearCabinSetups } from "@/lib/drive/cabin-setups";
 import { clearRecentSounds } from "@/lib/sound/discovery";
 import { browserDefaultUnits } from "@/lib/drive/speed-units";
 import { DEFAULT_PROFILE_ID, getProfile, SOUND_PROFILES } from "@/lib/sound/profiles";
@@ -1107,6 +1108,7 @@ export function resetOnboarding() {
 /** Wipes every stored value: the last-resort recovery. */
 export function clearStoredSettings() {
   clearRecentSounds();
+  clearCabinSetups();
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     window.localStorage.removeItem(KEY);

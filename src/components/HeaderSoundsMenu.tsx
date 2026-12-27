@@ -9,6 +9,7 @@ import { AccountSignInDialog } from "@/components/AccountSignInDialog";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getSession } from "@/lib/drive/session";
+import { getProfileGain, getTuning } from "@/lib/drive/settings";
 import { useSettings } from "@/lib/drive/useSettings";
 import { useAccount } from "@/lib/account/AccountProvider";
 import { useFeatureAccess } from "@/lib/entitlements/selectors";
@@ -58,7 +59,8 @@ import {
 import { getGenreChoice, setGenreChoice } from "@/lib/symphony/adaptive/genre-store";
 
 type MenuGroup = {
-  category: ProfileCategory | typeof HALLOWEEN_TAG | DriveSpecialName | typeof CHRISTMAS_SPECIAL_NAME;
+  category:
+    ProfileCategory | typeof HALLOWEEN_TAG | DriveSpecialName | typeof CHRISTMAS_SPECIAL_NAME;
   profiles: SoundProfile[];
   halloween?: boolean;
   special?: boolean;
@@ -83,8 +85,7 @@ export function profilesByCategory(now?: number, isAdmin = false): MenuGroup[] {
     profiles: rest.filter((p) => p.category === category),
   })).filter((group) => group.profiles.length > 0);
   const head: MenuGroup[] = [];
-  if (xmas.length)
-    head.push({ category: CHRISTMAS_SPECIAL_NAME, profiles: xmas, christmas: true });
+  if (xmas.length) head.push({ category: CHRISTMAS_SPECIAL_NAME, profiles: xmas, christmas: true });
   if (special?.pinned.length)
     head.push({ category: driveSpecialName(now), profiles: special.pinned, special: true });
   if (pinned.length) head.push({ category: HALLOWEEN_TAG, profiles: pinned, halloween: true });
@@ -118,8 +119,8 @@ export function HeaderSoundsMenu({
 }: HeaderSoundsMenuProps) {
   const { settings, update } = useSettings();
   const navigate = useNavigate();
-  const { canDriveWithProfile, canPreviewProfile } = useFeatureAccess();
-  const sessionStatus = useSessionSelector((snap) => snap.status);
+  const { canDriveWithProfile, canPreviewProfile, previewDurationForProfile } = useFeatureAccess();
+  const { status: sessionStatus } = useSessionSelector((snap) => ({ status: snap.status }));
   const [sheetOpen, setSheetOpen] = useState(false);
   const { isAuthenticated, isAdmin } = useAccount();
   const gateActive = isSoundTierGateActive();
@@ -169,6 +170,23 @@ export function HeaderSoundsMenu({
       return;
     }
     setUpsellFor(null);
+    if (opts?.preview && !canDriveWithProfile(id)) {
+      const session = getSession();
+      const snap = session.snapshot();
+      if (snap.kind !== "idle" && snap.kind !== "audition") return;
+      void session.previewCatalogProfile(
+        id,
+        previewDurationForProfile(id) ?? 20,
+        getTuning(settings, id),
+        getProfileGain(settings, id),
+      );
+      closeOtherNavGroups();
+      setSheetOpen(false);
+      onNavigate?.();
+      void navigate({ to: "/sounds" });
+      return;
+    }
+    getSession().stopCatalogPreview();
     update({ profileId: id });
     if (sessionStatus === "running" || sessionStatus === "starting") {
       const snap = getSession().snapshot();
@@ -179,7 +197,6 @@ export function HeaderSoundsMenu({
     onNavigate?.();
     void navigate({ to: "/drive" });
   }
-
 
   const signUpDialog = (
     <AccountSignInDialog
@@ -294,18 +311,21 @@ export function HeaderSoundsMenu({
       {groups.map(({ category, profiles, halloween, special, christmas }) => (
         <div
           key={category}
-          className={cn("mb-1", (halloween || special || christmas) && "mb-2 rounded-sm border pb-1")}
+          className={cn(
+            "mb-1",
+            (halloween || special || christmas) && "mb-2 rounded-sm border pb-1",
+          )}
           style={
             christmas
               ? { borderColor: `${CHRISTMAS_RED}99`, background: `${CHRISTMAS_RED}1f` }
               : halloween
-              ? { borderColor: `${HALLOWEEN_ORANGE}66`, background: `${HALLOWEEN_ORANGE}12` }
-              : special
-                ? {
-                    borderColor: `${DRIVE_SPECIAL_PURPLE}66`,
-                    background: `${DRIVE_SPECIAL_PURPLE}14`,
-                  }
-                : undefined
+                ? { borderColor: `${HALLOWEEN_ORANGE}66`, background: `${HALLOWEEN_ORANGE}12` }
+                : special
+                  ? {
+                      borderColor: `${DRIVE_SPECIAL_PURPLE}66`,
+                      background: `${DRIVE_SPECIAL_PURPLE}14`,
+                    }
+                  : undefined
           }
           data-testid={
             christmas
@@ -326,10 +346,10 @@ export function HeaderSoundsMenu({
               christmas
                 ? { color: CHRISTMAS_RED_TEXT }
                 : halloween
-                ? { color: HALLOWEEN_ORANGE }
-                : special
-                  ? { color: DRIVE_SPECIAL_PURPLE }
-                  : undefined
+                  ? { color: HALLOWEEN_ORANGE }
+                  : special
+                    ? { color: DRIVE_SPECIAL_PURPLE }
+                    : undefined
             }
           >
             {category}
@@ -472,29 +492,29 @@ export function HeaderSoundsMenu({
   if (variant === "sheet") {
     return (
       <>
-      <Collapsible open={sheetOpen} onOpenChange={setSheetOpen} className={className}>
-        <CollapsibleTrigger
-          className={cn(
-            "flex w-full items-center justify-between px-4 py-4 text-left text-sm tracking-[0.2em] uppercase outline-none",
-            "text-[#e53935] transition-colors hover:text-foreground",
-            sheetOpen && "text-foreground",
-          )}
-        >
-          <span>{triggerLabel}</span>
-          <ChevronDown
+        <Collapsible open={sheetOpen} onOpenChange={setSheetOpen} className={className}>
+          <CollapsibleTrigger
             className={cn(
-              "h-4 w-4 opacity-70 transition-transform duration-200",
-              sheetOpen && "rotate-180",
+              "flex w-full items-center justify-between px-4 py-4 text-left text-sm tracking-[0.2em] uppercase outline-none",
+              "text-[#e53935] transition-colors hover:text-foreground",
+              sheetOpen && "text-foreground",
             )}
-            aria-hidden="true"
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="border-l border-border/50 ml-4 pr-2 pb-2">
-          {profileList}
-          {footerLinks}
-        </CollapsibleContent>
-      </Collapsible>
-      {signUpDialog}
+          >
+            <span>{triggerLabel}</span>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 opacity-70 transition-transform duration-200",
+                sheetOpen && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="border-l border-border/50 ml-4 pr-2 pb-2">
+            {profileList}
+            {footerLinks}
+          </CollapsibleContent>
+        </Collapsible>
+        {signUpDialog}
       </>
     );
   }
@@ -502,6 +522,44 @@ export function HeaderSoundsMenu({
   if (variant === "compact") {
     return (
       <>
+        <details
+          data-nav-group="sounds-picker"
+          className={cn("group/nav relative", className)}
+          onToggle={(e) => {
+            if ((e.target as HTMLDetailsElement).open) {
+              closeOtherNavGroups(e.currentTarget);
+            }
+          }}
+        >
+          <summary
+            className={cn(
+              "inline-flex h-12 cursor-pointer list-none items-center gap-0.5 px-2 text-xs tracking-[0.14em] uppercase outline-none",
+              "[&::-webkit-details-marker]:hidden",
+              "text-[#e53935] transition-colors hover:text-foreground group-open/nav:text-foreground",
+            )}
+            aria-label={triggerLabel}
+          >
+            {triggerLabel}
+            <ChevronDown
+              className="h-3.5 w-3.5 opacity-70 transition-transform duration-200 group-open/nav:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div
+            role="menu"
+            className="absolute top-full left-1/2 z-[60] mt-1 w-[min(calc(100vw-1.5rem),18rem)] -translate-x-1/2 border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
+          >
+            {profileList}
+            {footerLinks}
+          </div>
+        </details>
+        {signUpDialog}
+      </>
+    );
+  }
+
+  return (
+    <>
       <details
         data-nav-group="sounds-picker"
         className={cn("group/nav relative", className)}
@@ -513,11 +571,10 @@ export function HeaderSoundsMenu({
       >
         <summary
           className={cn(
-            "inline-flex h-12 cursor-pointer list-none items-center gap-0.5 px-2 text-xs tracking-[0.14em] uppercase outline-none",
+            "inline-flex min-h-12 cursor-pointer list-none items-center gap-1 px-1.5 text-xs tracking-[0.14em] uppercase outline-none xl:text-[13px]",
             "[&::-webkit-details-marker]:hidden",
             "text-[#e53935] transition-colors hover:text-foreground group-open/nav:text-foreground",
           )}
-          aria-label={triggerLabel}
         >
           {triggerLabel}
           <ChevronDown
@@ -526,52 +583,15 @@ export function HeaderSoundsMenu({
           />
         </summary>
         <div
+          id="nav-submenu-sounds-picker"
           role="menu"
-          className="absolute top-full left-1/2 z-[60] mt-1 w-[min(calc(100vw-1.5rem),18rem)] -translate-x-1/2 border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
+          className="absolute top-full left-1/2 z-[60] mt-1 w-[min(calc(100vw-1.5rem),17rem)] -translate-x-1/2 border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
         >
           {profileList}
           {footerLinks}
         </div>
       </details>
       {signUpDialog}
-      </>
-    );
-  }
-
-  return (
-    <>
-    <details
-      data-nav-group="sounds-picker"
-      className={cn("group/nav relative", className)}
-      onToggle={(e) => {
-        if ((e.target as HTMLDetailsElement).open) {
-          closeOtherNavGroups(e.currentTarget);
-        }
-      }}
-    >
-      <summary
-        className={cn(
-          "inline-flex min-h-12 cursor-pointer list-none items-center gap-1 px-1.5 text-xs tracking-[0.14em] uppercase outline-none xl:text-[13px]",
-          "[&::-webkit-details-marker]:hidden",
-          "text-[#e53935] transition-colors hover:text-foreground group-open/nav:text-foreground",
-        )}
-      >
-        {triggerLabel}
-        <ChevronDown
-          className="h-3.5 w-3.5 opacity-70 transition-transform duration-200 group-open/nav:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
-      <div
-        id="nav-submenu-sounds-picker"
-        role="menu"
-        className="absolute top-full left-1/2 z-[60] mt-1 w-[min(calc(100vw-1.5rem),17rem)] -translate-x-1/2 border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
-      >
-        {profileList}
-        {footerLinks}
-      </div>
-    </details>
-    {signUpDialog}
     </>
   );
 }

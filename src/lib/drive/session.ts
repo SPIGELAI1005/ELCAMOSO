@@ -92,7 +92,8 @@ import {
   sanitizeRoadLoudnessIntensity,
   type RoadLoudnessIntensity,
 } from "@/lib/sound/road-cabin";
-import { getProfile } from "@/lib/sound/profiles";
+import { allProfiles, getProfile } from "@/lib/sound/profiles";
+import { LOCKED_PROFILE_PREVIEW_SECONDS } from "@/lib/sound/profile-access-config";
 import { resolveVisibleProfileId } from "@/lib/sound/admin-only-profiles";
 import { driveStateFromPowertrain } from "@/lib/powertrain/adapters/drive-state";
 import {
@@ -326,6 +327,14 @@ class DriveSession {
   private hasImu = false;
   private demo: DemoControls = { ...DEMO_DEFAULTS };
   private auditionKmh = 60;
+  private beginning = 0;
+  private catalogRequestGeneration = 0;
+  private catalogPreview: {
+    base: SessionConfig;
+    context: AudioContext | null;
+    timer: ReturnType<typeof setTimeout>;
+    work: Promise<void>;
+  } | null = null;
   /** Optional full DriveState override for Symphony / experience demos (audition only). */
   private auditionDriveOverride: DriveState | null = null;
   private ducking = false;
@@ -686,6 +695,24 @@ class DriveSession {
   }
 
   syncConfig(next: Partial<SessionConfig>) {
+    if (this.catalogPreview) {
+      // Settings (the authorised Drive pick) continue updating independently.
+      const lease = this.catalogPreview;
+      lease.base = { ...lease.base, ...next };
+      if (
+        resolveVisibleProfileId(this.config.profileId, lease.base.isAdmin) !== this.config.profileId
+      ) {
+        this.stopCatalogPreview();
+      } else {
+        // Keep the preview's profile-specific mix/tuning isolated. Volume can
+        // still be lowered or raised by the usual user-operated controls.
+        if (next.volume !== undefined) {
+          this.config.volume = next.volume;
+          this.engine?.setVolume(next.volume);
+        }
+        return;
+      }
+    }
     const prevId = this.config.profileId;
     const prevEnv = this.config.environmentId;
     const merged: SessionConfig = { ...this.config, ...next };
@@ -758,7 +785,7 @@ class DriveSession {
   }
 
   acceptSuggestion() {
-    if (!this.suggestedProfileId) return;
+    if (this.catalogPreview || !this.suggestedProfileId) return;
     this.applyProfile(this.suggestedProfileId);
     this.suggestedProfileId = null;
     this.emit();
@@ -1019,6 +1046,7 @@ class DriveSession {
    * common crash path; keep the running engine and only crossfade profiles.
    */
   async listenProfile(profileId: string, kmh = 60) {
+    this.stopCatalogPreview();
     this.syncConfig({ profileId });
     this.setAuditionKmh(kmh);
     if (
@@ -1029,6 +1057,169 @@ class DriveSession {
       return;
     }
     await this.startAudition();
+  }
+
+  /** A locked catalog preview is never a Drive selection or durable setting.
+   * Only a parked, idle session may reserve a bounded audition. The caller
+   * checks feature access and visibility; this method also enforces a hard cap.
+   */
+  async previewCatalogProfile(
+    profileId: string,
+    limitSeconds: number,
+    tuning: ProfileTuning,
+    profileGain: number,
+    kmh = 60,
+  ) {
+    if (
+      this.beginning > 0 ||
+      !Number.isFinite(limitSeconds) ||
+      limitSeconds <= 0 ||
+      !allProfiles().some((p) => p.id === profileId) ||
+      resolveVisibleProfileId(profileId, this.config.isAdmin) !== profileId ||
+      (typeof document !== "undefined" && document.hidden)
+    )
+      return;
+    if (this.catalogPreview && this.config.profileId === profileId) return; // no extension
+    if (
+      !this.catalogPreview &&
+      this.status !== "idle" &&
+      this.status !== "error" &&
+      !(this.kind === "audition" && this.status === "running")
+    )
+      return;
+    this.stopCatalogPreview();
+    const generation = ++this.catalogRequestGeneration;
+    this.primeAudioFromUserGesture();
+    const context = this.gestureAudioContext;
+    this.gestureAudioContext = null;
+    if (this.kind === "audition" && this.status === "running") await this.stop();
+    if (
+      generation !== this.catalogRequestGeneration ||
+      this.beginning > 0 ||
+      (this.status !== "idle" && this.status !== "error") ||
+      (typeof document !== "undefined" && document.hidden)
+    ) {
+      void context?.close().catch(() => undefined);
+      return;
+    }
+    const duration = Math.min(LOCKED_PROFILE_PREVIEW_SECONDS, limitSeconds) * 1000;
+    const base = this.config;
+    const lease = {
+      base,
+      context,
+      timer: setTimeout(() => this.stopCatalogPreview(), duration),
+      work: Promise.resolve(),
+    };
+    this.catalogPreview = lease;
+    this.config = { ...base, profileId, profileGain, tuning, activeProfileRules: [] };
+    this.auditionKmh = Math.max(0, Math.min(180, kmh));
+    this.auditionDriveOverride = null;
+    this.state = IDLE_STATE;
+    this.motion = IDLE_MOTION;
+    this.speed = 0;
+    this.powertrainSim = null;
+    this.powertrainSoundProfileId = null;
+    this.error = null;
+    this.status = "starting";
+    this.kind = "audition";
+    this.emit();
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this.catalogPreviewVisibility);
+      window.addEventListener("pagehide", this.stopCatalogPreview);
+    }
+    const previousTeardown = this.audioTeardown;
+    lease.work = (async () => {
+      let engine: SoundEngine | null = null;
+      try {
+        await previousTeardown;
+        if (this.catalogPreview !== lease) return;
+        const Engine = await loadSoundEngine();
+        if (this.catalogPreview !== lease) return;
+        const profile = getProfile(profileId);
+        engine = new Engine();
+        await engine.start(profile, {
+          environmentId: this.config.environmentId,
+          mix: this.config.mix,
+          snippets: this.config.snippets,
+          ...(context ? { context } : {}),
+        });
+        if (this.catalogPreview !== lease) {
+          await engine.stop().catch(() => undefined);
+          return;
+        }
+        engine.setCabinEq(this.config.cabinEq);
+        engine.setIntensityCeiling(intensityCeiling(profile));
+        engine.setProfileGain(this.config.profileGain);
+        engine.setOutputBoostDb(this.config.outputBoostDb);
+        engine.setRoadCabinPrefs(this.roadCabinPrefs());
+        engine.setCharacterFeel(this.config.bodyCharacter, this.config.mechanicalCharacter);
+        engine.setVolume(this.config.volume);
+        engine.setDynamicDriveEnabled(this.powertrainSimActive(profile));
+        engine.setAdvancedTransientsEnabled(this.dynamicDriveExtrasActive());
+        engine.setShiftIntensity(this.config.shiftFeel.shiftIntensity ?? 0.72);
+        this.engine = engine;
+        this.status = "running";
+        this.lastTick = performance.now();
+        this.loop();
+        this.emit();
+      } catch (error) {
+        if (engine) await engine.stop().catch(() => undefined);
+        if (this.catalogPreview !== lease) return;
+        reportAudioError(error);
+        this.stopCatalogPreview();
+        this.status = "error";
+        this.error = "Audio unavailable";
+        this.emit();
+      }
+    })();
+    await lease.work;
+  }
+
+  private catalogPreviewVisibility = () => {
+    if (document.hidden) this.stopCatalogPreview();
+  };
+
+  /** Synchronously release the selection before any other session begins. */
+  stopCatalogPreview = () => {
+    this.catalogRequestGeneration += 1;
+    const lease = this.catalogPreview;
+    if (!lease) return;
+    this.catalogPreview = null;
+    clearTimeout(lease.timer);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.catalogPreviewVisibility);
+      window.removeEventListener("pagehide", this.stopCatalogPreview);
+    }
+    if (this.raf !== null) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    const engine = this.engine;
+    this.engine = null;
+    // A canceled start owns its own context; close it even if engine.start
+    // hasn't finished loading yet. Running previews use the usual fade.
+    if (!engine) void lease.context?.close().catch(() => undefined);
+    this.audioTeardown = Promise.all([
+      this.audioTeardown,
+      lease.work,
+      engine?.stop().catch(() => undefined),
+    ]).then(() => undefined);
+    this.config = lease.base;
+    this.config.profileId = resolveVisibleProfileId(this.config.profileId, this.config.isAdmin);
+    this.baseMix = normalizeMix(this.config.mix);
+    this.kind = "idle";
+    this.status = "idle";
+    this.state = IDLE_STATE;
+    this.motion = IDLE_MOTION;
+    this.speed = 0;
+    this.auditionDriveOverride = null;
+    this.powertrainSim = null;
+    this.powertrainSoundProfileId = null;
+    this.pendingPowertrainWarmStart = null;
+    this.perf = IDLE_PERF;
+    this.emit();
+  };
+
+  isCatalogPreviewActive() {
+    return this.catalogPreview !== null;
   }
 
   async startReplay(trace: DriveTrace) {
@@ -1057,6 +1248,7 @@ class DriveSession {
     source: JourneyReplaySource,
     opts?: { profileId?: string; seed?: number },
   ) {
+    this.stopCatalogPreview();
     const profileId = opts?.profileId ?? source.profileId ?? this.config.profileId;
     this.syncConfig({ profileId });
     try {
@@ -1164,6 +1356,7 @@ class DriveSession {
     profileB: string,
     seed?: number,
   ) {
+    this.stopCatalogPreview();
     this.syncConfig({ profileId: profileA });
     try {
       this.ab = { a: profileA, b: profileB, active: "a" };
@@ -1201,6 +1394,7 @@ class DriveSession {
   }
 
   async startAb(a: string, b: string) {
+    this.stopCatalogPreview();
     try {
       this.ab = { a, b, active: "a" };
       this.config.profileId = a;
@@ -1277,6 +1471,11 @@ class DriveSession {
   }
 
   async stop() {
+    if (this.catalogPreview) {
+      this.stopCatalogPreview();
+      await this.audioTeardown;
+      return;
+    }
     try {
       localStorage.removeItem(PENDING_DRIVE_KEY);
     } catch {
@@ -1412,50 +1611,56 @@ class DriveSession {
   }
 
   private async begin(kind: SessionKind, opts: { audio?: boolean; seed?: number } = {}) {
-    await this.stopSoft();
-    this.error = null;
-    this.status = "starting";
-    this.kind = kind;
-    this.underruns = 0;
-    this.lastAudioTime = 0;
-    this.emit();
-    const wantAudio = opts.audio !== false;
-    if (!wantAudio) {
-      // Silent Capture: motion only - no AudioContext / SoundEngine.
-      this.engine = null;
-      return;
-    }
+    this.beginning += 1;
     try {
-      const profile = getProfile(this.config.profileId);
-      const Engine = await loadSoundEngine();
-      const engine = new Engine();
-      const primedContext = this.gestureAudioContext;
-      this.gestureAudioContext = null;
-      await engine.start(profile, {
-        environmentId: this.config.environmentId,
-        mix: this.config.mix,
-        snippets: this.config.snippets,
-        ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
-        ...(primedContext ? { context: primedContext } : {}),
-      });
-      engine.setCabinEq(this.config.cabinEq);
-      engine.setIntensityCeiling(intensityCeiling(profile));
-      engine.setProfileGain(this.config.profileGain);
-      engine.setOutputBoostDb(this.config.outputBoostDb);
-      engine.setRoadCabinPrefs(this.roadCabinPrefs());
-      engine.setCharacterFeel(this.config.bodyCharacter, this.config.mechanicalCharacter);
-      engine.setVolume(this.config.volume);
-      engine.setDynamicDriveEnabled(this.powertrainSimActive(profile));
-      engine.setAdvancedTransientsEnabled(this.dynamicDriveExtrasActive());
-      engine.setShiftIntensity(this.config.shiftFeel.shiftIntensity ?? 0.72);
-      this.engine = engine;
-    } catch (error) {
-      reportAudioError(error);
-      trackEvent("audio_error", { kind });
-      this.status = "error";
-      this.error = "Audio unavailable";
-      this.kind = "idle";
-      throw error;
+      this.stopCatalogPreview();
+      await this.stopSoft();
+      this.error = null;
+      this.status = "starting";
+      this.kind = kind;
+      this.underruns = 0;
+      this.lastAudioTime = 0;
+      this.emit();
+      const wantAudio = opts.audio !== false;
+      if (!wantAudio) {
+        // Silent Capture: motion only - no AudioContext / SoundEngine.
+        this.engine = null;
+        return;
+      }
+      try {
+        const profile = getProfile(this.config.profileId);
+        const Engine = await loadSoundEngine();
+        const engine = new Engine();
+        const primedContext = this.gestureAudioContext;
+        this.gestureAudioContext = null;
+        await engine.start(profile, {
+          environmentId: this.config.environmentId,
+          mix: this.config.mix,
+          snippets: this.config.snippets,
+          ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
+          ...(primedContext ? { context: primedContext } : {}),
+        });
+        engine.setCabinEq(this.config.cabinEq);
+        engine.setIntensityCeiling(intensityCeiling(profile));
+        engine.setProfileGain(this.config.profileGain);
+        engine.setOutputBoostDb(this.config.outputBoostDb);
+        engine.setRoadCabinPrefs(this.roadCabinPrefs());
+        engine.setCharacterFeel(this.config.bodyCharacter, this.config.mechanicalCharacter);
+        engine.setVolume(this.config.volume);
+        engine.setDynamicDriveEnabled(this.powertrainSimActive(profile));
+        engine.setAdvancedTransientsEnabled(this.dynamicDriveExtrasActive());
+        engine.setShiftIntensity(this.config.shiftFeel.shiftIntensity ?? 0.72);
+        this.engine = engine;
+      } catch (error) {
+        reportAudioError(error);
+        trackEvent("audio_error", { kind });
+        this.status = "error";
+        this.error = "Audio unavailable";
+        this.kind = "idle";
+        throw error;
+      }
+    } finally {
+      this.beginning -= 1;
     }
   }
 

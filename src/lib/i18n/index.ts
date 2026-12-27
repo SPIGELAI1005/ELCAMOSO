@@ -27,6 +27,7 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "discover.emptyFavorites": "Star any sound to keep it here.",
     "discover.emptyRecent": "Play a sound and it will appear here.",
     "discover.findOptional": "Optional: help me find a sound",
+    "discover.parkedPreview": "Parked preview · up to 20 seconds · Drive sound unchanged",
     "nav.sounds": "Sounds",
     "nav.browseSounds": "Browse all",
     "sounds.search": "Search sounds",
@@ -54,9 +55,11 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "account.signInBody":
       "Sign in to sync your plan, save Dynamic Drive Preview, and pick up where you left off.",
     "account.ageConfirm": "I confirm that I am at least 16 years old.",
-    "account.ageConfirmHint": "Required to create a new account. Existing accounts can sign in as usual.",
+    "account.ageConfirmHint":
+      "Required to create a new account. Existing accounts can sign in as usual.",
     "account.ageRequired": "Please confirm that you are at least 16 years old.",
-    "account.termsConfirmHint": "Required to create a new account. Existing accounts can sign in as usual.",
+    "account.termsConfirmHint":
+      "Required to create a new account. Existing accounts can sign in as usual.",
     "account.termsRequired": "Please accept the Terms of Use and Privacy Policy.",
     "account.turnstileRequired": "Please complete the bot check and try again.",
     "account.profileTitle": "Your account",
@@ -147,6 +150,7 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "discover.emptyFavorites": "Markiere Sounds mit einem Stern, um sie hier zu speichern.",
     "discover.emptyRecent": "Gespielte Sounds erscheinen hier.",
     "discover.findOptional": "Optional: Hilfe bei der Sound-Auswahl",
+    "discover.parkedPreview": "Hörprobe im Stand · bis zu 20 Sekunden · Drive-Sound unverändert",
     "nav.sounds": "Klange",
     "nav.browseSounds": "Alle anzeigen",
     "sounds.search": "Sounds suchen",
@@ -174,10 +178,13 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "account.signInBody":
       "Melde dich an, um deinen Plan zu synchronisieren und Dynamic Drive Preview zu speichern.",
     "account.ageConfirm": "Ich bestaetige, dass ich mindestens 16 Jahre alt bin.",
-    "account.ageConfirmHint": "Erforderlich, um ein neues Konto zu erstellen. Bestehende Konten koennen sich wie gewohnt anmelden.",
+    "account.ageConfirmHint":
+      "Erforderlich, um ein neues Konto zu erstellen. Bestehende Konten koennen sich wie gewohnt anmelden.",
     "account.ageRequired": "Bitte bestaetige, dass du mindestens 16 Jahre alt bist.",
-    "account.termsConfirmHint": "Erforderlich, um ein neues Konto zu erstellen. Bestehende Konten koennen sich wie gewohnt anmelden.",
-    "account.termsRequired": "Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklaerung.",
+    "account.termsConfirmHint":
+      "Erforderlich, um ein neues Konto zu erstellen. Bestehende Konten koennen sich wie gewohnt anmelden.",
+    "account.termsRequired":
+      "Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklaerung.",
     "account.turnstileRequired": "Bitte schliesse die Bot-Pruefung ab und versuche es erneut.",
     "account.profileTitle": "Dein Konto",
     "account.signOut": "Abmelden",
@@ -264,6 +271,8 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "discover.emptyFavorites": "Marchează un sunet cu stea pentru a-l păstra aici.",
     "discover.emptyRecent": "Sunetele ascultate vor apărea aici.",
     "discover.findOptional": "Opțional: ajută-mă să găsesc un sunet",
+    "discover.parkedPreview":
+      "Probă în staționare · până la 20 secunde · sunetul de condus rămâne neschimbat",
     "nav.sounds": "Sunete",
     "nav.browseSounds": "Vezi toate",
     "sounds.search": "Cauta sunete",
@@ -291,11 +300,15 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     "account.signInBody":
       "Autentifica-te pentru a-ti sincroniza planul si a salva Dynamic Drive Preview.",
     "account.ageConfirm": "Confirm ca am cel putin 16 ani.",
-    "account.ageConfirmHint": "Necesar pentru a crea un cont nou. Conturile existente se pot autentifica ca de obicei.",
+    "account.ageConfirmHint":
+      "Necesar pentru a crea un cont nou. Conturile existente se pot autentifica ca de obicei.",
     "account.ageRequired": "Te rugam sa confirmi ca ai cel putin 16 ani.",
-    "account.termsConfirmHint": "Necesar pentru a crea un cont nou. Conturile existente se pot autentifica ca de obicei.",
-    "account.termsRequired": "Te rugam sa accepti Termenii de utilizare si Politica de confidentialitate.",
-    "account.turnstileRequired": "Te rugam sa completezi verificarea anti-bot si sa incerci din nou.",
+    "account.termsConfirmHint":
+      "Necesar pentru a crea un cont nou. Conturile existente se pot autentifica ca de obicei.",
+    "account.termsRequired":
+      "Te rugam sa accepti Termenii de utilizare si Politica de confidentialitate.",
+    "account.turnstileRequired":
+      "Te rugam sa completezi verificarea anti-bot si sa incerci din nou.",
     "account.profileTitle": "Contul tau",
     "account.signOut": "Deconectare",
     "account.signingOut": "Deconectare…",

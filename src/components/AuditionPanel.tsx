@@ -10,6 +10,7 @@ import {
   type ProfileTuning,
 } from "@/lib/drive/settings";
 import { getProfile } from "@/lib/sound/profiles";
+import { useFeatureAccess } from "@/lib/entitlements/selectors";
 import { getSession } from "@/lib/drive/session";
 import { HeadroomMeter } from "@/components/HeadroomMeter";
 import { EnvironmentPicker } from "@/components/EnvironmentPicker";
@@ -22,6 +23,7 @@ import { QuickJump } from "@/components/QuickJump";
  */
 export function AuditionPanel({ profileId }: { profileId: string }) {
   const { settings, update } = useSettings();
+  const access = useFeatureAccess();
   const reducedMotion = useReducedMotion();
   const profile = getProfile(profileId);
   const tuning = getTuning(settings, profileId);
@@ -63,6 +65,8 @@ export function AuditionPanel({ profileId }: { profileId: string }) {
         className="mb-10 border-b border-border pb-8"
         settings={settings}
         onSelect={(id) => {
+          if (!access.canDriveWithProfile(id)) return;
+          getSession().stopCatalogPreview();
           update({ profileId: id });
           // If preview is already running, switch in place so Listen matches the pick.
           if (active) void getSession().listenProfile(id);
@@ -86,7 +90,8 @@ export function AuditionPanel({ profileId }: { profileId: string }) {
           </div>
         </div>
         <button
-          onClick={() => (active ? stop() : void start())}
+          disabled={!active && !access.canDriveWithProfile(profileId)}
+          onClick={() => (active ? stop() : access.canDriveWithProfile(profileId) && void start())}
           className="h-12 rounded-full border border-border px-8 text-xs tracking-[0.24em] uppercase transition-colors hover:bg-secondary"
           aria-pressed={active}
         >

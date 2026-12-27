@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { aiCopyFor } from "@/lib/cloud/ai-copy";
 import { AI_PROMPT_MAX_CHARS } from "@/lib/cloud/ai-contract";
-import { getSession } from "@/lib/drive/session";
 import { findSoundFn } from "@/lib/cloud/server-fns";
 import { FIND_SOUND_EXAMPLES, findSoundsFromPrompt, type SoundMatch } from "@/lib/sound/find-sound";
 import { useSettings } from "@/lib/drive/useSettings";
@@ -17,7 +16,7 @@ interface Props {
  * Uses on-device matching first; optional cloud refine when available.
  */
 export function FindSoundPanel({ className = "", onSelect }: Props) {
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const aiCopy = aiCopyFor(settings.language);
   const { isAdmin } = useAccount();
   const [prompt, setPrompt] = useState("");
@@ -59,9 +58,7 @@ export function FindSoundPanel({ className = "", onSelect }: Props) {
   };
 
   const listen = (match: SoundMatch) => {
-    update({ profileId: match.profileId });
     onSelect?.(match.profileId);
-    void getSession().listenProfile(match.profileId, 70);
   };
 
   return (

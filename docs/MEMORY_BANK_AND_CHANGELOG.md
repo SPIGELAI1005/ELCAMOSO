@@ -211,6 +211,14 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P1 bounded parked catalog previews (candidate)
+
+- Locked profile listening uses an ephemeral session lease (maximum 20 seconds), not the persisted Drive pick. Stop, navigation, hidden tab and any new session revoke the lease, including pending audio startup. Header preview and Find suggestions respect the same limits; advanced A/B and quick jump use Drive-entitled sounds only. No sound DSP or assets changed.
+
+### 2026-12-27 — P1 device-local cabin setups (candidate)
+
+- Three initially empty saved cabin setups in Sound settings; explicit save/replace/apply/remove, bounded master volume and EQ only, no profile/boost/cloud/location storage. Parked idle-state and native capture guard checked at click, full device reset clears slots. EN/DE/RO controls; no sound assets or cockpit changes.
+
 ### 2026-12-27 — Approved P0/P1 production release guard
 
 - Combined release retains the tested feature changes and makes production build migration verification read-only. Pending or mismatched journal entries block deployment; no implicit production DDL, even with an inherited build opt-in. No new migrations.

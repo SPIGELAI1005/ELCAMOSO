@@ -157,3 +157,15 @@ production-complete release yet. The hard blockers are:
 | No destructive telemetry reads or runtime migrations from Admin GET | usage-report read-only adapter, admin users GET returns schema unavailable | usage-report.test.ts; source guard |
 | Calendar DAU/WAU; data status and event-date aggregation | server usage snapshot and admin analytics panel | synthetic calendar, missing storage, partial, late event and legacy overlap tests |
 | Privacy and honest source coverage | no device IDs in report, generic error categories, timestamp and scope, Stripe account/currency labeling | synthetic read and admin source checks |
+
+## 2026-12-27 P1 cabin setups
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| P1 device-local cabin setups: three explicit volume/EQ slots, no automatic changes or profile selection, parked-only apply and clear/reset | cabin-setups.test.ts, e2e/cabin-setups.spec.ts; physical cabin validation not performed | Candidate |
+
+## 2026-12-27 P1 parked catalog preview
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Bounded ephemeral preview; real Drive pick untouched | DriveSession preview lease; Discover/Header/Find controls | e2e/catalog-preview.spec.ts, existing discovery and entitlement tests |
