@@ -211,6 +211,12 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P0 release gate follow-up (candidate, not production)
+
+- First full CI run surfaced six obsolete browser assertions on each viewport (landing copy/Start button, exact legal link, disabled Demo redirect, Drive start accessible name, World list versus hero gradient). Updated the assertions to verify the current intentional behavior rather than removing coverage or re-enabling Demo.
+- The unchanged Retro Arcade baseline failed the existing sample-peak ceiling at -0.806 dBFS. Retained the original musical mix and ceiling, adding only 0.5 dB post-oversampling headroom for Retro Arcade. Other profiles are unity; existing protected sound banks and synthesis stay untouched. Original peak, loudness, low-frequency and audible-idle checks remain mandatory.
+- Release checks must rerun at the updated commit; no production promotion without approval and the P0 release prerequisites.
+
 ### 2026-12-26 — Product maturity roadmap and P0 foundation (candidate, not production)
 
 - Owner approved the ordered security/reliability → Quick Start/navigation → performance/native → differentiation roadmap.
