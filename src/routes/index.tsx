@@ -6,7 +6,11 @@ import { DriveSpecialBanner } from "@/components/DriveSpecialBanner";
 import { HalloweenBanner } from "@/components/HalloweenBanner";
 import { LandingHero } from "@/components/LandingHero";
 import { LandingPlansSection } from "@/components/LandingPlansSection";
-import { MODE_DEMO_SRC, ModeDemoButton, SILENT_CAPTURE_DEMO_SRC } from "@/components/experiences/ModeDemoButton";
+import {
+  MODE_DEMO_SRC,
+  ModeDemoButton,
+  SILENT_CAPTURE_DEMO_SRC,
+} from "@/components/experiences/ModeDemoButton";
 import { ExperienceFamilyGrid } from "@/components/experiences/ExperienceFamilyGrid";
 import { ElcamosoMark } from "@/components/ElcamosoLogo";
 import { EXPERIENCE_FAMILIES, isDriveSongEnabled } from "@/lib/experiences";
@@ -21,12 +25,7 @@ export const Route = createFileRoute("/")({
       ...head,
       links: [
         ...(head.links ?? []),
-        ...(first
-          ? [
-              { rel: "preload", as: "image", href: first.avif, type: "image/avif" },
-              { rel: "preload", as: "image", href: first.webp, type: "image/webp" },
-            ]
-          : []),
+        ...(first ? [{ rel: "preload", as: "image", href: first.avif, type: "image/avif" }] : []),
       ],
     };
   },

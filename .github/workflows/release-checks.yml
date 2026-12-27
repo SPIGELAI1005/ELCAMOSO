@@ -35,7 +35,9 @@ jobs:
       - name: Unit and integration tests
         run: npm test
       - name: Production-mode application build (without live credentials)
-        run: npm run build
+        run: |
+          npm run build
+          node --unhandled-rejections=strict scripts/built-server-smoke.mjs
         env:
           VERCEL_ENV: preview
 

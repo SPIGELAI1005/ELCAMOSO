@@ -734,3 +734,8 @@ Usage Insights remains explicitly opt-in. Its admin-reporting pipeline uses a bo
 ### P2 playback quality metrics
 
 Report observed browser audio-engine playback separately for live Drive and parked audition. Require a running non-muted audio context and observed advancing audio clock while the foreground tab has explicit Usage Insights consent; do not infer playback from a mounted cockpit. Periodic bounded duration checkpoints and separate start/end events exclude known admin, simulated Drive, silent capture, replay, and A/B paths. User-created names, waveforms, motion and precise location are never included. Counts are conservative observed rendering segments, not verified physical cabin sound, listener presence or skips. Legacy cockpit measurements remain labeled separately. See `docs/P2_PLAYBACK_METRICS.md`.
+
+
+### P2 performance baseline and packaged-server safety
+
+The initial landing picture uses one browser-selected format, with AVIF preload only and normal WebP/PNG fallback. Reduced motion never fetches a future hero slide; animated next-slide loading uses the same picture negotiation at low priority after intro reveal. Lazy server-side OG rendering must not initialize WASM dependencies on public navigation. Preserve the existing card layout and font bytes; release checks verify guest SSR and dynamic PNG using an isolated built function. See `docs/P2_PERFORMANCE_BASELINE.md` for measured cold/warm limitations and remaining offline/first-sound work.

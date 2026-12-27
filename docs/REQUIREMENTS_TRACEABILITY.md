@@ -50,6 +50,14 @@ Status meanings:
 | No passive cockpit measurements in new pipeline; legacy reports retained | Event and report tests; distinct admin charts | Candidate; production not exercised |
 | Retire unused raw browser telemetry upload while preserving local diagnostics | Browser queue retirement and consent tests; server compatibility sink | Candidate; no production data mutation |
 
+## P2 performance (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Avoid duplicate hero format and static reduced-motion prefetch | Landing browser test; production-bundle resource comparisons in performance baseline | Candidate; actual devices untested |
+| Packaged guest SSR and dynamic social-card rendering | `scripts/built-server-smoke.mjs`: isolated deployment copy, strict process rejection and 1200×630 PNG | Candidate; production not exercised |
+| First-sound latency and offline readiness | Synthetic cold/warm measurements, worker static byte inventory and local readiness probe | Partial; follow-up required |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |
