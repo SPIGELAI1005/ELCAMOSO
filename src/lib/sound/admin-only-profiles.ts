@@ -2,8 +2,9 @@
  * Profiles that are playable only for signed-in admins (allowlist or role=admin).
  * Same gate as /admin and RUMOSO: requireAdmin / the admin role.
  *
- * Caravan Carriage is in this set while its street-call audio is a TEST ONLY
- * Suno free-plan overlay, not licensed for public use.
+ * Caravan Carriage stays in this set (admin-only live test) after the
+ * street-call overlays were replaced with a Suno Pro regeneration, until
+ * George has listened and approved a public release.
  */
 import { FALLBACK_SOUND_PROFILE_ID } from "@/lib/sound/profile-access-config";
 
