@@ -739,3 +739,8 @@ Report observed browser audio-engine playback separately for live Drive and park
 ### P2 performance baseline and packaged-server safety
 
 The initial landing picture uses one browser-selected format, with AVIF preload only and normal WebP/PNG fallback. Reduced motion never fetches a future hero slide; animated next-slide loading uses the same picture negotiation at low priority after intro reveal. Lazy server-side OG rendering must not initialize WASM dependencies on public navigation. Preserve the existing card layout and font bytes; release checks verify guest SSR and dynamic PNG using an isolated built function. See `docs/P2_PERFORMANCE_BASELINE.md` for measured cold/warm limitations and remaining offline/first-sound work.
+
+
+### P2 offline preparation
+
+Do not make fresh service-worker activation wait for the full recorded library. Offer an explicit parked offline-package preparation in Settings → Driving, with progress, cancel and retry, locale-aware instructions and active driving/capture lock. The package verifies bounded same-origin hashed client assets and credential-free public canonical shells plus the existing recorded bank list. Never cache real personalized SSR, private/signed/query/range/API responses, or fallback HTML masquerading as static assets. Retain the previous complete shell until a new package succeeds, preserve only known unchanged v91 bank assets on upgrade, and keep normal navigation network-first. Communicate that premium streaming and other features may still require connectivity. See `docs/P2_OFFLINE_PREPARATION.md`.

@@ -58,6 +58,14 @@ Status meanings:
 | Packaged guest SSR and dynamic social-card rendering | `scripts/built-server-smoke.mjs`: isolated deployment copy, strict process rejection and 1200×630 PNG | Candidate; production not exercised |
 | First-sound latency and offline readiness | Synthetic cold/warm measurements, worker static byte inventory and local readiness probe | Partial; follow-up required |
 
+## P2 offline preparation (2026-12-28 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Fresh activation avoids 21 MB eager recorded download; explicit parked cancellation | `scripts/built-offline-browser.mjs` actual packaged Chromium, cancel/retry | Candidate; actual devices untested |
+| Offline direct canonical guest app, recorded sound bank preparation | Build manifest, versioned pointer, offline browser recovery checks | Candidate; other routes/private streaming and hardware unverified |
+| Preserve approved public cache boundaries and unchanged banks | `scripts/sw-privacy.test.mjs`, `sw-precache.test.ts`; allowlist migration only, no new audio bytes | Candidate; production not exercised |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |

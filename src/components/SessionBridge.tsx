@@ -137,6 +137,18 @@ export function SessionBridge() {
     void navigator.serviceWorker.register("/sw.js");
   }, []);
 
+  // A parked download in any tab must yield before audio or capture begins.
+  const nativeActive = useSessionSelector((snap) => ({ active: snap.nativeCapture.active })).active;
+  useEffect(() => {
+    if (sessionUi.status !== "idle" || nativeActive) {
+      try {
+        navigator.serviceWorker?.controller?.postMessage({ type: "ELCAMOSO_OFFLINE_CANCEL" });
+      } catch {
+        /* worker unavailable or switching */
+      }
+    }
+  }, [sessionUi.status, nativeActive]);
+
   useEffect(() => {
     document.documentElement.lang = settings.language;
   }, [settings.language]);

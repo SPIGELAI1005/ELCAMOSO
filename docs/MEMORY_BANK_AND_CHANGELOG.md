@@ -211,6 +211,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-28 — P2 offline preparation candidate
+
+- Replace blocking full recorded-bank installation with immediate worker activation and explicit parked download in Settings → Driving. Preserve unchanged allowlisted v91 audio; purge older app caches without touching unrelated data.
+- Build a bounded hashed-client manifest and publish a complete versioned anonymous core only after all assets and documents are verified. No personalized SSR, signed/token/API/range/private or HTML-fallback asset caching.
+- Actual built mobile-size browser verified no eager bank downloads, cancel/retry, complete 103 recorded files, offline direct Drive/Discover hydration and real parked audition engine state. See `docs/P2_OFFLINE_PREPARATION.md`; no hardware/production claims or sound changes.
+
+
 ### 2026-12-27 — P2 performance and packaged-server candidate
 
 - Local production-bundle Chromium cold/warm baseline identified duplicate hero downloads: reduced-motion landing transferred three images (422 KB) versus one (126 KB) after the change; same original artwork/format fallback and animation.
