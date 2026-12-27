@@ -21,7 +21,8 @@ async function guard(request: Request): Promise<AdminIdentity | Response> {
   try {
     return await requireAdmin(readAccountSessionToken(request));
   } catch (error) {
-    if (error instanceof AdminAuthError) return jsonResponse({ error: error.message }, error.status);
+    if (error instanceof AdminAuthError)
+      return jsonResponse({ error: error.message }, error.status);
     return jsonResponse({ error: "Unavailable" }, 500);
   }
 }
@@ -42,17 +43,20 @@ export const Route = createFileRoute("/api/admin/users")({
         try {
           const id = url.searchParams.get("id");
           if (id) return jsonResponse({ configured: true, detail: await getUserDetail(id) });
-          const [list, promos] = await Promise.all([searchUsers(url.searchParams.get("q") ?? ""), listPromos()]);
+          const [list, promos] = await Promise.all([
+            searchUsers(url.searchParams.get("q") ?? ""),
+            listPromos(),
+          ]);
           return jsonResponse({ configured: true, users: list, promos });
         } catch (e) {
           if (isMissingTables(e)) {
-            try {
-              const { runPendingMigrations } = await import("@/lib/db/runtime-migrate.server");
-              const applied = await runPendingMigrations();
-              return jsonResponse({ configured: true, users: [], promos: [], migrated: applied });
-            } catch (m) {
-              return fail(m);
-            }
+            return jsonResponse(
+              {
+                error:
+                  "Database schema unavailable. Verify the approved release migration; dashboard reads never run migrations.",
+              },
+              503,
+            );
           }
           return fail(e);
         }
@@ -61,7 +65,8 @@ export const Route = createFileRoute("/api/admin/users")({
         const admin = await guard(request);
         if (admin instanceof Response) return admin;
         const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-        if (!b || typeof b["action"] !== "string") return jsonResponse({ error: "Bad request" }, 400);
+        if (!b || typeof b["action"] !== "string")
+          return jsonResponse({ error: "Bad request" }, 400);
         const userId = String(b["userId"] ?? "");
         const profileId = String(b["profileId"] ?? "");
         const days = b["days"] == null || b["days"] === "" ? null : Number(b["days"]);
@@ -115,7 +120,8 @@ function classifyDbError(e: unknown): string {
     .slice(0, 160);
   let hint = "unexpected";
   if (/ENOTFOUND|EAI_AGAIN/i.test(m)) hint = "host not found";
-  else if (/ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|timeout/i.test(m)) hint = "cannot reach database host";
+  else if (/ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|timeout/i.test(m))
+    hint = "cannot reach database host";
   else if (/password authentication|28P01/i.test(m)) hint = "wrong database password";
   else if (/tenant|user not found|XX000/i.test(m)) hint = "pooler user/region wrong";
   else if (/does not exist|42P01|42704/i.test(m)) hint = "tables missing";

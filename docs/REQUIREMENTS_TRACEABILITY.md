@@ -149,3 +149,11 @@ production-complete release yet. The hard blockers are:
 | Four primary destinations, stable URLs, secondary routes retained | BrandNav / PrimaryBottomNav / Discover | e2e/discovery.spec.ts, landing smoke |
 | Local bounded actual listening history and reset, no location or cloud | RecentSoundsBridge / discovery / device reset | discovery.test.ts, e2e/discovery.spec.ts |
 | Visible/entitled collections and parked-only interactions | Discover / Garage / DrivingInteractionGate | discovery.test.ts, browser discovery and display checks |
+
+## 2026-12-27 P0 Admin reporting safety follow-up
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| No destructive telemetry reads or runtime migrations from Admin GET | usage-report read-only adapter, admin users GET returns schema unavailable | usage-report.test.ts; source guard |
+| Calendar DAU/WAU; data status and event-date aggregation | server usage snapshot and admin analytics panel | synthetic calendar, missing storage, partial, late event and legacy overlap tests |
+| Privacy and honest source coverage | no device IDs in report, generic error categories, timestamp and scope, Stripe account/currency labeling | synthetic read and admin source checks |

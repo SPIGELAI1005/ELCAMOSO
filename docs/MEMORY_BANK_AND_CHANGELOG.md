@@ -211,6 +211,12 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P0 Admin reporting integrity follow-up (candidate, not production)
+
+- Non-destructive admin telemetry reads, correct UTC DAU/WAU calendar windows, late event merge, explicit partial/unavailable and historical reconciliation states. Separate access audit remains; admin users GET never runs migrations. No telemetry deletion/backfill or real billing/account/DB operation.
+- Device IDs stay server-side; report has source/read timestamp, scope and honest labels; Stripe account-level counts and EUR-only captured charges display mode and caps. See ADMIN_REPORTING_INTEGRITY.md. This is a safety gate before live promotion, not a complete business intelligence system.
+
+
 ### 2026-12-27 — P1 navigation and discovery (candidate, not production)
 
 - Four primary destinations replace overlapping Sounds and Explore shortcuts outside Drive. Discover keeps /sounds, links to experience families and Studio, and prioritizes search, curated collections and direct favorite/preview actions. More keeps secondary routes, existing footer/legal/account links remain.

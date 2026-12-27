@@ -55,10 +55,20 @@ function AdminPage() {
           DATABASE_URL is not configured on this deployment – metrics and audit log are unavailable.
         </p>
       )}
+      {o.databaseConfigured && !o.databaseReadAt ? (
+        <p className="mt-4 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm">
+          Database read unavailable. Account statistics and audit entries are unknown.
+        </p>
+      ) : null}
+      {o.databaseReadAt ? (
+        <p className="mt-3 text-xs opacity-70">
+          Accounts source: PostgreSQL · read {new Date(o.databaseReadAt).toLocaleString()}
+        </p>
+      ) : null}
       <section className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
-        <Stat label="Users" value={o.userCount} />
-        <Stat label="Subscriptions" value={o.subscriptionCount} />
-        <Stat label="Active sessions" value={o.activeSessionCount} />
+        <Stat label="Registered accounts" value={o.userCount} />
+        <Stat label="Subscription records (all statuses)" value={o.subscriptionCount} />
+        <Stat label="Valid login sessions (not online)" value={o.activeSessionCount} />
       </section>
       <AdminUsersPanel />
       <AdminAnalyticsPanel />
@@ -66,7 +76,7 @@ function AdminPage() {
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Audit log</h2>
         {o.recentAudit.length === 0 ? (
-          <p className="mt-2 text-sm opacity-70">No entries yet.</p>
+          <p className="mt-2 text-sm opacity-70">No audit entries returned.</p>
         ) : (
           <ul className="mt-2 space-y-1 text-sm">
             {o.recentAudit.map((r, i) => (

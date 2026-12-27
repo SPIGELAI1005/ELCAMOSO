@@ -51,6 +51,7 @@ export function requireAdmin(sessionToken: string | null | undefined): Promise<A
 export interface AdminOverview {
   admin: AdminIdentity;
   databaseConfigured: boolean;
+  databaseReadAt: string | null;
   userCount: number | null;
   subscriptionCount: number | null;
   activeSessionCount: number | null;
@@ -62,6 +63,7 @@ export async function loadAdminOverview(admin: AdminIdentity): Promise<AdminOver
   const base: AdminOverview = {
     admin,
     databaseConfigured: hasDb(),
+    databaseReadAt: null,
     userCount: null,
     subscriptionCount: null,
     activeSessionCount: null,
@@ -80,6 +82,7 @@ export async function loadAdminOverview(admin: AdminIdentity): Promise<AdminOver
     const audit = await db.select().from(adminAuditLog).orderBy(desc(adminAuditLog.at)).limit(20);
     return {
       ...base,
+      databaseReadAt: new Date().toISOString(),
       userCount: u?.n ?? 0,
       subscriptionCount: s?.n ?? 0,
       activeSessionCount: a?.n ?? 0,
