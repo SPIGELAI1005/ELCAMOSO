@@ -25,6 +25,14 @@ Status meanings:
 | Database migrations verified before release | Migration gate unit and PGlite rollback/reapplication test; production DB migration ledger check | Candidate; production gate |
 | Prevent new type/lint failures, unit/integration and browser regressions | GitHub Actions workflow; baseline ratchet; require checks via GitHub branch protection | Candidate; branch protection external |
 
+## P1 Quick Start (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Three connection paths; no-GPS audition does not start a journey | `drive-quick-start.spec.ts` desktop/mobile, legacy `/onboarding` redirect; bounded existing sample | Candidate; actual Bluetooth routing manual |
+| Honest one-shot location and optional motion diagnostics | `quick-start.test.ts`, denied/ready GPS and motion browser scenarios; shared GPS help | Candidate; actual iOS/Tesla sensor access manual |
+| Explicit parked start with real motion; preserve standard Drive | Browser first-run/returning, existing GPS recovery and display-size checks; native/intense gates | Candidate; physical-device acceptance manual |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |
