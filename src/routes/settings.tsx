@@ -17,6 +17,7 @@ import {
   type ImportMode,
 } from "@/lib/drive/settings";
 import { CabinSetupsPanel } from "@/components/CabinSetupsPanel";
+import { OfflinePreparationPanel } from "@/components/OfflinePreparationPanel";
 import { CabinEqPanel } from "@/components/CabinEqPanel";
 import { DEFAULT_SHIFT_FEEL } from "@/lib/drive/types-extra";
 import { t, type Locale } from "@/lib/i18n";
@@ -90,8 +91,9 @@ const WORKSPACES: Workspace[] = [
     id: "driving",
     step: "02",
     title: "Driving",
-    hint: "Display size, smart switching, ducking",
-    keywords: "driving drive display size zoom accessibility larger touch cockpit tesla smart switch auto rule suggest ducking call",
+    hint: "Display size, offline, smart switching",
+    keywords:
+      "driving drive display size zoom accessibility larger touch cockpit tesla smart switch auto rule suggest ducking call offline download recorded banks",
   },
   {
     id: "sensors",
@@ -794,10 +796,13 @@ function DriveWorkspace({
   settings: ReturnType<typeof useSettings>["settings"];
   update: ReturnType<typeof useSettings>["update"];
 }) {
-  const { displayLocked } = useSessionSelector((snap) => ({ displayLocked: isDriveDisplayLocked(snap) }));
+  const { displayLocked } = useSessionSelector((snap) => ({
+    displayLocked: isDriveDisplayLocked(snap),
+  }));
   const { size, changeSize } = useDriveDisplaySize(displayLocked);
   return (
     <div className="space-y-12">
+      <OfflinePreparationPanel locale={settings.language} />
       <Block title="Drive display">
         <DriveDisplaySizePicker size={size} onChange={changeSize} disabled={displayLocked} />
       </Block>

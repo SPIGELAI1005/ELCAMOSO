@@ -5,7 +5,10 @@ import vm from "node:vm";
 
 const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const origin = "https://elcamoso.example";
-const currentCache = "elcamoso-shell-v91";
+const currentCache = "elcamoso-shell-v92";
+const version = "1234567890abcdef12345678";
+const asset = "/assets/app-AbCdEf12.js";
+const documentHtml = `<html><script src="${asset}"></script></html>`;
 const key = (req) => new URL(typeof req === "string" ? req : req.url, origin).href;
 
 function worker() {
@@ -15,16 +18,24 @@ function worker() {
   let online = true,
     skipWaiting = 0,
     claimed = 0;
-  let respond = (req, init) =>
-    new Response(init.credentials === "omit" ? "anonymous" : "private user", {
-      headers: {
-        "content-type":
-          key(req).endsWith("/drive") || key(req).endsWith("/sounds") || key(req).endsWith("/")
-            ? "text/html"
-            : "application/octet-stream",
-        "cache-control": "public, max-age=0, must-revalidate",
+  let respond = (req, init) => {
+    const path = new URL(key(req)).pathname;
+    if (path === "/offline-assets.json")
+      return Response.json({ version, assets: [{ path: asset, bytes: 42 }] });
+    const isDocument = ["/", "/drive", "/sounds"].includes(path);
+    return new Response(
+      init.credentials === "omit" ? (isDocument ? documentHtml : "anonymous") : "private user",
+      {
+        headers: {
+          "content-type":
+            key(req).endsWith("/drive") || key(req).endsWith("/sounds") || key(req).endsWith("/")
+              ? "text/html"
+              : "application/octet-stream",
+          "cache-control": "public, max-age=0, must-revalidate",
+        },
       },
-    });
+    );
+  };
   const caches = {
     async open(name) {
       if (!storage.has(name)) storage.set(name, new Map());
@@ -35,6 +46,9 @@ function worker() {
         },
         async put(req, response) {
           data.set(key(req), response.clone());
+        },
+        async keys() {
+          return [...data.keys()].map((url) => new Request(url));
         },
       };
     },
@@ -50,6 +64,9 @@ function worker() {
     Response,
     Headers,
     Promise,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     caches,
     self: {
       location: { origin },
@@ -91,8 +108,23 @@ function worker() {
     });
     return promise;
   }
+  async function message(type, source = origin + "/settings") {
+    const messages = [];
+    let task;
+    handlers.get("message")({
+      source: { url: source },
+      data: { type },
+      ports: [{ postMessage: (data) => messages.push(data) }],
+      waitUntil(p) {
+        task = p;
+      },
+    });
+    if (task) await task;
+    return messages;
+  }
   return {
     storage,
+    message,
     caches,
     request,
     lifecycle,
@@ -109,21 +141,38 @@ function worker() {
   };
 }
 
-test("installation and offline public navigation use credential-free shell only; old app cache purged", async () => {
+test("instant install, migration of known audio only, explicit complete offline package and safe offline shells", async () => {
   const w = worker();
   await (
     await w.caches.open("elcamoso-shell-v90")
   ).put("/account", new Response("prior account data"));
+  const v91 = await w.caches.open("elcamoso-shell-v91");
+  await v91.put(
+    "/sample-packs/recorded/coyote-v2/coyote_v2_4_bank.m4a",
+    new Response("existing bank"),
+  );
+  await v91.put("/drive", new Response("old shell"));
+  await v91.put("/sample-packs/recorded/not-approved.m4a", new Response("unknown asset"));
   await (await w.caches.open("unrelated")).put("/account", new Response("unrelated"));
   await w.lifecycle("install");
   await w.lifecycle("activate");
   assert.deepEqual(w.activated(), [1, 1]);
+  assert.equal(w.fetches.length, 0, "new install performs no heavy network fetch");
   assert(!w.storage.has("elcamoso-shell-v90"));
+  assert(!w.storage.has("elcamoso-shell-v91"));
   assert(w.storage.has("unrelated"));
+  assert.equal(w.storage.get(currentCache).size, 1);
+  assert.equal((await w.message("ELCAMOSO_OFFLINE_STATUS")).at(-1).ready, false);
+  assert.equal((await w.message("ELCAMOSO_OFFLINE_PREPARE", "https://other.example/")).length, 0);
+  assert.equal(w.fetches.length, 0);
+  const completed = (await w.message("ELCAMOSO_OFFLINE_PREPARE")).at(-1);
+  assert.equal(completed.type, "done");
+  assert.equal(completed.ready, true);
   assert(w.fetches.every((i) => i.credentials === "omit" && i.cache === "no-store"));
   assert.equal(await (await w.request("/drive", { document: true })).text(), "private user");
   w.offline();
-  assert.equal(await (await w.request("/drive", { document: true })).text(), "anonymous");
+  assert.equal(await (await w.request("/drive", { document: true })).text(), documentHtml);
+  assert.equal(await (await w.request(asset)).text(), "anonymous");
   assert.equal((await w.request("/account", { document: true })).type, "error");
   assert.equal((await w.request("/drive?upgrade=SECRET", { document: true })).type, "error");
   assert.equal(
@@ -133,10 +182,48 @@ test("installation and offline public navigation use credential-free shell only;
   );
   assert.equal(
     await (await w.request("/sample-packs/recorded/coyote-v2/coyote_v2_4_bank.m4a")).text(),
-    "anonymous",
+    "existing bank",
   );
+  assert.equal(await w.request("/sample-packs/recorded/not-approved.m4a"), undefined);
 });
 
+test("rejects a manifest with private URL and leaves package incomplete", async () => {
+  const w = worker();
+  w.setResponse(() =>
+    Response.json({ version, assets: [{ path: "/api/account?token=secret", bytes: 42 }] }),
+  );
+  const r = (await w.message("ELCAMOSO_OFFLINE_PREPARE")).at(-1);
+  assert.equal(r.type, "failed");
+  assert.equal(r.ready, false);
+  assert.equal(w.fetches.length, 1);
+  assert(w.fetches[0].path.endsWith("/offline-assets.json"));
+});
+
+test("failed assets never publish a complete pointer", async () => {
+  const w = worker();
+  w.setResponse((req) =>
+    new URL(key(req)).pathname === "/offline-assets.json"
+      ? Response.json({ version, assets: [{ path: asset, bytes: 42 }] })
+      : new Response("failed", { status: 503 }),
+  );
+  const r = (await w.message("ELCAMOSO_OFFLINE_PREPARE")).at(-1);
+  assert.equal(r.type, "failed");
+  assert.equal(r.ready, false);
+  assert.equal(w.storage.get(currentCache).has(key("/__elcamoso_offline_pointer__")), false);
+});
+
+test("HTML fallback at a static asset URL cannot make an offline package ready", async () => {
+  const w = worker();
+  w.setResponse((req) =>
+    new URL(key(req)).pathname === "/offline-assets.json"
+      ? Response.json({ version, assets: [{ path: asset, bytes: 42 }] })
+      : new Response("<html>wrong route</html>", { headers: { "content-type": "text/html" } }),
+  );
+  const r = (await w.message("ELCAMOSO_OFFLINE_PREPARE")).at(-1);
+  assert.equal(r.type, "failed");
+  assert.equal(r.ready, false);
+  assert.equal(w.storage.get(currentCache).has(key("/__elcamoso_offline_pointer__")), false);
+});
 test("online SSR navigations and share/token/payment URLs are never stored", async () => {
   const w = worker();
   for (const path of [

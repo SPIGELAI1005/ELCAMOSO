@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "node scripts/migrate-on-build.mjs && vite build",
+    "build": "node scripts/migrate-on-build.mjs && vite build && node scripts/build-offline-manifest.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "test": "vitest run",
