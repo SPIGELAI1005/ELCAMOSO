@@ -13,11 +13,11 @@ CI jobs use no deployment credentials. Preview builds never apply production DB 
 
 ## Database release
 
-The production Vercel build now requires a valid DB connection and fails if migration application or ledger verification fails. Prefer `DATABASE_URL_DIRECT` or `POSTGRES_URL_NON_POOLING` over the pooled runtime `DATABASE_URL`. Do not print URLs/secrets in logs.
+The production Vercel build now requires a valid DB connection and fails if ledger verification fails. Prefer `DATABASE_URL_DIRECT` or `POSTGRES_URL_NON_POOLING` over the pooled runtime `DATABASE_URL`. Do not print URLs/secrets in logs.
 
 - Pre-release: backup/snapshot and verify the production migration journal read-only against the candidate commit. Confirm code and schema are compatible with the **previous** deployment. Never change SQL in an already-applied migration: add a new forward migration instead.
-- Normal release: one authorized production build applies pending migrations and verifies each journal timestamp and SHA-256 hash against Drizzle's recorded ledger.
-- External migration pipeline: `MIGRATE_ON_BUILD=verify-only` on a production build makes it verify only; it still fails on any missing/mismatched row. Only use after a separately authorized migration. For local or CI non-production, no DB connection is required. `MIGRATE_ON_BUILD=1` is an explicit opt-in for a selected non-production connection, not a way to silently target production.
+- Normal release: the production build verifies each journal timestamp and SHA-256 hash against Drizzle’s recorded ledger. It cannot apply pending migrations, even if an inherited `MIGRATE_ON_BUILD=1` is set. This permits a code-only release without making unapproved schema changes.
+- Separate migration pipeline: pending migrations require explicit authorization, backup and verified application before the code release. For local or CI non-production, no DB connection is required. `MIGRATE_ON_BUILD=1` is an explicit opt-in for a selected non-production connection, not a way to silently target production.
 - A mismatch is a release blocker, not an instruction to rewrite the production ledger. Investigate with the DBA and repair forward after backups; do not blindly replay a migration.
 - Serialize production migration/deploy runs; if deploying externally, use a locked deployment environment and prevent concurrent migration runs.
 

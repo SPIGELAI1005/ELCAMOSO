@@ -95,7 +95,12 @@ export function migrationGateConfig(env) {
   if (!url || !/^postgres(?:ql)?:\/\//.test(url)) {
     throw new Error("Migration gate requires a valid Postgres connection string");
   }
-  // An external deployment pipeline may apply the migration itself. Verification
-  // is still mandatory; this cannot be used to bypass a missing migration.
-  return { mode: env.MIGRATE_ON_BUILD === "verify-only" ? "verify-only" : "apply", url };
+  // Production deployments only verify the approved migration ledger. Pending
+  // migrations must be explicitly authorized and applied through the separate
+  // migration pipeline. In particular, an inherited MIGRATE_ON_BUILD=1 cannot
+  // turn a code-only production deployment into a schema change.
+  return {
+    mode: production || env.MIGRATE_ON_BUILD === "verify-only" ? "verify-only" : "apply",
+    url,
+  };
 }

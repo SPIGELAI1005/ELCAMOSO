@@ -39,6 +39,18 @@ test("direct connection preferred; external migrations still require verificatio
     "apply",
   );
 });
+test("production is verify-only even with a legacy migration opt-in", () => {
+  for (const setting of [undefined, "1", "verify-only"]) {
+    assert.equal(
+      migrationGateConfig({
+        VERCEL_ENV: "production",
+        DATABASE_URL: "postgresql://test",
+        MIGRATE_ON_BUILD: setting,
+      }).mode,
+      "verify-only",
+    );
+  }
+});
 test("checked-in migration journal is complete and ordered", async () => {
   const expected = await readExpectedMigrations();
   assert.ok(expected.length >= 21);

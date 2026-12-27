@@ -211,6 +211,10 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — Approved P0/P1 production release guard
+
+- Combined release retains the tested feature changes and makes production build migration verification read-only. Pending or mismatched journal entries block deployment; no implicit production DDL, even with an inherited build opt-in. No new migrations.
+
 ### 2026-12-27 — P0 Admin reporting integrity follow-up (candidate, not production)
 
 - Non-destructive admin telemetry reads, correct UTC DAU/WAU calendar windows, late event merge, explicit partial/unavailable and historical reconciliation states. Separate access audit remains; admin users GET never runs migrations. No telemetry deletion/backfill or real billing/account/DB operation.
