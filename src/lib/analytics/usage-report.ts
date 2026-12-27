@@ -245,7 +245,11 @@ export async function readUsageReport(
       const events = batch.events.filter((e) => {
         const props = e.p ?? {};
         const numeric =
-          e.t === "drive_end" ? ["km", "durationMs"] : e.t === "sound_listen" ? ["ms"] : [];
+          e.t === "drive_end"
+            ? ["km", "durationMs"]
+            : ["sound_listen", "playback_time", "playback_end"].includes(e.t)
+              ? ["ms"]
+              : [];
         if (numeric.some((k) => !validNumber(props[k] ?? 0))) {
           issues.add("invalid-record");
           return false;

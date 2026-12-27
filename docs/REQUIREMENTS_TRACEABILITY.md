@@ -42,6 +42,14 @@ Status meanings:
 | Durable per-device/IP bucket and global ingest limits | `quota.integration.test.ts`; existing Postgres table, no migration | Candidate; production DB not tested |
 | Reports include new v2 records without rewriting legacy data | `usage-report.test.ts`; historical overlap remains explicitly partial | Candidate; live data not reconciled |
 
+## P2 playback intelligence (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Observed rendering starts and bounded duration separate Drive/audition | `playback.test.ts`, actual browser audition `playback-analytics.spec.ts` | Candidate; physical cabin output unverified |
+| No passive cockpit measurements in new pipeline; legacy reports retained | Event and report tests; distinct admin charts | Candidate; production not exercised |
+| Retire unused raw browser telemetry upload while preserving local diagnostics | Browser queue retirement and consent tests; server compatibility sink | Candidate; no production data mutation |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |

@@ -211,6 +211,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P2 playback intelligence candidate
+
+- Retire redundant browser upload to the unread process-local telemetry log; old clients' compatibility sink discards incoming payloads. Runtime crash diagnostics, explicit feedback, share codes and server billing events retain existing behavior.
+- Observe advancing browser audio context time for opted-in live Drive and parked audition, excluding known admin/simulated/silent/replay/A/B sessions. Add separate starts, duration checkpoints and completed short segments to Admin without mixing historical cockpit counts.
+- No audio graph parameter or protected sound changes; only a read-only clock accessor. See `docs/P2_PLAYBACK_METRICS.md` for measurement limitations.
+
+
 ### 2026-12-27 — P2 Usage Insights delivery candidate
 
 - Replace clear-before-send localStorage queue with bounded transactional IndexedDB outbox and immutable acknowledged retries.

@@ -2032,6 +2032,20 @@ export class SoundEngine {
     }
   }
 
+  /** Read-only playback clock; does not inspect, record or modify audio. */
+  getPlaybackClockMs(profileId: string): number | null {
+    if (
+      !this.ctx ||
+      this.ctx.state !== "running" ||
+      this.intentionalSuspend ||
+      this.volume <= 0 ||
+      this.swapping ||
+      this.requestedProfile?.id !== profileId
+    )
+      return null;
+    return this.ctx.currentTime * 1000;
+  }
+
   getVolume() {
     return this.volume;
   }

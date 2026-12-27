@@ -374,16 +374,6 @@ export function DriveCockpit({
       modeId: activeMoodId,
       speedUnit,
     });
-  useEffect(() => {
-    const started = Date.now();
-    const id = profile.id;
-    return () =>
-      track("sound_listen", {
-        profileId: id,
-        ms: Date.now() - started,
-        test: isAdmin || settings.demoMotion,
-      });
-  }, [profile.id, isAdmin, settings.demoMotion]);
   const firstMood = useRef(true);
   useEffect(() => {
     if (firstMood.current) {

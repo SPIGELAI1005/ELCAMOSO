@@ -37,8 +37,6 @@ export interface AnalyticsEvent {
 }
 
 const INSTALL_KEY = "elcamoso.installId";
-const QUEUE_KEY = "elcamoso.telemetry.queue";
-const MAX_QUEUE = 40;
 
 export function installId(): string {
   if (typeof window === "undefined") return "server";
@@ -53,40 +51,8 @@ export function installId(): string {
   }
 }
 
-function readQueue(): AnalyticsEvent[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as AnalyticsEvent[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeQueue(events: AnalyticsEvent[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(QUEUE_KEY, JSON.stringify(events.slice(-MAX_QUEUE)));
-  } catch {
-    /* storage full: drop */
-  }
-}
-
 export function trackEvent(name: AnalyticsName, meta?: AnalyticsEvent["meta"]) {
   if (typeof window === "undefined") return;
   const event: AnalyticsEvent = { name, at: Date.now(), ...(meta ? { meta } : {}) };
   window.dispatchEvent(new CustomEvent("elcamoso:analytics", { detail: event }));
-}
-
-export function enqueueIfEnabled(enabled: boolean, event: AnalyticsEvent) {
-  if (!enabled) return;
-  writeQueue([...readQueue(), event]);
-}
-
-export function drainQueue(): AnalyticsEvent[] {
-  const events = readQueue();
-  writeQueue([]);
-  return events;
 }

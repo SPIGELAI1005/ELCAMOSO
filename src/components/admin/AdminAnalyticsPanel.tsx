@@ -126,11 +126,14 @@ function H({ children }: { children: React.ReactNode }) {
   );
 }
 
-const top = (o: Record<string, number>, n = 8) =>
+const top = (o: Record<string, number>, n = 8, decimals = 0) =>
   Object.entries(o)
     .sort((a, b) => b[1] - a[1])
     .slice(0, n)
-    .map(([label, value]) => ({ label, value: Math.round(value) }));
+    .map(([label, value]) => ({
+      label,
+      value: Math.round(value * 10 ** decimals) / 10 ** decimals,
+    }));
 
 export function AdminAnalyticsPanel() {
   const [data, setData] = useState<Payload | null>(null);
@@ -294,19 +297,32 @@ export function AdminAnalyticsPanel() {
         </div>
       </div>
 
-      <H>Sounds</H>
+      <H>Sound playback</H>
+      <p className="mb-3 text-xs opacity-60">
+        Opt-in, observed unmuted foreground rendering by the browser audio engine. Not proof of
+        cabin output or listener presence. Drive and parked audition are separate; historical
+        cockpit metrics are not included. Short segments are not necessarily skips.
+      </p>
       <div className="grid gap-3 md:grid-cols-2">
         <div className={card}>
-          <div className="mb-2 text-xs opacity-60">Recorded cockpit profile segments</div>
-          <Bars data={t ? top(t.plays) : null} />
+          <div className="mb-2 text-xs opacity-60">Drive · observed starts</div>
+          <Bars data={t ? top(t.drivePlaybackStarts ?? {}) : null} />
         </div>
         <div className={card}>
-          <div className="mb-2 text-xs opacity-60">Cockpit segment time (min)</div>
+          <div className="mb-2 text-xs opacity-60">Parked audition · observed starts</div>
+          <Bars data={t ? top(t.auditionPlaybackStarts ?? {}) : null} />
+        </div>
+        <div className={card}>
+          <div className="mb-2 text-xs opacity-60">Drive · rendered minutes</div>
           <Bars
             data={
               t
                 ? top(
-                    Object.fromEntries(Object.entries(t.listenMs).map(([k, v]) => [k, v / 60000])),
+                    Object.fromEntries(
+                      Object.entries(t.drivePlaybackMs ?? {}).map(([k, v]) => [k, v / 60000]),
+                    ),
+                    8,
+                    2,
                   )
                 : null
             }
@@ -314,13 +330,69 @@ export function AdminAnalyticsPanel() {
           />
         </div>
         <div className={card}>
-          <div className="mb-2 text-xs opacity-60">Cockpit segments &lt; 10 s</div>
-          <Bars data={t ? top(t.quickSkips) : null} />
+          <div className="mb-2 text-xs opacity-60">Parked audition · rendered minutes</div>
+          <Bars
+            data={
+              t
+                ? top(
+                    Object.fromEntries(
+                      Object.entries(t.auditionPlaybackMs ?? {}).map(([k, v]) => [k, v / 60000]),
+                    ),
+                    8,
+                    2,
+                  )
+                : null
+            }
+            unit=" m"
+          />
         </div>
         <div className={card}>
-          <div className="mb-2 text-xs opacity-60">Shift-mode changes</div>
-          <Bars data={t ? top(t.shiftModes) : null} />
+          <div className="mb-2 text-xs opacity-60">Drive · observed segments &lt; 10 s</div>
+          <Bars data={t ? top(t.driveShortSegments ?? {}) : null} />
         </div>
+        <div className={card}>
+          <div className="mb-2 text-xs opacity-60">
+            Parked audition · observed segments &lt; 10 s
+          </div>
+          <Bars data={t ? top(t.auditionShortSegments ?? {}) : null} />
+        </div>
+      </div>
+
+      <details className="mt-4">
+        <summary className="cursor-pointer text-sm opacity-70">
+          Historical cockpit metrics (not audio playback)
+        </summary>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className={card}>
+            <div className="mb-2 text-xs opacity-60">Recorded cockpit profile segments</div>
+            <Bars data={t ? top(t.plays) : null} />
+          </div>
+          <div className={card}>
+            <div className="mb-2 text-xs opacity-60">Cockpit segment time (min)</div>
+            <Bars
+              data={
+                t
+                  ? top(
+                      Object.fromEntries(
+                        Object.entries(t.listenMs).map(([k, v]) => [k, v / 60000]),
+                      ),
+                    )
+                  : null
+              }
+              unit=" m"
+            />
+          </div>
+          <div className={card}>
+            <div className="mb-2 text-xs opacity-60">Cockpit segments &lt; 10 s</div>
+            <Bars data={t ? top(t.quickSkips) : null} />
+          </div>
+        </div>
+      </details>
+
+      <H>Driving controls</H>
+      <div className={card}>
+        <div className="mb-2 text-xs opacity-60">Shift-mode changes</div>
+        <Bars data={t ? top(t.shiftModes) : null} />
       </div>
 
       <H>Sharing</H>
