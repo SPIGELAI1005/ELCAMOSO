@@ -20,6 +20,12 @@ let currentSrc: string | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
+/** Stop the landing preview before entering parked setup or live Drive. */
+export function stopModeDemo() {
+  shared?.pause();
+  notify();
+}
+
 function getAudio(): HTMLAudioElement {
   if (!shared) {
     shared = new Audio();

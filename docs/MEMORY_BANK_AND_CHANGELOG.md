@@ -211,6 +211,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P1 Quick Start (candidate, not production)
+
+- First Start Drive and legacy `/onboarding` lead to the same parked Quick Start: Tesla browser, other EV via phone Bluetooth, or immediate short engine sample without GPS. Returning drivers keep the existing cockpit, selected profile (including landing Start during promotions), display preferences and Start behavior; existing help button and GPS error expose setup again.
+- Optional one-shot location accuracy and phone-motion checks clearly distinguish permission denied, unavailable, weak fix, and timeout. No coordinates or raw motion are retained. Car audio routing is user-confirmed, not inferred from Bluetooth or browser playback; no check requests permission until clicked.
+- Bounded existing engine demo sample plays locally, stops on exit/hidden/start, and never starts a Drive session or records/rewards a journey. Real Start requires parked acknowledgement and retains intense-sound/native capture confirmation; failed preflight never automatically enables simulated motion. The global Demo route stays disabled.
+- Added EN/DE/RO copy, shared collapsible GPS help, synthetic browser checks on desktop/mobile and a release workflow for stacked roadmap PRs. Physical Tesla, iOS Safari and other EV Bluetooth remain manual acceptance gates.
+
 ### 2026-12-27 — P0 release gate follow-up (candidate, not production)
 
 - First full CI run surfaced six obsolete browser assertions on each viewport (landing copy/Start button, exact legal link, disabled Demo redirect, Drive start accessible name, World list versus hero gradient). Updated the assertions to verify the current intentional behavior rather than removing coverage or re-enabling Demo.
