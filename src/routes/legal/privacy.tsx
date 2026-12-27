@@ -96,9 +96,12 @@ function Privacy() {
         </p>
         <p>
           <strong className="font-normal text-foreground">AI helpers (optional).</strong> If you use
-          prompt-to-sound or Find a sound with a server-side model, the text prompt you submit may
-          be sent to our server and/or a model provider. Do not include personal data or location in
-          prompts.
+          the explicit Refine with AI action for Find a sound or Studio, your sound description and
+          candidate catalog details are processed by our server and OpenAI. For Drive or Replay,
+          Refine with AI sends only rounded duration, average speed, throttle and regenerative
+          braking percentages. No GPS, route, timestamps or raw samples are sent. Ordinary searches,
+          recipes and drive summaries run locally. AI requests are subject to shared quotas (bounded
+          counters, not prompt logs). Do not include personal data or location in prompts.
         </p>
         <p>
           <strong className="font-normal text-foreground">Account and Founder picks.</strong> If you
@@ -210,9 +213,9 @@ function Privacy() {
             “Continue with Google” to sign in (Google sign-in / Google Identity).
           </li>
           <li>
-            <strong className="font-normal text-foreground">OpenAI</strong> — only if you use
-            optional Cloud features that request a language-model response (for example Find a
-            sound). A normal Drive session does not use OpenAI. By default, OpenAI does not use API
+            <strong className="font-normal text-foreground">OpenAI</strong> — only if you use the
+            explicit Refine with AI action in Find a sound, Studio, Drive or Replay. A normal Drive
+            session and ordinary summaries do not use OpenAI. By default, OpenAI does not use API
             inputs or outputs to train or improve its models. We have not opted in to that
             training. OpenAI may retain API data for up to 30 days for abuse monitoring, unless a
             longer period is required by law. Do not include personal data or location in prompts.

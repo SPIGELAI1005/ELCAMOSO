@@ -1,5 +1,3 @@
-import { ChevronDown } from "lucide-react";
-import { UiIcon } from "@/components/ui/ui-icon";
 import { DriveDisplaySizeShortcut } from "@/components/drive/DriveDisplaySizePicker";
 import { isDriveDisplayLocked } from "@/lib/drive/display-size";
 import { useDriveDisplaySize } from "@/lib/drive/useDriveDisplaySize";
@@ -49,6 +47,10 @@ import { TeslaRoadTestHud } from "@/components/TeslaRoadTestHud";
 import { isDriveDebugModeActive } from "@/lib/diagnostics/debug-mode";
 import type { MotionPipelineMetrics } from "@/lib/motion/pipeline-metrics";
 import { formatSpeed, t, type Locale } from "@/lib/i18n";
+import { aiCopyFor } from "@/lib/cloud/ai-copy";
+import { coarseCoachInput } from "@/lib/cloud/ai-contract";
+import { coachCopy } from "@/lib/cloud/store";
+import type { TraceAggregates } from "@/lib/drive/traces";
 import { driveCoachFn } from "@/lib/cloud/server-fns";
 import { getProfile, type SoundProfile } from "@/lib/sound/profiles";
 import { PostDriveExperience } from "@/components/journey/PostDriveExperience";
@@ -66,6 +68,10 @@ import { IncompleteJourneyRecovery } from "@/components/drive/IncompleteJourneyR
 import { shouldCaptureTrace, shouldPlayLiveAudio } from "@/lib/journey-trace";
 import { DEMO_PAGE_ENABLED } from "@/lib/feature-flags";
 import { GettingStartedButton } from "@/components/onboarding/GettingStartedButton";
+import { QuickStartPanel } from "@/components/drive/QuickStartPanel";
+import { GpsHelp } from "@/components/drive/GpsHelp";
+import { quickStartCopy } from "@/lib/drive/quick-start-copy";
+import { stopModeDemo } from "@/components/experiences/ModeDemoButton";
 
 const TeslaDrivePlusUpgrade = lazy(() =>
   import("@/components/TeslaDrivePlusUpgrade").then((m) => ({
@@ -83,6 +89,7 @@ export const Route = createFileRoute("/drive")({
     activateTrial?: boolean;
     upgrade?: string;
     start?: boolean;
+    setup?: boolean;
     googleAuth?: string;
     pair?: string;
     sound?: string;
@@ -92,6 +99,7 @@ export const Route = createFileRoute("/drive")({
     const roadTestRaw = search["roadTest"];
     const activateRaw = search["activateTrial"];
     const startRaw = search["start"];
+    const setupRaw = search["setup"];
     const upgrade = typeof search["upgrade"] === "string" ? search["upgrade"] : undefined;
     const googleAuth = typeof search["googleAuth"] === "string" ? search["googleAuth"] : undefined;
     const out: {
@@ -101,6 +109,7 @@ export const Route = createFileRoute("/drive")({
       activateTrial?: boolean;
       upgrade?: string;
       start?: boolean;
+      setup?: boolean;
       googleAuth?: string;
       pair?: string;
       sound?: string;
@@ -110,6 +119,7 @@ export const Route = createFileRoute("/drive")({
     if (roadTestRaw === true || roadTestRaw === "1" || roadTestRaw === 1) out.roadTest = true;
     if (activateRaw === true || activateRaw === "1" || activateRaw === 1) out.activateTrial = true;
     if (startRaw === true || startRaw === "1" || startRaw === 1) out.start = true;
+    if (setupRaw === true || setupRaw === "1" || setupRaw === 1) out.setup = true;
     if (upgrade) out.upgrade = upgrade;
     if (googleAuth) out.googleAuth = googleAuth;
     if (search["pair"] === "expired" || search["pair"] === "linked") out.pair = search["pair"];
@@ -159,6 +169,7 @@ function DriveScreen() {
     activateTrial,
     upgrade,
     start: autostart,
+    setup: requestSetup,
     googleAuth,
     pair,
     sound: sharedSound,
@@ -176,6 +187,7 @@ function DriveScreen() {
   const [relaySessionId, setRelaySessionId] = useState<string | null>(null);
   const [showTeslaUpgrade, setShowTeslaUpgrade] = useState(false);
   const { settings, update, loaded, loadReport } = useSettings();
+  const aiCopy = aiCopyFor(settings.language);
   const { isAdmin, isLoading: accountLoading } = useAccount();
   const playableId = resolveVisibleProfileId(settings.profileId, isAdmin);
   const profile = getProfile(playableId);
@@ -191,7 +203,8 @@ function DriveScreen() {
     if (
       status === "driving" &&
       driveDisplaySize >= 1.5 &&
-      window.matchMedia("(max-width: 39.99rem), (orientation: landscape) and (max-height: 48rem)").matches
+      window.matchMedia("(max-width: 39.99rem), (orientation: landscape) and (max-height: 48rem)")
+        .matches
     ) {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
@@ -203,10 +216,16 @@ function DriveScreen() {
     throttle: state.throttle,
     regen: state.regen,
   });
-  const [showSafety, setShowSafety] = useState(false);
+  const [showQuickStart, setShowQuickStart] = useState(false);
+  const [setupBlocked, setSetupBlocked] = useState(false);
+  const forceRealMotion = useRef(false);
   const [showIntense, setShowIntense] = useState(false);
   const [showCapturePermission, setShowCapturePermission] = useState(false);
   const [coach, setCoach] = useState<string | null>(null);
+  const [coachAggregates, setCoachAggregates] = useState<TraceAggregates | null>(null);
+  const [coachBusy, setCoachBusy] = useState(false);
+  const [coachSource, setCoachSource] = useState<"local" | "ai" | "fallback">("local");
+  const coachGeneration = useRef(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [postDriveJourneyId, setPostDriveJourneyId] = useState<string | null>(null);
   const [smilesJourney, setSmilesJourney] = useState<JourneySummary | null>(null);
@@ -267,7 +286,16 @@ function DriveScreen() {
       }
     }
     if (apply) update({ profileId: sharedSound });
-  }, [loaded, settings.profileId, sharedSound, update, lockedFallbackId, sharedAccess, isAdmin, accountLoading]);
+  }, [
+    loaded,
+    settings.profileId,
+    sharedSound,
+    update,
+    lockedFallbackId,
+    sharedAccess,
+    isAdmin,
+    accountLoading,
+  ]);
 
   useEffect(() => {
     if (!activateTrial) return;
@@ -313,17 +341,48 @@ function DriveScreen() {
     getSession().setDebugDriveDiagnostics(debugDriveActive);
   }, [debugDriveActive]);
 
-  const needsSetup = loaded && !settings.onboarded && !settings.safetyAcknowledged;
+  const needsSetup = loaded && !settings.safetyAcknowledged;
+  const setupCopy = quickStartCopy(settings.language);
   const storageWarning =
     loaded && (loadReport.outcome === "corrupt" || loadReport.outcome === "unavailable")
       ? "Saved settings could not be read on this device, so defaults are in use. Drive works as normal."
       : null;
 
-  const handleStart = () => {
-    if (!settings.safetyAcknowledged) {
-      setShowSafety(true);
+  const openQuickStart = () => {
+    const snap = getSession().snapshot();
+    if (isDriveDisplayLocked(snap)) return;
+    if (snap.kind !== "idle" && snap.status === "starting") {
+      setSetupBlocked(true);
       return;
     }
+    if (
+      snap.status === "error" ||
+      (snap.kind !== "idle" && ["running", "suspended"].includes(snap.status))
+    ) {
+      // Explicit setup supersedes parked preview/replay; never stop a live drive.
+      void getSession()
+        .stop()
+        .then(() => {
+          if (isDriveDisplayLocked(getSession().snapshot())) return;
+          stopModeDemo();
+          setShowQuickStart(true);
+        });
+      return;
+    }
+    setSetupBlocked(false);
+    stopModeDemo();
+    setShowQuickStart(true);
+  };
+
+  const beginDrive = () => {
+    stopModeDemo();
+    if (shouldPlayLiveAudio(settings.driveOutputMode)) getSession().primeAudioFromUserGesture();
+    update({ lastDriveAt: Date.now(), driveCount: settings.driveCount + 1 });
+    if (forceRealMotion.current) void getSession().startDrive({ demoMotion: false });
+    else void start();
+  };
+
+  const startAfterSafety = () => {
     if (
       shouldCaptureTrace(settings.driveOutputMode) &&
       sessionSnap.nativeCapture.backgroundCapable
@@ -341,16 +400,39 @@ function DriveScreen() {
     beginDrive();
   };
 
-  const beginDrive = () => {
-    update({ lastDriveAt: Date.now(), driveCount: settings.driveCount + 1 });
-    void start();
+  const handleStart = () => {
+    if (displayLocked || showQuickStart) return;
+    ++coachGeneration.current;
+    setCoachAggregates(null);
+    setCoach(null);
+    setCoachBusy(false);
+    setCoachSource("local");
+    forceRealMotion.current = false;
+    if (!settings.safetyAcknowledged) {
+      openQuickStart();
+      return;
+    }
+    startAfterSafety();
+  };
+
+  const acceptQuickStart = () => {
+    if (isDriveDisplayLocked(getSession().snapshot())) return;
+    // A real drive is explicit, never simulated as a result of a failed preflight.
+    forceRealMotion.current = true;
+    update({ safetyAcknowledged: true, onboarded: true, onboardingStep: 2, demoMotion: false });
+    setShowQuickStart(false);
+    startAfterSafety();
   };
 
   const handleStartRef = useRef(handleStart);
   handleStartRef.current = handleStart;
 
   useEffect(() => {
-    if (!autostart || autostartHandled.current || !loaded) return;
+    if (!autostart && !requestSetup) {
+      autostartHandled.current = false;
+      return;
+    }
+    if (autostartHandled.current || !loaded) return;
     autostartHandled.current = true;
     void navigate({
       to: "/drive",
@@ -362,8 +444,21 @@ function DriveScreen() {
       },
       replace: true,
     });
-    if (status === "idle") handleStartRef.current();
-  }, [activateTrial, autostart, cockpit, debug, loaded, navigate, status, upgrade]);
+    if (requestSetup) {
+      if (!displayLocked) openQuickStart();
+    } else if (status === "idle") handleStartRef.current();
+  }, [
+    activateTrial,
+    autostart,
+    requestSetup,
+    cockpit,
+    debug,
+    loaded,
+    navigate,
+    status,
+    upgrade,
+    displayLocked,
+  ]);
 
   const handleStop = async () => {
     const before = getSession().snapshot();
@@ -389,24 +484,32 @@ function DriveScreen() {
       window.setTimeout(() => setSmilesJourney(finished), 600);
     }
     if (aggregates && shouldPlayLiveAudio(before.driveOutputMode ?? "live")) {
-      void driveCoachFn({ data: { aggregates } }).then((result) => {
-        setCoach(`${result.summary} ${result.suggestion}`);
-      });
+      const result = coachCopy(aggregates);
+      ++coachGeneration.current;
+      setCoachAggregates(aggregates);
+      setCoach(`${result.summary} ${result.suggestion}`);
+      setCoachSource("local");
+      setCoachBusy(false);
     }
   };
 
-  const acknowledge = () => {
-    update({
-      safetyAcknowledged: true,
-      onboarded: true,
-      onboardingStep: 2,
-      lastDriveAt: Date.now(),
-      driveCount: settings.driveCount + 1,
-    });
-    setShowSafety(false);
-    if (shouldCaptureTrace(settings.driveOutputMode) && sessionSnap.nativeCapture.backgroundCapable)
-      setShowCapturePermission(true);
-    else void start();
+  // Explicit, one-use opt-in only after the drive. The automatic summary stays on-device.
+  const refineCoach = async () => {
+    if (!coachAggregates || coachBusy || status !== "idle" || sessionSnap.safetyMode) return;
+    const generation = coachGeneration.current;
+    setCoachBusy(true);
+    try {
+      const result = await driveCoachFn({
+        data: { aggregates: coarseCoachInput(coachAggregates), allowCloudAi: true },
+      });
+      if (generation !== coachGeneration.current) return;
+      if (result.suggestion) setCoach(`${coachCopy(coachAggregates).summary} ${result.suggestion}`);
+      setCoachSource(result.source === "ai" ? "ai" : "fallback");
+    } catch {
+      if (generation === coachGeneration.current) setCoachSource("fallback");
+    } finally {
+      if (generation === coachGeneration.current) setCoachBusy(false);
+    }
   };
 
   const liveProfile = getProfile(sessionSnap.profileId);
@@ -424,16 +527,16 @@ function DriveScreen() {
       style={{ "--drive-display-scale": driveDisplaySize } as CSSProperties}
     >
       <h1 className="sr-only">Drive</h1>
-      {status === "idle" ? (
+      {status === "idle" && !showQuickStart ? (
         <FoundersBanner
           compact
           className="drive-display-parked-banner fixed inset-x-0 bottom-0 z-30 hidden border-t border-b-0 sm:block"
         />
       ) : null}
-      {status === "idle" ? (
+      {status === "idle" && !showQuickStart ? (
         <HalloweenBanner className="drive-display-parked-banner fixed inset-x-0 bottom-[29px] z-30 border-t sm:bottom-[29px]" />
       ) : null}
-      {status === "idle" ? (
+      {status === "idle" && !showQuickStart ? (
         <>
           {/* Mobile: inline in the page flow so it never sits under the bottom tab nav. */}
           <DriveSpecialBanner snow={false} className="relative z-10 -mx-6 -mt-6 mb-4 sm:hidden" />
@@ -476,8 +579,13 @@ function DriveScreen() {
           onDismiss={() => setPostDriveJourneyId(null)}
         />
       ) : null}
-      {showSafety ? (
-        <Safety onAccept={acknowledge} onCancel={() => setShowSafety(false)} />
+      {showQuickStart && !displayLocked ? (
+        <QuickStartPanel
+          locale={settings.language}
+          soundName={selectedExperience.name}
+          onClose={() => setShowQuickStart(false)}
+          onStart={acceptQuickStart}
+        />
       ) : showCapturePermission ? (
         <CapturePermission
           quality={settings.captureQuality}
@@ -521,7 +629,12 @@ function DriveScreen() {
           onFinishSuggested={() => void handleStop()}
         />
       ) : status === "error" ? (
-        <ErrorState message={error} locale={settings.language} onRetry={() => void start()} />
+        <ErrorState
+          message={error}
+          locale={settings.language}
+          onRetry={() => void start()}
+          onSetup={openQuickStart}
+        />
       ) : status === "starting" ? (
         <div className="flex flex-1 items-center justify-center">
           <BrandLoader label="Preparing your drive" />
@@ -583,13 +696,19 @@ function DriveScreen() {
             {storageWarning ? (
               <p className="max-w-sm text-xs text-muted-foreground">{storageWarning}</p>
             ) : null}
+            {setupBlocked && sessionSnap.status === "starting" ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {setupCopy.waitPlayback}
+              </p>
+            ) : null}
             {needsSetup ? (
-              <Link
-                to="/onboarding"
-                className="rounded-full border border-border px-6 py-3 text-[11px] tracking-[0.24em] text-muted-foreground uppercase hover:text-foreground"
+              <button
+                type="button"
+                onClick={openQuickStart}
+                className="min-h-12 rounded-full border border-border px-6 py-3 text-[11px] tracking-[0.24em] text-muted-foreground uppercase hover:text-foreground"
               >
-                New here? Run the 3-step setup
-              </Link>
+                {setupCopy.title}
+              </button>
             ) : null}
             <div className="drive-display-primary contents">
               <div className="drive-display-experience">
@@ -608,7 +727,8 @@ function DriveScreen() {
                     data-testid="shared-sound-locked"
                     className="mt-2 text-[10px] tracking-[0.22em] text-muted-foreground uppercase"
                   >
-                    {SOUND_PACKAGE_LABEL[packageForProfile(displayed.id)]} sound · playing free V10 until you upgrade
+                    {SOUND_PACKAGE_LABEL[packageForProfile(displayed.id)]} sound · playing free V10
+                    until you upgrade
                   </p>
                 ) : null}
                 <p className="mt-3 text-sm text-muted-foreground">
@@ -628,7 +748,9 @@ function DriveScreen() {
                 waveResponse={profile.voice.waveResponse}
                 revealFace
                 lines={
-                  settings.driveOutputMode === "capture" ? ["Silent", "Capture"] : ["Start", "Drive"]
+                  settings.driveOutputMode === "capture"
+                    ? ["Silent", "Capture"]
+                    : ["Start", "Drive"]
                 }
                 onStart={() => void handleStart()}
               />
@@ -645,7 +767,27 @@ function DriveScreen() {
                 onChange={(driveOutputMode) => update({ driveOutputMode })}
               />
             </div>
-            {coach ? <p className="max-w-sm text-sm text-muted-foreground">{coach}</p> : null}
+            {coach && !safetyMode && status === "idle" ? (
+              <div className="max-w-sm text-sm text-muted-foreground">
+                <p>{coach}</p>
+                <p className="mt-2 text-xs">
+                  {coachSource === "ai"
+                    ? aiCopy.coachAi
+                    : coachSource === "fallback"
+                      ? aiCopy.coachFallback
+                      : aiCopy.coachLocal}
+                </p>
+                <p className="mt-2 text-xs">{aiCopy.coachHelp}</p>
+                <button
+                  type="button"
+                  disabled={coachBusy}
+                  onClick={() => void refineCoach()}
+                  className="mt-3 min-h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.16em] uppercase disabled:opacity-40"
+                >
+                  {coachBusy ? aiCopy.refining : aiCopy.refine}
+                </button>
+              </div>
+            ) : null}
             {!safetyMode ? (
               <Link
                 to="/replay"
@@ -675,7 +817,16 @@ function DriveScreen() {
           </div>
         </>
       )}
-      <GettingStartedButton hidden={status !== "idle"} />
+      <GettingStartedButton
+        hidden={
+          status !== "idle" ||
+          displayLocked ||
+          showQuickStart ||
+          showIntense ||
+          showCapturePermission
+        }
+        onOpen={openQuickStart}
+      />
     </main>
   );
 }
@@ -739,33 +890,6 @@ function Driving({
             <DriveDiagnosticsPanel className="mt-2 w-full" />
           </>
         ) : null}
-      </div>
-    </div>
-  );
-}
-
-function Safety({ onAccept, onCancel }: { onAccept: () => void; onCancel: () => void }) {
-  return (
-    <div className="mx-auto flex max-w-sm flex-1 flex-col items-center justify-center gap-8 text-center">
-      <ElcamosoMark className="h-10 w-auto" />
-      <p className="text-xl font-light">Set your sound before you move.</p>
-      <p className="text-sm text-muted-foreground">
-        ELCAMOSO responds to the motion of your car. Keep your attention on the road and adjust
-        nothing while driving.
-      </p>
-      <div className="flex w-full flex-col gap-3">
-        <button
-          onClick={onAccept}
-          className="h-14 rounded-full bg-primary text-sm tracking-[0.22em] text-primary-foreground uppercase"
-        >
-          I understand
-        </button>
-        <button
-          onClick={onCancel}
-          className="text-xs tracking-[0.24em] text-muted-foreground uppercase"
-        >
-          Not now
-        </button>
       </div>
     </div>
   );
@@ -849,45 +973,49 @@ function ErrorState({
   message,
   locale,
   onRetry,
+  onSetup,
 }: {
   message: string | null;
   locale: Locale;
   onRetry: () => void;
+  onSetup: () => void;
 }) {
+  const audioFailure = message === "Audio unavailable";
+  const copy = quickStartCopy(locale);
   return (
     <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-5 text-center">
       <ElcamosoMark intensity={0.34} className="h-10 w-auto" />
       <p className="text-xl font-light">
-        {message === "Location unavailable" || !message
-          ? t(locale, "drive.gps.startFailed")
-          : message}
+        {audioFailure
+          ? copy.audioError
+          : message === "Location unavailable" || !message
+            ? t(locale, "drive.gps.startFailed")
+            : message}
       </p>
-      <p className="text-sm text-muted-foreground">{t(locale, "drive.gps.hint")}</p>
+      {!audioFailure && (
+        <p className="text-sm text-muted-foreground">{t(locale, "drive.gps.hint")}</p>
+      )}
       <button
         type="button"
         onClick={onRetry}
         className="h-14 rounded-full bg-primary px-10 text-sm tracking-[0.22em] text-primary-foreground uppercase"
       >
-        {t(locale, "drive.gps.retry")}
+        {audioFailure ? copy.audioRetry : t(locale, "drive.gps.retry")}
       </button>
-      <details className="group w-full rounded-lg border border-foreground/15 text-left">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-          {t(locale, "drive.gps.help")}
-          <UiIcon icon={ChevronDown} className="text-muted-foreground group-open:rotate-180" />
-        </summary>
-        <ol className="list-decimal space-y-3 px-4 ps-9 pb-4 text-sm leading-relaxed text-muted-foreground">
-          <li>{t(locale, "drive.gps.openBrowser")}</li>
-          <li>
-            <strong className="font-medium text-foreground">iPhone (Safari):</strong>{" "}
-            {t(locale, "drive.gps.iphone")}
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Android (Chrome):</strong>{" "}
-            {t(locale, "drive.gps.android")}
-          </li>
-          <li>{t(locale, "drive.gps.retryOutdoors")}</li>
-        </ol>
-      </details>
+      {!audioFailure && <GpsHelp locale={locale} />}
+      <button
+        type="button"
+        onClick={onSetup}
+        className="min-h-12 rounded-full border border-border px-6 text-sm hover:border-foreground"
+      >
+        {quickStartCopy(locale).setup}
+      </button>
+      <Link
+        to="/sounds"
+        className="min-h-11 flex items-center text-sm text-muted-foreground hover:text-foreground"
+      >
+        {quickStartCopy(locale).browse}
+      </Link>
       {DEMO_PAGE_ENABLED ? (
         <Link
           to="/demo"

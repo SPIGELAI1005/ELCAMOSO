@@ -132,6 +132,9 @@ describe("Prompt 13 reward discount fulfilment (test-mode scenarios)", () => {
   let previewImpl: RewardDiscountStripeOps["createInvoicePreview"];
 
   beforeEach(async () => {
+    // Checkout resolves reservation expiry using Date.now(); use the scenario clock.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     restoreEnv(prevEnv);
     resetRewardStoreForTests();
     resetSubscriptionStoreForTests();
@@ -187,6 +190,7 @@ describe("Prompt 13 reward discount fulfilment (test-mode scenarios)", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     setRewardDiscountStripeOpsForTests(null);
     restoreEnv(prevEnv);
     vi.clearAllMocks();

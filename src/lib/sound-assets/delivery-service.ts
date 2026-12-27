@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
 import { findSoundAssetByPath } from "@/lib/sound-assets/catalog";
@@ -19,12 +20,32 @@ function resolveStorageRoot(): string | null {
   return root || null;
 }
 
-function resolveSafeAssetPath(relativePath: string): string {
-  const normalized = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, "");
-  if (!normalized || normalized.startsWith("..") || path.isAbsolute(normalized)) {
+/** Asset identities are literal POSIX storage keys, not normalized user paths. */
+export function resolveSafeAssetPath(relativePath: string): string {
+  if (
+    !relativePath ||
+    relativePath.includes("\\") ||
+    relativePath.includes("%") ||
+    relativePath.includes("?") ||
+    relativePath.includes("#") ||
+    relativePath.includes("\0") ||
+    relativePath.split("/").some((part) => !part || part === "." || part === "..") ||
+    path.isAbsolute(relativePath) ||
+    /^[a-zA-Z]:/.test(relativePath)
+  ) {
     throw new SoundAssetDeliveryError("Invalid asset path", 400);
   }
-  return normalized;
+  return relativePath;
+}
+
+function isInsideStorage(root: string, file: string): boolean {
+  const relative = path.relative(root, file);
+  return (
+    Boolean(relative) &&
+    relative !== ".." &&
+    !relative.startsWith(".." + path.sep) &&
+    !path.isAbsolute(relative)
+  );
 }
 
 export async function deliverSignedSoundAsset(input: {
@@ -73,18 +94,27 @@ export async function deliverSignedSoundAsset(input: {
     throw new SoundAssetDeliveryError("Asset storage is not configured", 503);
   }
 
-  const absolutePath = path.join(storageRoot, safePath);
-  const resolvedRoot = path.resolve(storageRoot);
-  const resolvedFile = path.resolve(absolutePath);
-  if (!resolvedFile.startsWith(resolvedRoot)) {
-    throw new SoundAssetDeliveryError("Invalid asset path", 400);
-  }
-
   let fileBytes: Buffer;
   try {
-    fileBytes = await readFile(resolvedFile);
-  } catch {
+    // Reject symlink escapes as well as lexical traversal. Storage is owned by
+    // this deployment, not writable by client uploads.
+    const realRoot = await realpath(storageRoot);
+    const realFile = await realpath(path.join(realRoot, safePath));
+    if (!isInsideStorage(realRoot, realFile)) {
+      throw new SoundAssetDeliveryError("Invalid asset path", 400);
+    }
+    fileBytes = await readFile(realFile);
+  } catch (error) {
+    if (error instanceof SoundAssetDeliveryError) throw error;
     throw new SoundAssetDeliveryError("Asset file missing", 404);
+  }
+
+  if (
+    (descriptor.byteLength !== undefined && descriptor.byteLength !== fileBytes.byteLength) ||
+    (descriptor.sha256 &&
+      createHash("sha256").update(fileBytes).digest("hex") !== descriptor.sha256)
+  ) {
+    throw new SoundAssetDeliveryError("Asset integrity check failed", 503);
   }
 
   const responseBody = new Uint8Array(fileBytes).buffer as ArrayBuffer;
@@ -93,7 +123,7 @@ export async function deliverSignedSoundAsset(input: {
     headers: {
       "content-type": descriptor.contentType,
       "content-length": String(fileBytes.byteLength),
-      "cache-control": "private, max-age=1800",
+      "cache-control": "private, no-store",
     },
   });
 }

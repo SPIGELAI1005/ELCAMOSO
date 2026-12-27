@@ -45,6 +45,7 @@ export function SmilesModal({
               category={p.category}
               distanceM={journey.distanceM ?? 0}
               durationMs={journey.durationMs}
+              completedAt={journey.createdAt + journey.durationMs}
               trace={null}
               closeControl={
                 <DialogClose

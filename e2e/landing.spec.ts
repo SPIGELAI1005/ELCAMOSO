@@ -12,11 +12,13 @@ test.describe("Landing /", () => {
     await expect(
       page.getByRole("heading", { name: /Your EV\.\s*Your Sound\.\s*More Emotion\./i }),
     ).toBeVisible();
-    await expect(page.getByText(/Engines\. Music\. Worlds\./i).first()).toBeVisible();
     await expect(
-      page.getByText(/Feel the e-motion in your electrical motion\./i).first(),
+      page.locator("#site-footer").getByRole("img", { name: "ELCAMOSO", exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: /start drive/i })).toBeVisible();
+    await expect(
+      page.getByText(/sound experiences.*powerful engines.*music.*immersive worlds/i),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start Drive", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /explore experiences/i })).toBeVisible();
   });
 
@@ -44,7 +46,7 @@ test.describe("Landing /", () => {
   });
 
   test("Start Drive navigates to /drive", async ({ page }) => {
-    await page.getByRole("link", { name: /start drive/i }).click();
+    await page.getByRole("button", { name: "Start Drive", exact: true }).click();
     await expect(page).toHaveURL(/\/drive/);
     await expectAppHealthy(page);
   });
@@ -69,7 +71,7 @@ test.describe("Landing /", () => {
     await expect(footer.getByRole("link", { name: "Impressum" })).toBeVisible();
     await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
     await expect(footer.getByRole("link", { name: "Cookies" })).toBeVisible();
-    await expect(footer.getByRole("link", { name: "Terms" })).toBeVisible();
+    await expect(footer.getByRole("link", { name: "Terms", exact: true })).toBeVisible();
     await expect(footer.getByRole("link", { name: "Accessibility" })).toBeVisible();
   });
 });

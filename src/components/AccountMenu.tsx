@@ -38,14 +38,18 @@ export function AccountMenu({ className, variant = "icon", onNavigate }: Account
   const [signInOpen, setSignInOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
 
   const returnTo = `${location.pathname}${location.searchStr || ""}` || "/drive";
 
   async function handleSignOut() {
     setSigningOut(true);
+    setSignOutError(false);
     try {
       await signOut();
       setProfileOpen(false);
+    } catch {
+      setSignOutError(true);
     } finally {
       setSigningOut(false);
     }
@@ -91,6 +95,7 @@ export function AccountMenu({ className, variant = "icon", onNavigate }: Account
           email={session?.email ?? ""}
           founderSeat={isFounder ? (founder?.seat ?? null) : undefined}
           signingOut={signingOut}
+          signOutError={signOutError}
           onSignOut={() => void handleSignOut()}
           onNavigate={() => {
             setProfileOpen(false);
@@ -141,6 +146,7 @@ export function AccountMenu({ className, variant = "icon", onNavigate }: Account
         email={session?.email ?? ""}
         founderSeat={isFounder ? (founder?.seat ?? null) : undefined}
         signingOut={signingOut}
+        signOutError={signOutError}
         onSignOut={() => void handleSignOut()}
         onNavigate={() => {
           setProfileOpen(false);
@@ -159,6 +165,7 @@ function AccountProfileDialog({
   email,
   founderSeat,
   signingOut,
+  signOutError,
   onSignOut,
   onNavigate,
   reducedMotion,
@@ -170,6 +177,7 @@ function AccountProfileDialog({
   /** undefined = not a Founder; null = Founder without a seat number. */
   founderSeat?: number | null | undefined;
   signingOut: boolean;
+  signOutError: boolean;
   onSignOut: () => void;
   onNavigate: () => void;
   reducedMotion: boolean;
@@ -243,6 +251,11 @@ function AccountProfileDialog({
           >
             {signingOut ? t(language, "account.signingOut") : t(language, "account.signOut")}
           </button>
+          {signOutError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t(language, "account.signOutFailed")}
+            </p>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

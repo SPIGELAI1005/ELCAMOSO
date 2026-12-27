@@ -42,7 +42,10 @@ const PROP_KEYS = new Set([
   "test",
 ]);
 
-export function sanitizeBatch(raw: unknown): AnalyticsBatch | null {
+export function sanitizeBatch(
+  raw: unknown,
+  options?: { historical?: boolean },
+): AnalyticsBatch | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const deviceId = typeof r["deviceId"] === "string" ? r["deviceId"] : "";
@@ -57,8 +60,10 @@ export function sanitizeBatch(raw: unknown): AnalyticsBatch | null {
     if (!e || typeof e !== "object") continue;
     const ev = e as Record<string, unknown>;
     if (!ANALYTICS_EVENT_TYPES.includes(ev["t"] as AnalyticsEventType)) continue;
+    if (options?.historical && typeof ev["at"] !== "number") continue;
     const at = typeof ev["at"] === "number" ? ev["at"] : now;
-    if (at > now + 60_000 || at < now - 45 * 86400_000) continue;
+    if (!Number.isFinite(at) || Math.abs(at) > 8.64e15) continue;
+    if (!options?.historical && (at > now + 60_000 || at < now - 45 * 86400_000)) continue;
     const p: Record<string, string | number | boolean> = {};
     const rp = ev["p"] && typeof ev["p"] === "object" ? (ev["p"] as Record<string, unknown>) : {};
     for (const [k, v] of Object.entries(rp)) {
@@ -117,7 +122,9 @@ export function emptyDay(day: string): DayAggregate {
 }
 
 const inc = (o: Record<string, number>, k: string, by = 1) => {
-  o[k] = (o[k] ?? 0) + by;
+  if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+  const previous = Object.prototype.hasOwnProperty.call(o, k) ? (o[k] ?? 0) : 0;
+  o[k] = previous + by;
 };
 export const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -177,7 +184,18 @@ export function mergeDays(list: DayAggregate[]) {
   const t = emptyDay("total");
   for (const a of list) {
     Object.assign(t.devices, a.devices);
-    for (const k of ["drives", "km", "driveMs", "smilesShown", "smilesShared", "shareVisits", "errors", "soundLoadFails", "teslaErrors", "test"] as const)
+    for (const k of [
+      "drives",
+      "km",
+      "driveMs",
+      "smilesShown",
+      "smilesShared",
+      "shareVisits",
+      "errors",
+      "soundLoadFails",
+      "teslaErrors",
+      "test",
+    ] as const)
       t[k] += a[k];
     for (const k of ["plays", "listenMs", "quickSkips", "shiftModes", "topErrors"] as const)
       for (const [x, v] of Object.entries(a[k])) inc(t[k], x, v);

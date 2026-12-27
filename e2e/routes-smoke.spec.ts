@@ -3,8 +3,6 @@ import { expectAppHealthy, gotoPath, seedReadySettings } from "./helpers";
 
 const ROUTES: { path: string; signal: RegExp }[] = [
   { path: "/", signal: /Your EV/i },
-  { path: "/demo", signal: /Feel the Drive/i },
-  { path: "/drive", signal: /Start Drive|Stop Drive|Sound Active|No motion yet/i },
   { path: "/explore", signal: /Choose what motion becomes/i },
   { path: "/sounds", signal: /Choose your sound/i },
   { path: "/symphony", signal: /Your driving becomes the arrangement/i },
@@ -40,6 +38,18 @@ test.describe("Route smoke", () => {
     });
   }
 
+  test("disabled Demo route returns to the landing page", async ({ page }) => {
+    await gotoPath(page, "/demo");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("button", { name: "Start Drive", exact: true })).toBeVisible();
+  });
+
+  test("Drive renders the real start control", async ({ page }) => {
+    await gotoPath(page, "/drive");
+    await expectAppHealthy(page);
+    await expect(page.getByRole("button", { name: "Start Drive", exact: true })).toBeVisible();
+  });
+
   test("Story begins with the origin story before live-or-later positioning", async ({ page }) => {
     await gotoPath(page, "/story");
     const text = (await page.locator("main").innerText()).toLocaleLowerCase();
@@ -54,7 +64,8 @@ test.describe("Route smoke", () => {
 
   test("World cards do not show decorative gradient placeholders", async ({ page }) => {
     await gotoPath(page, "/worlds");
-    await expect(page.locator("main [class*='bg-gradient']")).toHaveCount(0);
+    await expect(page.locator("#world-list li").first()).toBeVisible();
+    await expect(page.locator("#world-list [class*='bg-gradient']")).toHaveCount(0);
     await expect(page.getByLabel(/Reactive energy/i)).toHaveCount(0);
   });
 });

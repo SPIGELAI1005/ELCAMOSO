@@ -37,6 +37,8 @@ export function makeSamplePeakCeilingCurve(
 export interface PeakProtectStage {
   input: GainNode;
   output: WaveShaperNode;
+  /** Post-oversampling trim; unity except for profiles requiring extra headroom. */
+  headroom: GainNode;
   /** Documented lookahead (ms); WaveShaper path is 0. */
   lookaheadMs: number;
   ceilingLinear: number;
@@ -53,17 +55,22 @@ export function createPeakProtectStage(
   shaper.curve = makeSamplePeakCeilingCurve() as Float32Array<ArrayBuffer>;
   // 2x oversample reduces aliasing from the knee; still not true-peak certified.
   shaper.oversample = "2x";
+  const headroom = ctx.createGain();
+  headroom.gain.value = 1;
   input.connect(shaper);
-  shaper.connect(destination);
+  shaper.connect(headroom);
+  headroom.connect(destination);
   return {
     input,
     output: shaper,
+    headroom,
     lookaheadMs: PEAK_PROTECT_LOOKAHEAD_MS,
     ceilingLinear: SAMPLE_PEAK_CEILING_LINEAR,
     dispose() {
       try {
         input.disconnect();
         shaper.disconnect();
+        headroom.disconnect();
       } catch {
         /* already torn down */
       }

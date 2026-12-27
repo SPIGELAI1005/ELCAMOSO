@@ -27,7 +27,7 @@ function simulate(profileId: string) {
   for (let t = 0; t < 600; t += dt) {
     const phase = t % 60;
     const acc = phase < 8 ? 3.2 : phase < 40 ? 0.2 : phase < 50 ? -2 : 0;
-    speed = Math.max(0, speed + acc * dt);
+    speed = Math.max(0, Math.min(28, speed + acc * dt));
     distanceM += speed * dt;
     const s = computeDriveState({ speed, acceleration: acc, previous: prev, profile, dt });
     prev = s;
@@ -51,7 +51,7 @@ function simulate(profileId: string) {
 }
 
 describe("Smiles are calculated for every sound profile", () => {
-  it("enjoyment is capped and calm long drives stay modest", () => {
+  it("enjoyment is fixed and calm long drives do not earn more", () => {
     expect(enjoymentPoints(500, 6 * 3_600_000)).toBe(ENJOY_MAX);
     expect(enjoymentPoints(0.5, 600_000)).toBe(0);
   });
@@ -79,7 +79,7 @@ describe("Smiles are calculated for every sound profile", () => {
       { profileId: "x", distanceM: 5000, durationMs: 500_000, trace: null, live },
       defaultSmilesSettings(),
     );
-    expect(r.score).toBe(60 + r.enjoyPts);
+    expect(r.score).toBe(ENJOY_MAX);
     expect(r.enjoyPts).toBeGreaterThan(0);
   });
   it("idle / GPS-jitter drive earns 0", () => {
@@ -96,9 +96,9 @@ describe("Smiles are calculated for every sound profile", () => {
       defaultSmilesSettings(),
     );
     expect(r.score).toBe(0);
-    expect(enjoymentPoints(50, 60_000)).toBeLessThanOrEqual(enjoymentPoints(4.2, 60_000));
+    expect(enjoymentPoints(50, 60_000)).toBe(0);
   });
-  it("calm 20-minute drive earns a modest, non-zero score", () => {
+  it("calm 20-minute drive earns the same fixed score", () => {
     const live: JourneySmilesLive = {
       nearRedlineMs: 0,
       raceModeMs: 0,
@@ -111,7 +111,26 @@ describe("Smiles are calculated for every sound profile", () => {
       { profileId: "x", distanceM: 15000, durationMs: 1_200_000, trace: null, live },
       defaultSmilesSettings(),
     );
-    expect(r.score).toBeGreaterThanOrEqual(10);
-    expect(r.score).toBeLessThanOrEqual(30);
+    expect(r.score).toBe(ENJOY_MAX);
+    const spirited = computeSmiles(
+      {
+        profileId: "x",
+        distanceM: 15000,
+        durationMs: 1_200_000,
+        trace: null,
+        live: {
+          ...live,
+          nearRedlineMs: 1_000_000,
+          raceModeMs: 1_200_000,
+          peakRpmFrac: 1,
+          launches: 20,
+          hardMs: 800_000,
+        },
+      },
+      defaultSmilesSettings(),
+    );
+    expect(spirited.score).toBe(r.score);
+    expect(spirited.amount).toBe(r.amount);
+    expect(enjoymentPoints(2, 120_000)).toBe(r.score);
   });
 });

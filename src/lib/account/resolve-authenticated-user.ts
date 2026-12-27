@@ -6,7 +6,7 @@ import { resolveRequestSessionToken } from "@/lib/account/session-request";
  * Prefer resolving the HttpOnly cookie in the caller via `session-cookies.server`
  * and passing the ticket explicitly when available.
  */
-export function resolveAuthenticatedUserId(sessionToken?: string | null): string {
+export async function resolveAuthenticatedUserId(sessionToken?: string | null): Promise<string> {
   const token = resolveRequestSessionToken(sessionToken);
-  return requireAccountSession(token).userId;
+  return (await requireAccountSession(token)).userId;
 }

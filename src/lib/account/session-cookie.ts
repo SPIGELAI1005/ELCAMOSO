@@ -1,5 +1,3 @@
-import { ACCOUNT_SESSION_TTL_MS } from "@/lib/account/session-store";
-
 /** HttpOnly cookie holding the ELCAMOSO account session ticket. */
 export const ACCOUNT_SESSION_COOKIE_NAME = "elcamoso_account_session";
 
@@ -17,6 +15,7 @@ export interface AccountSessionCookieOptions {
 }
 
 export function isProductionRuntime(): boolean {
+  if (process.env["VERCEL_ENV"] === "production") return true;
   const tier = (
     process.env["ELCAMOSO_ENV"] ??
     process.env["NODE_ENV"] ??
@@ -50,7 +49,7 @@ export function buildAccountSessionCookieOptions(
   opts?: { production?: boolean; host?: string | null },
 ): AccountSessionCookieOptions {
   const maxAgeMs = Math.max(0, expiresAt - now);
-  const maxAge = Math.floor(maxAgeMs / 1000) || Math.floor(ACCOUNT_SESSION_TTL_MS / 1000);
+  const maxAge = Math.floor(maxAgeMs / 1000);
   const production = opts?.production ?? isProductionRuntime();
   const domain = sessionCookieDomainForHost(opts?.host);
   return {

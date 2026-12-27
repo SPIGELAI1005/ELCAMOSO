@@ -8,6 +8,9 @@ import { useSessionStore } from "@/lib/store/session-store";
 import { useSettings } from "@/lib/drive/useSettings";
 import { allProfiles } from "@/lib/sound/profiles";
 import { downloadBlob, renderToAudio } from "@/lib/sound/render";
+import { aiCopyFor } from "@/lib/cloud/ai-copy";
+import { coarseCoachInput } from "@/lib/cloud/ai-contract";
+import { coachCopy } from "@/lib/cloud/store";
 import { driveCoachFn } from "@/lib/cloud/server-fns";
 
 export const Route = createFileRoute("/replay")({
@@ -17,10 +20,12 @@ export const Route = createFileRoute("/replay")({
 
 function Replay() {
   const { settings, update } = useSettings();
+  const aiCopy = aiCopyFor(settings.language);
   const snap = useSessionStore();
   const [traces, setTraces] = useState<DriveTrace[]>([]);
   const [coach, setCoach] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [coachBusy, setCoachBusy] = useState(false);
 
   useEffect(() => {
     void listTraces().then(setTraces);
@@ -41,19 +46,31 @@ function Replay() {
     }
   };
 
-  const askCoach = async (trace: DriveTrace) => {
-    const result = await driveCoachFn({ data: { aggregates: trace.aggregates } });
-    setCoach(`${result.summary} ${result.suggestion}`);
+  const askCoach = async (trace: DriveTrace, cloud = false) => {
+    if (coachBusy) return;
+    const local = coachCopy(trace.aggregates);
+    setCoach(`${local.summary} ${local.suggestion} ${aiCopy.coachLocal}`);
+    if (!cloud) return;
+    setCoachBusy(true);
+    try {
+      const result = await driveCoachFn({
+        data: { aggregates: coarseCoachInput(trace.aggregates), allowCloudAi: true },
+      });
+      setCoach(
+        `${local.summary} ${result.suggestion ?? local.suggestion} ${result.source === "ai" ? aiCopy.coachAi : aiCopy.replayFallback}`,
+      );
+    } catch {
+      setCoach(`${local.summary} ${local.suggestion} ${aiCopy.replayFallback}`);
+    } finally {
+      setCoachBusy(false);
+    }
   };
 
   return (
     <main className="min-h-screen">
       <div className="mx-auto w-full max-w-2xl px-6 pt-16 pb-28 sm:px-10">
         <h1 className="text-3xl font-light">Drive recordings</h1>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Last drives stay on this device. Replay any of them through the Sound Profile you have
-          selected now.
-        </p>
+        <p className="mt-3 text-sm text-muted-foreground">{aiCopy.replayHelp}</p>
 
         {!traces.length ? (
           <p className="mt-12 text-sm text-muted-foreground">
@@ -95,9 +112,18 @@ function Replay() {
                 <button
                   type="button"
                   onClick={() => void askCoach(trace)}
+                  disabled={coachBusy}
                   className="h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.2em] uppercase"
                 >
                   Coach
+                </button>
+                <button
+                  type="button"
+                  disabled={coachBusy}
+                  onClick={() => void askCoach(trace, true)}
+                  className="h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.2em] uppercase disabled:opacity-40"
+                >
+                  {coachBusy ? aiCopy.refining : aiCopy.refine}
                 </button>
               </li>
             ))}
@@ -123,7 +149,7 @@ function Replay() {
             onChange={(e) => update({ includeDriveHistory: e.target.checked })}
             className="mt-1 h-4 w-4 accent-foreground"
           />
-          Include drive history if I opt into ELCAMOSO Cloud. Raw GPS is never sent to the model.
+          {aiCopy.historyHelp}
         </label>
 
         <Link

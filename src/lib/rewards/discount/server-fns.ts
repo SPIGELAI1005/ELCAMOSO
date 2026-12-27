@@ -18,7 +18,7 @@ export const previewRewardDiscountFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const accountId = resolveAuthenticatedUserId(
+    const accountId = await resolveAuthenticatedUserId(
       tryResolveRequestSessionToken(data.sessionToken),
     );
     return previewRewardDiscount({ accountId, reservationId: data.reservationId });
@@ -36,7 +36,7 @@ export const applyRenewalRewardDiscountFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const accountId = resolveAuthenticatedUserId(
+    const accountId = await resolveAuthenticatedUserId(
       tryResolveRequestSessionToken(data.sessionToken),
     );
     return applyRenewalRewardDiscount({
@@ -51,7 +51,7 @@ export const retryApplyRenewalRewardDiscountFn = createServerFn({ method: "POST"
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const accountId = resolveAuthenticatedUserId(
+    const accountId = await resolveAuthenticatedUserId(
       tryResolveRequestSessionToken(data.sessionToken),
     );
     return retryApplyRenewalRewardDiscount({

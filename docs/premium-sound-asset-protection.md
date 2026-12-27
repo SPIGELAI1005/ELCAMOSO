@@ -1,46 +1,18 @@
 # Premium sound asset protection
 
-**Status:** Audit complete · delivery foundation ready · no WAV library shipped (2026-08-29)
+**Status:** December 2026 P0 inventory and distribution gate; signed delivery infrastructure remains unprovisioned for existing profiles.
 
-**Related:** `docs/audio-asset-requirements.md`, `src/lib/sound-assets/`
-
----
-
-## Executive summary
-
-| Question                                                    | Answer                                                                                                                                                             |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Are premium audio files in a public static directory today? | **No.** `public/` contains PWA assets only (manifest, service worker, icons).                                                                                      |
-| Are there `.wav` / `.mp3` / `.ogg` files in the repo?       | **No.**                                                                                                                                                            |
-| How does Drive+ sound gating work today?                    | **Client entitlement** on profile IDs (`profile-access-config.ts`, `EntitlementEnforcer`). All 47 built-in profiles are **procedural Web Audio** in the JS bundle. |
-| Is server-side asset delivery implemented?                  | **Foundation only:** signed manifest + delivery routes. Catalog is empty until recorded samples ship.                                                              |
-
-**Conclusion:** There is nothing to move out of `public/` today. When WAV/hybrid assets are added, they must **not** be placed in `public/`. Use the entitlement-gated manifest flow below.
-
----
+**Related:** `docs/audio/PUBLIC_MEDIA_GOVERNANCE.md`, `docs/audio-asset-requirements.md`, `src/lib/sound-assets/`.
 
 ## Current delivery model
 
-```
-Built-in Sound Profiles (47)
-  └── procedural synthesis in JS bundle (profiles.ts, profiles-expansion.ts, engine.ts)
-  └── access gate: profile id + entitlement (not URL secrecy)
+The old August audit no longer describes the repository. There are 1,320 audio and five MP4 media paths under `public/` on the audited main branch. Static bytes can be requested directly, irrespective of the profile entitlement check. The signed server catalog is still empty. The exact-byte legacy inventory and gate prevent newly added or replaced media from shipping without source/rights and public distribution review. Existing public bytes are **not cleared** by the baseline; two admin-only Caravan test voice clips are flagged with explicit noncommercial rights holds.
 
-User-created audio
-  └── Snippets: localStorage data URLs (device-local)
-  └── Garage recipes: JSON in localStorage / optional cloud sync
-  └── Sound packs: JSON export (no binary assets)
+The migration checklist in [Public media governance](audio/PUBLIC_MEDIA_GOVERNANCE.md) deliberately preserves existing free and protected profile audio while requiring genuine source review, private storage, entitlement/fallback tests and production verification before moving paid assets. Do not weaken existing profile entitlements or describe this as DRM.
 
-Dynamic Drive transients (future WAVs)
-  └── Specified in docs/audio-asset-requirements.md
-  └── Procedural fallbacks remain when samples missing
-```
+Procedural code in the browser is inspectable. Keep recorded private assets outside the public directory and validate signed delivery at the private origin/CDN.
 
-Procedural code in the bundle can be inspected in DevTools. That is acceptable for v1: Drive+ value is the **full library + Dynamic Drive**, not hiding oscillator graphs. **Recorded samples** are the primary piracy surface and are what this document protects.
-
----
-
-## Target model (when samples exist)
+## Target model (signed private assets)
 
 Reasonable subscription enforcement — **not DRM**.
 
@@ -56,7 +28,7 @@ POST /api/sound-assets/manifest
 Manifest JSON { assets: [{ id, url, expiresAt }] }
     │
     ▼
-Client prefetch → fetch(url) → decodeAudioData → IndexedDB cache
+Client prefetch → fetch(url) → decodeAudioData → bounded in-memory cache
     │
     ▼
 Engine plays AudioBuffer (procedural mix-under unchanged)
@@ -87,7 +59,7 @@ For object storage (R2, S3), prefer **CDN-signed URLs** at the edge. The manifes
 ## Tesla browser constraints
 
 - Prefetch manifests **before** drive or on Wi‑Fi when possible.
-- Cache decoded buffers in **IndexedDB**; reuse across sessions until `expiresAt`.
+- Prefer bounded decoded in-memory buffers; do not persist protected bytes without explicit rights/expiry rules and verified purge. Recheck entitlement before new sessions.
 - Keep procedural fallback so Drive audio never depends on network mid-session.
 - Signed URL TTL (30 min) balances re-auth overhead vs. link sharing window.
 - Avoid large manifest payloads; filter by `personality` in the request body when needed.
@@ -112,25 +84,25 @@ Browser-delivered audio **cannot be made impossible to copy**.
 
 ## Implementation map
 
-| File                                       | Role                                                   |
-| ------------------------------------------ | ------------------------------------------------------ |
-| `src/lib/sound-assets/types.ts`            | Manifest and catalog types                             |
-| `src/lib/sound-assets/catalog.ts`          | Asset registry (`tier`, paths) — empty until WAVs land |
-| `src/lib/sound-assets/signing.ts`          | HMAC sign/verify                                       |
-| `src/lib/sound-assets/manifest-service.ts` | Entitlement filter + URL minting                       |
-| `src/routes/api/sound-assets/manifest.ts`  | Authenticated manifest endpoint                        |
-| `src/routes/api/sound-assets/delivery.ts`  | Signed file delivery (whole file)                      |
-| `src/lib/sound-assets/client-loader.ts`    | Browser prefetch + decode helper                       |
+| File                                       | Role                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| `src/lib/sound-assets/types.ts`            | Manifest and catalog types                                               |
+| `src/lib/sound-assets/catalog.ts`          | Asset registry backed by reviewed private catalog JSON (currently empty) |
+| `src/lib/sound-assets/signing.ts`          | HMAC sign/verify                                                         |
+| `src/lib/sound-assets/manifest-service.ts` | Entitlement filter + URL minting                                         |
+| `src/routes/api/sound-assets/manifest.ts`  | Authenticated manifest endpoint                                          |
+| `src/routes/api/sound-assets/delivery.ts`  | Signed file delivery (whole file)                                        |
+| `src/lib/sound-assets/client-loader.ts`    | Browser prefetch + decode helper                                         |
 
-When adding assets: register in `catalog.ts`, place files under `SOUND_ASSETS_STORAGE_ROOT` (never `public/`), wire `sampleMap` in the engine per `audio-asset-requirements.md`.
+When adding assets: register in `private-catalog.json`, place files under `SOUND_ASSETS_STORAGE_ROOT` (never `public/`), wire `sampleMap` in the engine per `audio-asset-requirements.md`.
 
 ---
 
 ## Checklist before shipping WAVs
 
-- [ ] Register each file in `SOUND_ASSET_CATALOG` with correct `tier`
+- [ ] Register each private file in `private-catalog.json` with rights provenance, byte identity and correct `tier`
 - [ ] Set `SOUND_ASSET_SIGNING_SECRET` in production
-- [ ] Confirm no premium paths under `public/`
+- [ ] Confirm no signed-private bytes under `public/` using the governance gate
 - [ ] Load test manifest + prefetch on Tesla browser
 - [ ] Verify procedural fallback when manifest unavailable
 - [ ] Document new personalities in `audio-asset-requirements.md`

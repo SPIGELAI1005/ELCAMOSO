@@ -14,6 +14,25 @@ Status meanings:
 - **External dependency**: requires credentials, infrastructure, licensed content, or hardware not
   present in the repository.
 
+## P0 product maturity (2026-12-26 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Account tickets rejected after logout/deletion across instances | Session-security integration tests on ephemeral PGlite; production existing-session and DB verification | Candidate; production gate |
+| AI stays local by default, explicit aggregate-only consent, capped cost and validated outputs | AI contract, quota database and transport tests; configured provider credentials and model availability | Candidate; live provider not verified |
+| Smiles value independent of dangerous driving and bounded by server policy | Smiles policy and redemption transaction tests; existing real balance reconciliation without modifying accounts | Candidate; production gate |
+| Offline privacy and reviewed media access | Service worker tests, public media governance inventory and signed manifest tests | Candidate; old public assets require rights review, no DRM claim |
+| Database migrations verified before release | Migration gate unit and PGlite rollback/reapplication test; production DB migration ledger check | Candidate; production gate |
+| Prevent new type/lint failures, unit/integration and browser regressions | GitHub Actions workflow; baseline ratchet; require checks via GitHub branch protection | Candidate; branch protection external |
+
+## P1 Quick Start (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Three connection paths; no-GPS audition does not start a journey | `drive-quick-start.spec.ts` desktop/mobile, legacy `/onboarding` redirect; bounded existing sample | Candidate; actual Bluetooth routing manual |
+| Honest one-shot location and optional motion diagnostics | `quick-start.test.ts`, denied/ready GPS and motion browser scenarios; shared GPS help | Candidate; actual iOS/Tesla sensor access manual |
+| Explicit parked start with real motion; preserve standard Drive | Browser first-run/returning, existing GPS recovery and display-size checks; native/intense gates | Candidate; physical-device acceptance manual |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |
@@ -122,3 +141,19 @@ production-complete release yet. The hard blockers are:
 4. Rerun live route, sitemap, OG, WebSocket, mobile, and physical Tesla acceptance.
 5. Complete emit-point wiring for the remaining consent-gated product analytics.
 6. Decide whether Drive Reel remains a highlight marker or becomes a rendered/exportable product.
+
+## 2026-12-27 P1 parked discovery candidate
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Four primary destinations, stable URLs, secondary routes retained | BrandNav / PrimaryBottomNav / Discover | e2e/discovery.spec.ts, landing smoke |
+| Local bounded actual listening history and reset, no location or cloud | RecentSoundsBridge / discovery / device reset | discovery.test.ts, e2e/discovery.spec.ts |
+| Visible/entitled collections and parked-only interactions | Discover / Garage / DrivingInteractionGate | discovery.test.ts, browser discovery and display checks |
+
+## 2026-12-27 P0 Admin reporting safety follow-up
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| No destructive telemetry reads or runtime migrations from Admin GET | usage-report read-only adapter, admin users GET returns schema unavailable | usage-report.test.ts; source guard |
+| Calendar DAU/WAU; data status and event-date aggregation | server usage snapshot and admin analytics panel | synthetic calendar, missing storage, partial, late event and legacy overlap tests |
+| Privacy and honest source coverage | no device IDs in report, generic error categories, timestamp and scope, Stripe account/currency labeling | synthetic read and admin source checks |

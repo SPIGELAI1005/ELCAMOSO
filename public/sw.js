@@ -1,4 +1,5 @@
-const CACHE = "elcamoso-shell-v90";
+const CACHE_PREFIX = "elcamoso-shell-";
+const CACHE = CACHE_PREFIX + "v91";
 // Bump CACHE whenever a file under /sample-packs/recorded/ is replaced at the same URL.
 const WORKLET = "/audio/combustion-processor.js";
 // Keep in sync with COMBUSTION_WORKLET_VERSION (checked by src/lib/sound/sw-precache.test.ts).
@@ -138,48 +139,149 @@ function isDevModuleRequest(url) {
   );
 }
 
+// Only these canonical, credential-free documents are safe offline. Never cache SSR
+// responses to a user's real navigation: they may contain account data or tokens.
+const PUBLIC_DOCUMENTS = ["/", "/drive", "/sounds"];
 const PRECACHE_CONCURRENCY = 2;
 
+function isPublicDocument(url) {
+  return !url.search && PUBLIC_DOCUMENTS.includes(url.pathname);
+}
+
+function hasPrivateRequestHeaders(req) {
+  return (
+    req.headers.has("authorization") ||
+    req.headers.has("x-elcamoso-session") ||
+    req.headers.has("cookie")
+  );
+}
+
+function isSafeStaticAsset(url) {
+  if (url.pathname === WORKLET) return !url.search || url.pathname + url.search === WORKLET_URL;
+  // Do not cache query-bearing URLs (signed links, tokens, etc.) even when a
+  // public resource's path would otherwise match.
+  if (url.search) return false;
+  return (
+    SHELL.includes(url.pathname) ||
+    url.pathname.startsWith("/assets/") ||
+    url.pathname === "/favicon.png" ||
+    url.pathname.startsWith("/sample-packs/recorded/")
+  );
+}
+
+function canStorePublicResponse(res) {
+  // 206/range, redirected login, opaque, or explicitly private responses
+  // must never become reusable offline entries. Vary: * is not cacheable.
+  if (res.status !== 200 || res.redirected || res.type === "opaque") return false;
+  const control = res.headers.get("cache-control") ?? "";
+  const vary = res.headers.get("vary") ?? "";
+  if (/(?:^|,)\s*(?:private|no-store|no-cache)(?:\s*[,=]|\s*$)/i.test(control)) return false;
+  if (
+    vary
+      .split(",")
+      .some((v) =>
+        ["*", "cookie", "authorization", "x-elcamoso-session"].includes(v.trim().toLowerCase()),
+      )
+  )
+    return false;
+  return !res.headers.has("set-cookie");
+}
+
+async function storePublic(cache, key, res) {
+  if (!canStorePublicResponse(res)) return;
+  try {
+    await cache.put(key, res.clone());
+  } catch {
+    // A storage/quota error must not stop audio or navigation.
+  }
+}
+
+function publicFetch(key) {
+  return fetch(key, {
+    credentials: "omit",
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+    redirect: "error",
+  });
+}
+
+async function precachePublic(cache, url, document = false) {
+  try {
+    if (await cache.match(url)) return;
+    const res = await publicFetch(url);
+    if (document && !(res.headers.get("content-type") ?? "").toLowerCase().includes("text/html"))
+      return;
+    await storePublic(cache, url, res);
+  } catch {
+    // Best effort: fetch assets on demand if an installation request fails.
+  }
+}
+
 function precacheAudio(cache) {
-  const queue = AUDIO.filter((u) => u !== undefined);
-  const worker = () => {
-    const u = queue.shift();
-    if (u === undefined) return Promise.resolve();
-    return cache
-      .match(u)
-      .then((hit) => (hit ? undefined : cache.add(u)))
-      .catch(() => undefined)
-      .then(worker);
+  const queue = [...AUDIO];
+  const worker = async () => {
+    for (;;) {
+      const url = queue.shift();
+      if (url === undefined) return;
+      await precachePublic(cache, url);
+    }
   };
   return Promise.all(Array.from({ length: PRECACHE_CONCURRENCY }, worker));
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) =>
-        cache.addAll(SHELL).then(() =>
-          // Best effort: one failed file must not block the install; it is fetched on demand.
-          // At most PRECACHE_CONCURRENCY downloads at a time: a burst of ~90 parallel
-          // fetches + cache writes starves the car's CPU and glitches a running drive.
-          precacheAudio(cache),
-        ),
-      )
-      .then(() => self.skipWaiting()),
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await Promise.all(SHELL.map((url) => precachePublic(cache, url)));
+      // Anonymous SSR gives the existing web app an offline shell. This never
+      // fetches the signed-in page, checkout, or link-token URL.
+      for (const url of PUBLIC_DOCUMENTS) await precachePublic(cache, url, true);
+      // Keep existing audio banks available offline without a burst of parallel
+      // downloads starving the car's CPU. No change to the recording list.
+      await precacheAudio(cache);
+      await self.skipWaiting();
+    })(),
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
-      )
-      .then(() => self.clients.claim()),
+    (async () => {
+      const keys = await caches.keys();
+      // In particular purge v90 and earlier: they may contain private SSR HTML.
+      // Never use global caches.match() or delete unrelated app cache names.
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+          .map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
+
+async function navigate(req, url) {
+  try {
+    // Network-first for deploy freshness. Real navigation is never persisted.
+    return await fetch(req, { cache: "no-store" });
+  } catch {
+    if (!isPublicDocument(url) || hasPrivateRequestHeaders(req)) return Response.error();
+    const cache = await caches.open(CACHE);
+    return (await cache.match(url.pathname)) ?? Response.error();
+  }
+}
+
+async function staticAsset(req) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(req);
+  if (cached) return cached;
+  // Use only an anonymous public fetch to create a cache entry. The normal
+  // entitlement layer still controls profile playback; this is not browser DRM.
+  const res = await publicFetch(req.url);
+  await storePublic(cache, req, res);
+  return res;
+}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
@@ -187,49 +289,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes("elcamoso-traces") || url.protocol === "indexeddb:") return;
-  // Never intercept Vite/HMR or app modules (duplicate React / broken hooks).
   if (isDevModuleRequest(url)) return;
 
-  // Always prefer network for HTML / app navigations so deploys and HMR are visible.
   const isDocument =
     req.mode === "navigate" || (req.headers.get("accept") ?? "").includes("text/html");
-
   if (isDocument) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            void caches.open(CACHE).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((cached) => cached ?? Response.error())),
-    );
+    event.respondWith(navigate(req, url));
     return;
   }
-
-  // Production static shell assets only: cache-first, then network.
-  const isShellAsset =
-    SHELL.includes(url.pathname) ||
-    url.pathname.startsWith("/assets/") ||
-    url.pathname === "/favicon.png" ||
-    url.pathname.startsWith("/sample-packs/recorded/") ||
-    url.pathname === WORKLET ||
-    url.pathname === "/sw.js";
-
-  if (!isShellAsset) return;
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          void caches.open(CACHE).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      });
-    }),
-  );
+  // Protected/API routes (including signed media delivery) are never put in
+  // Cache Storage. Keep authenticated or byte range requests network-only.
+  if (!isSafeStaticAsset(url) || hasPrivateRequestHeaders(req) || req.headers.has("range")) return;
+  event.respondWith(staticAsset(req));
 });

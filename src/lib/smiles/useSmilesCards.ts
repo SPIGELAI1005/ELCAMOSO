@@ -19,20 +19,29 @@ import {
 
 /** Save a card for the signed-in account, or locally for guests. Never throws. */
 export async function rememberSmilesCard(
-  input: SmilesCardInput & { durationMs?: number | undefined },
+  input: SmilesCardInput & {
+    durationMs?: number | undefined;
+    movingMs?: number | undefined;
+    completedAt?: number | undefined;
+  },
 ): Promise<{ awarded: number; streak: number; total: number; level: string } | null> {
   try {
     const res = await saveSmilesCardFn({ data: input });
     if (res.cloud) {
       const s = res.smiles;
       return s && s.status.available
-        ? { awarded: s.awarded, streak: s.streak, total: s.status.balance, level: s.status.level.name }
+        ? {
+            awarded: s.awarded,
+            streak: s.streak,
+            total: s.status.balance,
+            level: s.status.level.name,
+          }
         : null;
     }
   } catch {
     /* fall back to local */
   }
-  const { durationMs: _d, ...card } = input;
+  const { durationMs: _d, movingMs: _m, completedAt: _c, ...card } = input;
   saveLocalCards(upsertCard(loadLocalCards(), card));
   return null;
 }

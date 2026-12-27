@@ -22,8 +22,8 @@ describe("Dynamic Drive trial auth gate", () => {
     resetDynamicDriveTrialServiceForTests();
   });
 
-  it("requires authentication to start preview", () => {
-    expect(() => resolveAuthenticatedUserId("invalid")).toThrow(/Authentication required/i);
+  it("requires authentication to start preview", async () => {
+    await expect(resolveAuthenticatedUserId("invalid")).rejects.toThrow(/Authentication required/i);
   });
 
   it("starts preview only for authenticated user id from session", async () => {
@@ -36,7 +36,7 @@ describe("Dynamic Drive trial auth gate", () => {
       createdAt: Date.now(),
     });
 
-    const resolved = resolveAuthenticatedUserId("session-token");
+    const resolved = await resolveAuthenticatedUserId("session-token");
     expect(resolved).toBe(userId);
 
     const service = new DynamicDriveTrialService(memoryDynamicDriveTrialRepository);

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { aiCopyFor } from "@/lib/cloud/ai-copy";
+import { AI_PROMPT_MAX_CHARS } from "@/lib/cloud/ai-contract";
 import { getSession } from "@/lib/drive/session";
 import { findSoundFn } from "@/lib/cloud/server-fns";
 import { FIND_SOUND_EXAMPLES, findSoundsFromPrompt, type SoundMatch } from "@/lib/sound/find-sound";
@@ -15,31 +17,41 @@ interface Props {
  * Uses on-device matching first; optional cloud refine when available.
  */
 export function FindSoundPanel({ className = "", onSelect }: Props) {
-  const { update } = useSettings();
+  const { settings, update } = useSettings();
+  const aiCopy = aiCopyFor(settings.language);
   const { isAdmin } = useAccount();
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [matches, setMatches] = useState<SoundMatch[]>([]);
   const [note, setNote] = useState<string | null>(null);
 
-  const run = async (text: string) => {
-    const q = text.trim();
+  const run = async (text: string, cloud = false) => {
+    const q = text.trim().slice(0, AI_PROMPT_MAX_CHARS);
     if (!q) return;
     setBusy(true);
     setNote(null);
     try {
       let next = findSoundsFromPrompt(q, 3, isAdmin);
-      try {
-        const remote = await findSoundFn({ data: { prompt: q } });
-        if (remote?.matches?.length) next = remote.matches;
-      } catch {
-        /* stay on local */
+      let source: "ai" | "local" = "local";
+      setMatches(next);
+      if (cloud) {
+        try {
+          const remote = await findSoundFn({ data: { prompt: q, allowCloudAi: true } });
+          if (remote?.matches?.length) next = remote.matches;
+          source = remote.source;
+        } catch {
+          /* stay on local */
+        }
       }
       setMatches(next);
       setNote(
         next.length
-          ? "Pick one and Listen. Motion stays on this device."
-          : "No close match. Try a mood, place, or character.",
+          ? source === "ai"
+            ? aiCopy.findAi
+            : cloud
+              ? aiCopy.findFallback
+              : aiCopy.findLocal
+          : aiCopy.findNone,
       );
     } finally {
       setBusy(false);
@@ -57,9 +69,7 @@ export function FindSoundPanel({ className = "", onSelect }: Props) {
       <h2 className="text-[11px] tracking-[0.28em] text-muted-foreground uppercase">
         Find a sound
       </h2>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Describe a feel. We suggest Sound Profiles you can Listen to right away. An optional cloud helper may use an AI model to refine matches.
-      </p>
+      <p className="mt-3 text-sm text-muted-foreground">{aiCopy.findHelp}</p>
       <label htmlFor="find-sound-prompt" className="sr-only">
         Describe the sound you want
       </label>
@@ -68,6 +78,7 @@ export function FindSoundPanel({ className = "", onSelect }: Props) {
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         rows={2}
+        maxLength={AI_PROMPT_MAX_CHARS}
         placeholder="e.g. joyful when I accelerate"
         className="mt-5 min-h-16 w-full border border-border bg-transparent p-3 text-sm outline-none focus:border-foreground"
       />
@@ -76,6 +87,7 @@ export function FindSoundPanel({ className = "", onSelect }: Props) {
           <button
             key={ex}
             type="button"
+            disabled={busy}
             onClick={() => {
               setPrompt(ex);
               void run(ex);
@@ -93,6 +105,14 @@ export function FindSoundPanel({ className = "", onSelect }: Props) {
         className="mt-4 h-11 rounded-full border border-foreground bg-foreground px-6 text-[11px] tracking-[0.2em] text-background uppercase disabled:opacity-40"
       >
         {busy ? "Finding…" : "Find"}
+      </button>
+      <button
+        type="button"
+        disabled={busy || !prompt.trim()}
+        onClick={() => void run(prompt, true)}
+        className="mt-4 ml-2 min-h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.16em] uppercase disabled:opacity-40"
+      >
+        {aiCopy.refine}
       </button>
       {note ? <p className="mt-4 text-xs text-muted-foreground">{note}</p> : null}
       {matches.length > 0 ? (

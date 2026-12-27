@@ -211,6 +211,44 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — Approved P0/P1 production release guard
+
+- Combined release retains the tested feature changes and makes production build migration verification read-only. Pending or mismatched journal entries block deployment; no implicit production DDL, even with an inherited build opt-in. No new migrations.
+
+### 2026-12-27 — P0 Admin reporting integrity follow-up (candidate, not production)
+
+- Non-destructive admin telemetry reads, correct UTC DAU/WAU calendar windows, late event merge, explicit partial/unavailable and historical reconciliation states. Separate access audit remains; admin users GET never runs migrations. No telemetry deletion/backfill or real billing/account/DB operation.
+- Device IDs stay server-side; report has source/read timestamp, scope and honest labels; Stripe account-level counts and EUR-only captured charges display mode and caps. See ADMIN_REPORTING_INTEGRITY.md. This is a safety gate before live promotion, not a complete business intelligence system.
+
+
+### 2026-12-27 — P1 navigation and discovery (candidate, not production)
+
+- Four primary destinations replace overlapping Sounds and Explore shortcuts outside Drive. Discover keeps /sounds, links to experience families and Studio, and prioritizes search, curated collections and direct favorite/preview actions. More keeps secondary routes, existing footer/legal/account links remain.
+- Device-local listening history stores at most 12 profile IDs after a running audition or audible Drive; excludes silent capture and passive selection, includes clear-history and full reset. Garage uses actual history, not guessed current selection, favorites or custom creation dates. Admin-only and unknown IDs are filtered; recommended profiles require current drive access.
+- Preserve all sound assets/engine code, existing Drive cockpit and resizing, pricing, permissions and access. Discover/Garage hide complex content at driving safety speed. Saved cabin setups remain a follow-up before P2. Browser validation also uncovered existing guest premium preview fallback (GT V8 selection is clamped to Racing V10 by EntitlementEnforcer); retain access gates and resolve bounded parked preview separately before P2.
+
+### 2026-12-27 — P1 Quick Start (candidate, not production)
+
+- First Start Drive and legacy `/onboarding` lead to the same parked Quick Start: Tesla browser, other EV via phone Bluetooth, or immediate short engine sample without GPS. Returning drivers keep the existing cockpit, selected profile (including landing Start during promotions), display preferences and Start behavior; existing help button and GPS error expose setup again.
+- Optional one-shot location accuracy and phone-motion checks clearly distinguish permission denied, unavailable, weak fix, and timeout. No coordinates or raw motion are retained. Car audio routing is user-confirmed, not inferred from Bluetooth or browser playback; no check requests permission until clicked.
+- Bounded existing engine demo sample plays locally, stops on exit/hidden/start, and never starts a Drive session or records/rewards a journey. Real Start requires parked acknowledgement and retains intense-sound/native capture confirmation; failed preflight never automatically enables simulated motion. The global Demo route stays disabled.
+- Added EN/DE/RO copy, shared collapsible GPS help, synthetic browser checks on desktop/mobile and a release workflow for stacked roadmap PRs. Physical Tesla, iOS Safari and other EV Bluetooth remain manual acceptance gates.
+
+### 2026-12-27 — P0 release gate follow-up (candidate, not production)
+
+- First full CI run surfaced six obsolete browser assertions on each viewport (landing copy/Start button, exact legal link, disabled Demo redirect, Drive start accessible name, World list versus hero gradient). Updated the assertions to verify the current intentional behavior rather than removing coverage or re-enabling Demo.
+- The unchanged Retro Arcade baseline failed the existing sample-peak ceiling at -0.806 dBFS. Retained the original musical mix and ceiling, adding only 0.5 dB post-oversampling headroom for Retro Arcade. Other profiles are unity; existing protected sound banks and synthesis stay untouched. Original peak, loudness, low-frequency and audible-idle checks remain mandatory.
+- Release checks must rerun at the updated commit; no production promotion without approval and the P0 release prerequisites.
+
+### 2026-12-26 — Product maturity roadmap and P0 foundation (candidate, not production)
+
+- Owner approved the ordered security/reliability → Quick Start/navigation → performance/native → differentiation roadmap.
+- P0 changes verify release migrations transactionally against the authoritative Drizzle ledger, require quality and browser smoke checks, preserve current sound signatures, and document production acceptance/rollback.
+- Optional AI starts local and requires explicit per-use consent, bounded/validated inputs and durable provider budget. Existing motion remains local; no uploaded raw GPS or route.
+- Signed session validation is authoritative across instances, logout invalidates the current session, deletion invalidates the account's sessions. Safe Smiles rewards no longer depend on hard driving; previously earned balances remain intact. Private responses are not stored for offline use, and newly published audio must meet provenance/access review.
+- No production deployment or real account/payment/vehicle validation performed for the candidate. Existing aircraft fine-tuning remains withdrawn and Coffee Machine separately awaits an accessible reference. See `P0_RELEASE_GATE.md` and the traceability matrix before promotion.
+
+
 ### 2026-12-18 (GPS setup help)
 
 - Added a collapsed GPS help guide beside the Drive retry button, with Safari and Chrome location steps in English, German, and Romanian.

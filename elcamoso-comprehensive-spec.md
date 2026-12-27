@@ -652,6 +652,20 @@ Before considering a feature complete, verify:
 
 ## 12. Open Opportunities / Roadmap
 
+### Owner-approved 2027 maturity roadmap (2026-12-26)
+
+Implement in priority order, with reviewed changes and independently verified releases. Preserve the standard Drive layout at 1× and existing V8/V10, Ge-Squared, horse/carriage, and aircraft sound signatures. Coffee Machine is a separate profile awaiting its reference recording.
+
+1. **P0 — security and reliability.** Durable session revocation and account deletion, input validation and provider budgets for explicitly optional AI, privacy-safe offline cache, fair non-speed-based Smiles rewards, media provenance/access review, migration and quality gates. Preserve earned rewards; never award additional value for dangerous acceleration or speed. No production promotion before migration and account compatibility have been verified. Production builds verify the migration ledger without applying changes; pending schema changes require separate authorization.
+2. **P1 — Quick Start and discovery.** Parked device-specific setup (Tesla browser, phone Bluetooth, audition), verify audio/location/motion, precise GPS recovery and one-tap returning-user experience. Keep the existing safety gates and do not silently revive the disabled public Demo page. Simplify discoverability and Garage, recent/favorite profiles, saved setups, contrast and controls; keep advanced settings available while parked.
+3. **P2 — performance and resilience.** Instrument first sound, sensor recovery, long-drive stability and real device memory; optimize versioned on-demand assets/offline caching, durable shared relay/cloud state, and complete native iOS/Android validation. Incremental refactors with audio regression evidence, not a rewrite.
+4. **P3 — differentiation and growth.** Extend existing motion-responsive Sound DNA, adaptive journey, Silent Capture → Replay → Drive Song → Share, curated licensed collections and creator experiments. Measure retention/conversion before changing package economics.
+
+P1 Quick Start contract (2026-12-27 candidate): first-run Start Drive or legacy `/onboarding` opens parked setup in Drive, with Tesla browser, phone Bluetooth, or no-GPS audition options. Browser playback status is not proof of car speaker output; the driver can confirm it manually. GPS check returns only accuracy status (good ≤35 m, weak ≤80 m, otherwise unusable), and optional motion check returns only capability/reading status. No raw sensor samples or coordinates are retained by setup. Existing short audio example is bounded and not a Drive session. Only explicit parked consent and a real Start initiate the real motion path, with existing intense/capture gates preserved. Returning users retain the standard layout and selected sound; Quick Start remains accessible from parked help or GPS recovery. No automatic demo-motion fallback, global Demo re-enable, protected audio changes or entitlement bypass.
+
+Proposed acceptance targets: first sound within 10 seconds on a supported device, more than 95% successful starts where usable GPS exists, safe recovery from sensor loss, 30-minute stable playback, no regression in owner-protected sound profiles. These are goals, not measured current performance.
+
+
 Shipped on the current app (session spine first):
 
 1. Multi-source sensor fusion (GPS + DeviceMotion + phone relay + optional Tesla Fleet Telemetry). Architecture: `docs/DYNAMIC_DRIVE_ARCHITECTURE.md`, Tesla onboarding: `docs/dynamic-drive/tesla-telemetry.md`.
@@ -702,3 +716,7 @@ When editing this codebase, remember:
 ---
 
 _Last updated: 2026-11-09 (Sign up CTA, yearly switch, 0016 welcome, German withdrawal/cancel)_
+
+P1 parked navigation/discovery contract (2026-12-27 candidate): primary destinations are Drive, Discover (canonical /sounds), My Garage, and Settings; Explore experiences, Studio, pricing, story/science and legal links remain reachable without changing their original URLs. Drive's existing sound shortcut remains and its cockpit layout, display presets and audio are unchanged. Discover foregrounds search, moods, visible/entitled recommendations, favorite toggles and playable sound rows; the optional sound finder remains available in a collapsed section. Recently played records only successful running audio audition/live Drive profile IDs (not passive selection, demo or silent capture), bounded to 12 on device, no timestamps or cloud sync; clear history and full device reset remove these IDs. Garage and Discover filter unknown/admin-only IDs and respect entitlement gates. Recently updated is a curated list of actual recent refinements, not an invented new-release claim. Advanced interaction is parked only; existing routes and entitlement gates remain intact.
+
+P0 Admin reporting integrity follow-up (2026-12-27 candidate): telemetry reads cannot write/delete or compact; account admin GET must not execute migrations. Usage Insights reports use UTC calendar windows, bounded month-scoped scans, merge raw by event date, and identify partial/unavailable read states and unreconciled legacy daily summaries. Device IDs remain server-side; source timestamp, scope, opt-in and delayed reporting limitations remain visible. Explicit account and Stripe metric semantics distinguish login tickets from online usage, paid checkout from lifetime entitlement and net captured EUR charges from revenue accounting. Preserve intentional admin access auditing, authorization and no-store. Historical reconciliation, durable ingestion/aggregation, and expanded product reporting are separate steps; no production mutation or sound-profile changes.

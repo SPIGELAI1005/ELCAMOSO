@@ -1,14 +1,21 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
+import { emailLookupAliases } from "@/lib/account/canonical-email";
+import { sqlLowerEmailIn } from "@/lib/account/email-sql";
 
 import { deleteCloud } from "@/lib/cloud/store";
 import { hasAccountsDb } from "@/lib/accounts/accounts.server";
-import { signOutAccount } from "@/lib/account/auth-service";
 import { markAccountDeleted } from "@/lib/account/session-store";
 import { hydrateUserBillingState } from "@/lib/billing/durable-state.server";
 import { hasActiveLifetimeGrant } from "@/lib/billing/lifetime-store";
 import { getSubscriptionForUser, type UserSubscriptionRecord } from "@/lib/billing/subscription-store";
 import { getDb } from "@/lib/db/client";
-import { driveSpecialUsage, founderSoundPicks, smilesCards, users } from "@/lib/db/schema";
+import {
+  accountSessions,
+  driveSpecialUsage,
+  founderSoundPicks,
+  smilesCards,
+  users,
+} from "@/lib/db/schema";
 
 export const ACTIVE_SUBSCRIPTION_BLOCKS_DELETE =
   "An active or past-due subscription must be cancelled first. Use Cancel contract, then delete your data.";
@@ -113,22 +120,35 @@ export async function exportAccountData(input: {
 
 export async function deleteAccountData(input: {
   userId: string;
-  sessionToken: string;
+  sessionEmail: string;
 }): Promise<
   | { ok: true }
   | { ok: false; reason: AccountDeletionBlockReason; message: string }
 > {
+  if (hasAccountsDb() && !(await hydrateUserBillingState(input.userId, { force: true }))) {
+    throw new Error("Could not verify the billing state. Please try again.");
+  }
   const subscription = await loadAccountBillingForDeletion(input.userId);
   const block = accountDeletionBlock(subscription);
   if (block) {
     return { ok: false, reason: block, message: ACTIVE_SUBSCRIPTION_BLOCKS_DELETE };
   }
 
-  deleteCloud(input.userId);
-
   if (hasAccountsDb() && UUID_RE.test(input.userId)) {
     const db = getDb();
     await db.transaction(async (tx) => {
+      // Serialize against session issuance. The exact live account is checked on every auth read.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).for("update");
+      // Remove all matching sessions (also canonical gmail/googlemail aliases), including
+      // revoked rows containing personal data. Absent rows cannot be resurrected by tickets.
+      await tx
+        .delete(accountSessions)
+        .where(
+          or(
+            eq(accountSessions.userId, input.userId),
+            sqlLowerEmailIn(accountSessions.email, emailLookupAliases(input.sessionEmail)),
+          ),
+        );
       // Tables without a proven ON DELETE CASCADE still need an explicit wipe.
       try {
         await tx.delete(smilesCards).where(eq(smilesCards.userId, input.userId));
@@ -146,7 +166,7 @@ export async function deleteAccountData(input: {
     });
   }
 
+  deleteCloud(input.userId);
   markAccountDeleted(input.userId);
-  signOutAccount(input.sessionToken);
   return { ok: true };
 }

@@ -173,7 +173,7 @@ describe("founder Drive Unlimited via entitlement service", () => {
     const { createSessionFromVerifiedEmail } = await import("@/lib/account/auth-service");
     const { resolveEntitlementSnapshot } = await import("@/lib/entitlements/service");
     const now = LEGACY;
-    const s = createSessionFromVerifiedEmail("founder-legacy@example.com", now);
+    const s = await createSessionFromVerifiedEmail("founder-legacy@example.com", now);
     const snap = await resolveEntitlementSnapshot({ sessionToken: s.sessionToken, now });
     expect(snap.founder?.drivePlusActive).toBe(true);
     expect(snap.founder?.drivePlusUntil).toBe(UNTIL);
@@ -189,7 +189,7 @@ describe("founder Drive Unlimited via entitlement service", () => {
     const { createSessionFromVerifiedEmail } = await import("@/lib/account/auth-service");
     const { resolveEntitlementSnapshot } = await import("@/lib/entitlements/service");
     const now = FOUNDER_PAID_UNLIMITED_CUTOVER_MS + 60_000;
-    const s = createSessionFromVerifiedEmail("founder-new@example.com", now);
+    const s = await createSessionFromVerifiedEmail("founder-new@example.com", now);
     const snap = await resolveEntitlementSnapshot({ sessionToken: s.sessionToken, now });
     expect(snap.founder ?? null).toBeNull();
     expect(snap.entitlements).not.toContain("all_sound_profiles");
@@ -199,7 +199,7 @@ describe("founder Drive Unlimited via entitlement service", () => {
     const { createSessionFromVerifiedEmail } = await import("@/lib/account/auth-service");
     const { resolveEntitlementSnapshot } = await import("@/lib/entitlements/service");
     const now = FOUNDER_PAID_UNLIMITED_CUTOVER_MS + 60_000;
-    const s = createSessionFromVerifiedEmail("founder-paid@example.com", now);
+    const s = await createSessionFromVerifiedEmail("founder-paid@example.com", now);
     await resolveEntitlementSnapshot({ sessionToken: s.sessionToken, now });
     await claimFounderSeatFromPurchase(s.userId, s.email, now);
     const until = grantFoundersPackUnlimited(s.userId, now);
@@ -259,7 +259,7 @@ describe("founder Drive Unlimited via entitlement service", () => {
     const { confirmFounderSoundPicks, saveFounderSoundPicks } =
       await import("@/lib/founders/sound-picks.server");
     const now = Date.parse("2026-11-20T12:00:00+01:00");
-    const s = createSessionFromVerifiedEmail("founder-fallback@example.com", now);
+    const s = await createSessionFromVerifiedEmail("founder-fallback@example.com", now);
     await applyFoundersPackFromYearlySubscription({
       userId: s.userId,
       plan: "DRIVE_MUSIC",
@@ -287,7 +287,7 @@ describe("founder Drive Unlimited via entitlement service", () => {
     const { createSessionFromVerifiedEmail } = await import("@/lib/account/auth-service");
     const { resolveEntitlementSnapshot } = await import("@/lib/entitlements/service");
     const now = DEADLINE + 1000;
-    const s = createSessionFromVerifiedEmail("late@example.com", now);
+    const s = await createSessionFromVerifiedEmail("late@example.com", now);
     const snap = await resolveEntitlementSnapshot({ sessionToken: s.sessionToken, now });
     expect(snap.founder ?? null).toBeNull();
     expect(snap.entitlements).not.toContain("all_sound_profiles");

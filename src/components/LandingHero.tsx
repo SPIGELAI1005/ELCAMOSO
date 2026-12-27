@@ -11,7 +11,7 @@ import {
   LANDING_START_DRIVE_PROFILE_ID,
   landingHeroPinsStartProfile,
 } from "@/lib/billing/drive-special";
-import { writeSettings } from "@/lib/drive/settings";
+import { DEFAULT_SETTINGS, readSettings, writeSettings } from "@/lib/drive/settings";
 import { cn } from "@/lib/utils";
 import { DEMO_PAGE_ENABLED } from "@/lib/feature-flags";
 
@@ -55,7 +55,14 @@ export function LandingStartDriveMark({
         revealFace={showStartFace}
         className="mt-8 sm:mt-10 lg:mt-12"
         onStart={() => {
-          if (landingHeroPinsStartProfile()) {
+          const saved = readSettings();
+          if (
+            landingHeroPinsStartProfile() &&
+            !saved.safetyAcknowledged &&
+            !saved.onboarded &&
+            saved.driveCount === 0 &&
+            saved.profileId === DEFAULT_SETTINGS.profileId
+          ) {
             writeSettings({ profileId: LANDING_START_DRIVE_PROFILE_ID });
           }
           void navigate({ to: "/drive", search: { start: true } });

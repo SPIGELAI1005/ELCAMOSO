@@ -44,6 +44,12 @@ export function resetAccountAuthStoreForTests(): void {
 
 export function markAccountDeleted(userId: string): void {
   deletedUserIds.add(userId);
+  for (const [hash, session] of sessions) {
+    if (session.userId === userId) sessions.delete(hash);
+  }
+  for (const [email, id] of usersByEmail) {
+    if (id === userId) usersByEmail.delete(email);
+  }
 }
 
 export function isAccountDeleted(userId: string): boolean {

@@ -3,31 +3,31 @@
  * migration 0010 runs, reads return an empty status and writes award nothing.
  */
 import { sql } from "drizzle-orm";
+import { randomInt } from "node:crypto";
 
 import { getDb } from "@/lib/db/client";
+import { entitlementsForPlan } from "@/lib/entitlements/plans";
+import { founderDriveUnlimitedUntilMs, FOUNDERS_PACK_GRANT_SOURCE } from "@/lib/founders/founders";
 import {
   anonName,
   berlinDay,
   cappedAward,
   emptySmileStatus,
-  hasStreak,
   higherSmileLevel,
   INVITE_MAX_MONTHS,
   leaderboardBadgeFor,
   mergeOwnedItems,
   REFERRAL_BONUS,
   REF_CODE_RE,
-  shareBonusBase,
   shopItem,
   smileLevelWithFloor,
-  STREAK_BONUS,
   themesUnlockedByLevel,
   type LeaderboardBadge,
   type SmileLevelName,
   type SmileStatus,
   weekStart,
 } from "@/lib/smiles/rewards";
-import { SMILES_MIN_DISTANCE_M, SMILES_MIN_DURATION_MS } from "@/lib/smiles/smiles";
+import { isRecentJourney, isRewardEligibleJourney, JOURNEY_SMILES } from "./policy";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EARN = sql`reason in ('card','share','streak','referral')`;
@@ -109,7 +109,7 @@ async function earnedToday(db: Exec, userId: string, now: number): Promise<numbe
   const [r] = await rows<{ n: number }>(
     db,
     sql`select coalesce(sum(amount),0)::int as n from smile_ledger where user_id = ${userId} and ${EARN}
-        and reason <> 'referral' and (created_at at time zone 'Europe/Berlin')::date = ${berlinDay(now)}::date`,
+        and (created_at at time zone 'Europe/Berlin')::date = ${berlinDay(now)}::date`,
   );
   return Number(r?.n ?? 0);
 }
@@ -151,59 +151,74 @@ async function insertEntry(
   return r.length > 0;
 }
 
-/** Cards saved before a ledger award still count. Missing table must not wipe status. */
-async function backfillUnawardedCards(db: Exec, userId: string): Promise<void> {
+// Do not backfill redeemable points from cards: the historical card score was
+// supplied by the browser and is not an authoritative ledger entry.
+/** The debit/qualification marker and entitlement grant belong in the same
+ * transaction. Retain permanent and longer existing grants; the caller holds
+ * the per-account advisory lock. No independent DB connection is acquired.
+ */
+async function grantSmileDrivePlusInTx(
+  tx: Exec,
+  userId: string,
+  days: number,
+  source: string,
+  now: number,
+): Promise<boolean> {
+  const account = await rows<{ founder_at: Date | string | null }>(
+    tx,
+    sql`select founder_at from users where id = ${userId}::uuid for update`,
+  );
+  if (!account.length) throw new Error("Missing reward account");
+  const ents = [...entitlementsForPlan("DRIVE_COMPLETE")];
+  const grants = await rows<{
+    entitlement: string;
+    expires_at: Date | string | null;
+    source: string | null;
+    created_at: Date | string;
+  }>(
+    tx,
+    sql`select entitlement, expires_at, source, created_at from entitlement_grants
+      where user_id = ${userId}::uuid and kind = 'promo_entitlement' for update`,
+  );
+  const targetGrants = grants.filter((g) => ents.some((e) => e === g.entitlement));
+  if (ents.every((ent) => targetGrants.some((g) => g.entitlement === ent && g.expires_at === null)))
+    return false;
+  const time = (d: Date | string | null | undefined) => (d == null ? null : new Date(d).getTime());
+  const founderTimes = grants
+    .filter((g) => g.source === FOUNDERS_PACK_GRANT_SOURCE)
+    .map((g) => time(g.created_at))
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  const founderUntil = founderDriveUnlimitedUntilMs({
+    founderAt: time(account[0]?.founder_at),
+    purchasedAt: founderTimes.length ? Math.min(...founderTimes) : null,
+  });
+  const ends = targetGrants
+    .map((g) => time(g.expires_at))
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  const expiresAt = new Date(Math.max(now, founderUntil ?? now, ...ends) + days * 86_400_000);
+  for (const entitlement of ents) {
+    await tx.execute(sql`insert into entitlement_grants (user_id, kind, entitlement, expires_at, source)
+      values (${userId}::uuid, 'promo_entitlement', ${entitlement}, ${expiresAt.toISOString()}::timestamptz, ${source})
+      on conflict (user_id, kind, entitlement) where entitlement is not null
+      do update set expires_at = case when entitlement_grants.expires_at is null then null
+          else greatest(entitlement_grants.expires_at, excluded.expires_at) end, updated_at = now()`);
+  }
+  return true;
+}
+
+async function invalidateRewardBilling(...userIds: string[]): Promise<void> {
   try {
-    const founder = await isFounderUser(db, userId);
-    const missing = await rows<{
-      journey_id: string;
-      score: number;
-      distance_km: number;
-      profile_name: string;
-      created_at: string | Date;
-    }>(
-      db,
-      sql`select c.journey_id, c.score, c.distance_km, c.profile_name, c.created_at
-          from smiles_cards c
-          where c.user_id = ${userId} and c.score > 0
-            and not exists (
-              select 1 from smile_ledger l
-              where l.user_id = c.user_id and l.reason = 'card' and l.ref = c.journey_id
-            )
-          order by c.created_at`,
-    );
-    let wrote = false;
-    for (const c of missing) {
-      if (Number(c.distance_km) * 1000 < SMILES_MIN_DISTANCE_M) continue;
-      const created =
-        c.created_at instanceof Date ? c.created_at.getTime() : Date.parse(String(c.created_at));
-      const day = berlinDay(Number.isFinite(created) ? created : Date.now());
-      const [t] = await rows<{ n: number }>(
-        db,
-        sql`select coalesce(sum(amount),0)::int as n from smile_ledger
-            where user_id = ${userId} and ${EARN} and reason <> 'referral'
-              and (created_at at time zone 'Europe/Berlin')::date = ${day}::date`,
-      );
-      const amount = cappedAward(Number(c.score), Number(t?.n ?? 0), founder);
-      const ok = await insertEntry(db, {
-        userId,
-        amount,
-        reason: "card",
-        ref: c.journey_id,
-        sound: c.profile_name,
-      });
-      wrote = wrote || ok;
-    }
-    if (wrote) await refreshTotals(db, userId);
+    const { invalidateDurableBillingCache } = await import("@/lib/billing/durable-state.server");
+    for (const id of userIds) invalidateDurableBillingCache(id);
   } catch {
-    /* smiles_cards unavailable */
+    // Committed durable grants remain authoritative if cache invalidation fails.
   }
 }
 
 function randomCode(): string {
   const a = "abcdefghjkmnpqrstuvwxyz23456789";
   let s = "";
-  for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)];
+  for (let i = 0; i < 8; i++) s += a[randomInt(a.length)];
   return s;
 }
 
@@ -217,14 +232,19 @@ export async function getSmileStatus(userId: string, now = Date.now()): Promise<
     );
     let code = u?.code ?? null;
     if (u && !code) {
-      code = randomCode();
+      const candidate = randomCode();
       await db
         .execute(
-          sql`update users set smile_ref_code = ${code} where id = ${userId}::uuid and smile_ref_code is null`,
+          sql`update users set smile_ref_code = ${candidate}
+          where id = ${userId}::uuid and smile_ref_code is null`,
         )
-        .catch(() => (code = null));
+        .catch(() => undefined);
+      const [current] = await rows<{ code: string | null }>(
+        db,
+        sql`select smile_ref_code as code from users where id = ${userId}::uuid`,
+      );
+      code = current?.code ?? null;
     }
-    await backfillUnawardedCards(db, userId);
     const [r] = await rows<{ bal: number; earned: number }>(
       db,
       sql`select coalesce(sum(amount),0)::int as bal,
@@ -245,24 +265,9 @@ export async function getSmileStatus(userId: string, now = Date.now()): Promise<
       sql`select count(*)::int as n from smile_ledger where user_id = ${userId} and reason = ${INVITE_REWARD_REASON} and ref <> ${userId}`,
     );
     const invites = Number(ic?.n ?? 0);
-    let balance = Number(r?.bal ?? 0);
-    let earned = Number(r?.earned ?? 0);
-    if (balance <= 0 && earned <= 0) {
-      try {
-        const [cards] = await rows<{ n: number }>(
-          db,
-          sql`select coalesce(sum(score),0)::int as n from smiles_cards
-              where user_id = ${userId} and score > 0 and distance_km >= ${SMILES_MIN_DISTANCE_M / 1000}`,
-        );
-        const fromCards = Number(cards?.n ?? 0);
-        if (fromCards > 0) {
-          balance = fromCards;
-          earned = fromCards;
-        }
-      } catch {
-        /* smiles_cards unavailable */
-      }
-    }
+    if (!u) return emptySmileStatus();
+    const balance = Number(r?.bal ?? 0);
+    const earned = Number(r?.earned ?? 0);
     let activeTheme: string | null = null;
     try {
       const [t] = await rows<{ t: string | null }>(
@@ -311,35 +316,57 @@ export interface AwardResult {
   status: SmileStatus;
 }
 
-/** Award a saved, valid Smiles card once per journey. Too-short drives earn nothing. */
+/** One fixed award per account per Berlin day. The browser summary is not
+ * authenticated vehicle telemetry; the server decides the award and binds it
+ * to a stored card, a verified account, and a durable, bounded ledger.
+ */
 export async function awardCard(
   userId: string,
   card: {
     journeyId: string;
-    score: number;
     distanceKm: number;
     sound: string;
     country: string | null;
     durationMs?: number | undefined;
+    movingMs?: number | undefined;
+    completedAt?: number | undefined;
   },
   now = Date.now(),
 ): Promise<AwardResult> {
   const none = async () => ({ awarded: 0, streak: 0, status: await getSmileStatus(userId, now) });
   if (!hasRewardsDb(userId)) return { awarded: 0, streak: 0, status: emptySmileStatus() };
-  if (card.distanceKm * 1000 < SMILES_MIN_DISTANCE_M || card.score <= 0) return none();
-  if (card.durationMs != null && card.durationMs < SMILES_MIN_DURATION_MS) return none();
+  if (
+    !isRecentJourney(card.completedAt, now) ||
+    !isRewardEligibleJourney(card.distanceKm * 1000, card.durationMs, card.movingMs)
+  )
+    return none();
   try {
-    const out = await getDb().transaction(async (tx) => {
+    const awarded = await getDb().transaction(async (tx) => {
       await lockUser(tx, userId);
-      const already = await rows<{ id: string }>(
+      const [account] = await rows<{ email: string | null }>(
         tx,
-        sql`select id from smile_ledger where user_id = ${userId} and reason = 'card' and ref = ${card.journeyId}`,
+        sql`select email from users where id = ${userId}::uuid`,
       );
-      if (already.length) return { awarded: 0, streak: 0 };
-      const founder = await isFounderUser(tx, userId);
-      let today = await earnedToday(tx, userId, now);
-      const amount = cappedAward(card.score, today, founder);
-      // Record the card even at 0 so streak days count and the journey is never paid twice.
+      if (!account?.email) return 0;
+      // Do not pay a duplicate, even if its card is edited or removed. Limit
+      // daily awards independently of the supplied journey ID or score.
+      const duplicate = await rows<{ id: string }>(
+        tx,
+        sql`select id from smile_ledger where user_id = ${userId} and reason = 'card'
+          and (ref = ${card.journeyId} or (created_at at time zone 'Europe/Berlin')::date = ${berlinDay(now)}::date) limit 1`,
+      );
+      if (duplicate.length) return 0;
+      const [saved] = await rows<{ id: string }>(
+        tx,
+        sql`select id from smiles_cards where user_id = ${userId} and journey_id = ${card.journeyId}`,
+      );
+      if (!saved) return 0;
+      const amount = cappedAward(
+        JOURNEY_SMILES,
+        await earnedToday(tx, userId, now),
+        await isFounderUser(tx, userId),
+      );
+      if (amount <= 0) return 0;
       const recorded = await insertEntry(tx, {
         userId,
         amount,
@@ -348,114 +375,50 @@ export async function awardCard(
         sound: card.sound,
         country: card.country,
       });
-      if (!recorded) return { awarded: 0, streak: 0 };
-      today += amount;
-      let streak = 0;
-      const days = await rows<{ d: string }>(
-        tx,
-        sql`select distinct to_char((created_at at time zone 'Europe/Berlin')::date,'YYYY-MM-DD') as d
-            from smile_ledger where user_id = ${userId} and reason = 'card' and created_at > now() - interval '8 days'`,
-      );
-      const todayKey = berlinDay(now);
-      if (
-        hasStreak(
-          days.map((d) => d.d),
-          todayKey,
-        )
-      ) {
-        const recent = await rows<{ id: string }>(
-          tx,
-          sql`select id from smile_ledger where user_id = ${userId} and reason = 'streak' and created_at > now() - interval '6 days'`,
-        );
-        const bonus = recent.length ? 0 : cappedAward(STREAK_BONUS, today, founder);
-        if (
-          bonus > 0 &&
-          (await insertEntry(tx, {
-            userId,
-            amount: bonus,
-            reason: "streak",
-            ref: todayKey,
-            sound: card.sound,
-            country: card.country,
-          }))
-        )
-          streak = bonus;
-      }
+      if (!recorded) return 0;
       await refreshTotals(tx, userId);
-      return { awarded: amount, streak };
+      return amount;
     });
+    // Also retries an earlier qualification whose transaction rolled back.
+    // Qualification remains idempotent and uses only existing ledger entries.
     await qualifyReferral(userId);
-    return { ...out, status: await getSmileStatus(userId, now) };
+    return { awarded, streak: 0, status: await getSmileStatus(userId, now) };
   } catch (e) {
     return soft("award", { awarded: 0, streak: 0, status: emptySmileStatus() })(e);
   }
 }
 
-/** +25% of a saved card's smiles for sharing it, max once per Berlin day. */
+/** Compatibility with old clients. Sharing is optional, never a point claim. */
 export async function awardShare(
   userId: string,
-  journeyId: string,
+  _journeyId: string,
   now = Date.now(),
 ): Promise<AwardResult> {
-  if (!hasRewardsDb(userId)) return { awarded: 0, streak: 0, status: emptySmileStatus() };
-  try {
-    const awarded = await getDb().transaction(async (tx) => {
-      await lockUser(tx, userId);
-      const [c] = await rows<{ amount: number; sound: string | null; country: string | null }>(
-        tx,
-        sql`select amount, sound, country from smile_ledger where user_id = ${userId} and reason = 'card' and ref = ${journeyId}`,
-      );
-      const [card] = await rows<{ score: number }>(
-        tx,
-        sql`select score from smiles_cards where user_id = ${userId} and journey_id = ${journeyId}`,
-      );
-      if (!c || !card) return 0;
-      const amount = cappedAward(
-        shareBonusBase(card.score),
-        await earnedToday(tx, userId, now),
-        await isFounderUser(tx, userId),
-      );
-      if (amount <= 0) return 0;
-      const ok = await insertEntry(tx, {
-        userId,
-        amount,
-        reason: "share",
-        ref: berlinDay(now),
-        sound: c.sound,
-        country: c.country,
-      });
-      if (ok) await refreshTotals(tx, userId);
-      return ok ? amount : 0;
-    });
-    return { awarded, streak: 0, status: await getSmileStatus(userId, now) };
-  } catch (e) {
-    return soft("share", { awarded: 0, streak: 0, status: emptySmileStatus() })(e);
-  }
+  return { awarded: 0, streak: 0, status: await getSmileStatus(userId, now) };
 }
 
-/** New account arrived via ?ref=code: +100 to the referrer, once per new account. */
+/** New account arrived via ?ref=code. Link only; rewards require qualification. */
 export async function applyReferral(userId: string, code: string): Promise<boolean> {
   if (!hasRewardsDb(userId) || !REF_CODE_RE.test(code)) return false;
   try {
     const applied = await getDb().transaction(async (tx) => {
+      await lockUser(tx, userId);
       const [me] = await rows<{ by: string | null; fresh: boolean }>(
         tx,
-        sql`select smile_referred_by as by, created_at > now() - interval '3 days' as fresh from users where id = ${userId}::uuid`,
+        sql`select smile_referred_by as by, (email is not null and created_at > now() - interval '3 days') as fresh from users where id = ${userId}::uuid`,
       );
       if (!me || me.by || !me.fresh) return false;
       const [ref] = await rows<{ id: string }>(
         tx,
-        sql`select id::text as id from users where smile_ref_code = ${code}`,
+        sql`select id::text as id from users where smile_ref_code = ${code} and email is not null and created_at < (select created_at from users where id = ${userId}::uuid)`,
       );
       if (!ref || ref.id === userId) return false;
-      await tx.execute(
-        sql`update users set smile_referred_by = ${ref.id} where id = ${userId}::uuid`,
+      const linked = await rows<{ id: string }>(
+        tx,
+        sql`update users set smile_referred_by = ${ref.id}
+            where id = ${userId}::uuid and smile_referred_by is null returning id`,
       );
-      await lockUser(tx, ref.id);
-      const amount = cappedAward(REFERRAL_BONUS, 0, await isFounderUser(tx, ref.id));
-      const ok = await insertEntry(tx, { userId: ref.id, amount, reason: "referral", ref: userId });
-      if (ok) await refreshTotals(tx, ref.id);
-      return ok;
+      return linked.length > 0;
     });
     if (applied) await qualifyReferral(userId);
     return applied;
@@ -488,10 +451,10 @@ export async function qualifyReferral(
       if (!f?.by || f.by === friendId || !f.email) return null;
       const drove = await rows<{ id: string }>(
         tx,
-        sql`select id from smile_ledger where user_id = ${friendId} and reason = 'card' limit 1`,
+        sql`select id from smile_ledger where user_id = ${friendId} and reason = 'card' and amount > 0 limit 1`,
       );
       if (!drove.length) return null;
-      await lockUser(tx, f.by);
+      for (const id of [friendId, f.by].sort()) await lockUser(tx, id);
       const ok = await insertEntry(tx, {
         userId: f.by,
         amount: 0,
@@ -509,15 +472,31 @@ export async function qualifyReferral(
         tx,
         sql`select count(*)::int as n from smile_ledger where user_id = ${f.by} and reason = ${INVITE_REWARD_REASON} and ref <> ${f.by}`,
       );
-      return { id: f.by, inviterGets: Number(c?.n ?? 0) <= INVITE_MAX_MONTHS };
+      const inviterGets = Number(c?.n ?? 0) <= INVITE_MAX_MONTHS;
+      if (inviterGets) {
+        const amount = cappedAward(
+          REFERRAL_BONUS,
+          await earnedToday(tx, f.by, now),
+          await isFounderUser(tx, f.by),
+        );
+        // Historical immediately credited referrals already have this ref;
+        // the unique ledger key prevents a second award at qualification.
+        if (amount > 0)
+          await insertEntry(tx, { userId: f.by, amount, reason: "referral", ref: friendId });
+        await refreshTotals(tx, f.by);
+      }
+      for (const id of inviterGets ? [f.by, friendId] : [friendId])
+        await grantSmileDrivePlusInTx(
+          tx,
+          id,
+          INVITE_DRIVE_PLUS_DAYS,
+          `smile-invite:${friendId}`,
+          now,
+        );
+      return { id: f.by, inviterGets };
     });
     if (!inviter) return null;
-    // Grants run after commit: the pool has a single connection.
-    const { grantSmileDrivePlus } = await import("@/lib/accounts/accounts.server");
-    for (const id of inviter.inviterGets ? [inviter.id, friendId] : [friendId])
-      await grantSmileDrivePlus(id, INVITE_DRIVE_PLUS_DAYS, `smile-invite:${friendId}`, now).catch(
-        soft(`invite grant ${id}`, null),
-      );
+    await invalidateRewardBilling(inviter.id, friendId);
     return { inviter: inviter.id, inviterGotDrivePlus: inviter.inviterGets };
   } catch (e) {
     return soft("invite reward", null)(e);
@@ -554,19 +533,25 @@ export async function redeemItem(
       )
         return "Already yours.";
       if (item.unlockLevel && item.cost <= 0) return `Reach ${item.unlockLevel} to unlock.`;
-      if (Number(tot?.bal ?? 0) < item.cost) return "Not enough smiles yet. Go drive!";
-      const ref = item.kind === "theme" ? item.id : `${item.id}:${now}`;
+      if (Number(tot?.bal ?? 0) < item.cost) return "Not enough smiles yet.";
+      const ref = item.kind === "theme" ? item.id : `${item.id}:${berlinDay(now)}`;
+      const already = await rows<{ id: string }>(
+        tx,
+        sql`select id from smile_ledger where user_id = ${userId}
+        and reason = 'redeem' and ref = ${ref}`,
+      );
+      if (already.length) return "Already yours.";
+      if (item.kind === "drive_plus_trial") {
+        const granted = await grantSmileDrivePlusInTx(tx, userId, 3, `smile-shop:${ref}`, now);
+        if (!granted) return "Already yours.";
+      }
       if (!(await insertEntry(tx, { userId, amount: -item.cost, reason: "redeem", ref })))
-        return "Already yours.";
+        throw new Error("Duplicate redemption");
       await refreshTotals(tx, userId);
       return null;
     });
     if (res) return { ok: false, error: res };
-    if (item.kind === "drive_plus_trial") {
-      // After commit: the pool has one connection, so never nest it inside the transaction.
-      const { grantSmileDrivePlus } = await import("@/lib/accounts/accounts.server");
-      await grantSmileDrivePlus(userId, 3);
-    }
+    if (item.kind === "drive_plus_trial") await invalidateRewardBilling(userId);
     return { ok: true, status: await getSmileStatus(userId, now) };
   } catch (e) {
     return soft<RedeemResult>("redeem", { ok: false, error: "Could not redeem right now." })(e);

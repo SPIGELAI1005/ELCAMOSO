@@ -67,7 +67,7 @@ export async function resolveEntitlementUser(input: {
   let founder: FounderInfo | null = null;
 
   if (input.sessionToken) {
-    const session = getAccountSession(input.sessionToken, now);
+    const session = await getAccountSession(input.sessionToken, now);
     if (session) {
       const userId = await resolveSessionUserId(session);
       accountId = userId;

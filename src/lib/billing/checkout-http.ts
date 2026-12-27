@@ -1,4 +1,4 @@
-import { requireAccountSession } from "@/lib/account/auth-service";
+import { getAccountSession } from "@/lib/account/auth-service";
 import { ACCOUNT_SESSION_COOKIE_NAME } from "@/lib/account/session-cookie";
 
 /** Reads the ELCAMOSO account session token from an API request (Bearer, header, or cookie). */
@@ -19,7 +19,13 @@ export function readAccountSessionToken(request: Request): string | null {
       const name = rawName?.trim();
       if (name === ACCOUNT_SESSION_COOKIE_NAME) {
         const value = rest.join("=").trim();
-        if (value) return decodeURIComponent(value);
+        if (value) {
+          try {
+            return decodeURIComponent(value);
+          } catch {
+            return null;
+          }
+        }
       }
     }
   }
@@ -27,12 +33,14 @@ export function readAccountSessionToken(request: Request): string | null {
   return null;
 }
 
-export function requireAccountSessionFromRequest(request: Request) {
+export async function requireAccountSessionFromRequest(request: Request) {
   const sessionToken = readAccountSessionToken(request);
   if (!sessionToken) {
     throw new CheckoutAuthError();
   }
-  return requireAccountSession(sessionToken);
+  const session = await getAccountSession(sessionToken);
+  if (!session) throw new CheckoutAuthError();
+  return session;
 }
 
 export class CheckoutAuthError extends Error {
@@ -52,6 +60,6 @@ export class CheckoutValidationError extends Error {
 export function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 }

@@ -1501,6 +1501,13 @@ export class SoundEngine {
     this.hybridLoadController?.abort();
     this.hybridLoadController = null;
     this.profile = profile;
+    // Bright Retro Arcade transients can overshoot the oversampled soft ceiling.
+    // A profile-specific -0.5 dB post-shaper trim restores sample headroom while
+    // keeping the original mix and returning all other profiles to unity gain.
+    this.peakProtect?.headroom.gain.setValueAtTime(
+      profile.id === "retro-arcade" ? 10 ** (-0.5 / 20) : 1,
+      this.now(),
+    );
     this.buildRecordedBed(profile);
 
     const busesOk = Boolean(this.body && this.accents && this.beds);

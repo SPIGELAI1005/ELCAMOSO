@@ -3,6 +3,8 @@ import { PromoCodeForm } from "@/components/account/PromoCodeForm";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { useSettings } from "@/lib/drive/useSettings";
+import { t } from "@/lib/i18n";
 import { useAccount } from "@/lib/account/AccountProvider";
 import { AccountSignInDialog } from "@/components/AccountSignInDialog";
 import { SwitchToYearlyButton } from "@/components/SwitchToYearlyButton";
@@ -31,6 +33,9 @@ interface BillingSettingsPanelProps {
 /** Concise account and billing summary for Settings. */
 export function BillingSettingsPanel({ billingFlash = null }: BillingSettingsPanelProps) {
   const { session, isAuthenticated, signOut } = useAccount();
+  const { settings } = useSettings();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
   const [summary, setSummary] = useState<SubscriptionSummary>(FREE_SUMMARY);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -83,6 +88,18 @@ export function BillingSettingsPanel({ billingFlash = null }: BillingSettingsPan
     }
   }, [billingFlash]);
 
+  async function handleSignOut() {
+    setSigningOut(true);
+    setSignOutError(false);
+    try {
+      await signOut();
+    } catch {
+      setSignOutError(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   async function handleManageSubscription() {
     if (!isAuthenticated || !summary.canManageSubscription) return;
     setIsOpeningPortal(true);
@@ -105,10 +122,11 @@ export function BillingSettingsPanel({ billingFlash = null }: BillingSettingsPan
             <p className="text-sm text-foreground">{accountEmail}</p>
             <button
               type="button"
-              onClick={() => void signOut()}
+              disabled={signingOut}
+              onClick={() => void handleSignOut()}
               className="text-[10px] tracking-[0.18em] text-muted-foreground uppercase hover:text-foreground"
             >
-              Sign out
+              {t(settings.language, signingOut ? "account.signingOut" : "account.signOut")}
             </button>
           </div>
         ) : (
@@ -125,6 +143,11 @@ export function BillingSettingsPanel({ billingFlash = null }: BillingSettingsPan
             </button>
           </div>
         )}
+        {signOutError ? (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {t(settings.language, "account.signOutFailed")}
+          </p>
+        ) : null}
         {isAuthenticated && accountEmail ? <PromoCodeForm /> : null}
       </section>
 

@@ -88,7 +88,7 @@ describe("Google account OAuth", () => {
     expect(url.searchParams.get("state")).toBeTruthy();
   });
 
-  it("completes sign-in and issues a durable signed session ticket", async () => {
+  it("completes sign-in and issues a signed session ticket", async () => {
     const started = beginGoogleSignIn("/settings", undefined, { ageConfirmed: true, termsAccepted: true });
     const state = new URL(started.authorizeUrl!).searchParams.get("state")!;
     const nonce = new URL(started.authorizeUrl!).searchParams.get("nonce")!;
@@ -111,11 +111,12 @@ describe("Google account OAuth", () => {
     expect(JSON.stringify(session)).not.toContain("ya29");
     expect(JSON.stringify(session)).not.toContain("google-secret");
 
-    // Ticket validates without relying on in-memory store.
+    const active = await getAccountSession(session.sessionToken);
+    expect(active?.email).toBe("driver@gmail.com");
+    expect(active?.userId).toBe(session.userId);
+    // Without a durable authority, a restarted dev process invalidates local sessions.
     resetAccountAuthStoreForTests();
-    const restored = getAccountSession(session.sessionToken);
-    expect(restored?.email).toBe("driver@gmail.com");
-    expect(restored?.userId).toBe(session.userId);
+    expect(await getAccountSession(session.sessionToken)).toBeNull();
   });
 
   it("accepts Google tokeninfo claims when exp/email_verified are strings", async () => {
@@ -270,6 +271,10 @@ describe("Google account OAuth", () => {
     expect(header).toContain("HttpOnly");
     expect(header).toContain("Secure");
     expect(header).toContain("SameSite=Lax");
+  });
+
+  it("does not grant a long-lived cookie for an expired session", () => {
+    expect(buildAccountSessionCookieOptions(0, 1000).maxAge).toBe(0);
   });
 
   it("keeps Secure off for local development cookies", () => {

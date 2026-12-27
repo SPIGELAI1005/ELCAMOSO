@@ -9,6 +9,8 @@ export interface SoundAssetDescriptor {
   event?: string;
   contentType: string;
   byteLength?: number;
+  /** SHA-256 of provisioned signed storage bytes; mandatory in the private registry. */
+  sha256?: string;
 }
 
 export interface SignedSoundAssetUrl {

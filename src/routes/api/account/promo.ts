@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/account/promo")({
     handlers: {
       POST: async ({ request }) => {
         const token = readAccountSessionToken(request);
-        const session = token ? getAccountSession(token) : null;
+        const session = token ? await getAccountSession(token) : null;
         if (!session) return jsonResponse({ error: "Sign in to redeem codes" }, 401);
         if (!hasAccountsDb()) return jsonResponse({ error: "Codes are not available yet" }, 503);
         try {

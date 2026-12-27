@@ -46,7 +46,8 @@ describe("account deletion and export", () => {
   });
 
   it("exports account email and plan, then deletes garage and signs out", async () => {
-    const session = createSessionFromVerifiedEmail("pat@example.com");
+    const session = await createSessionFromVerifiedEmail("pat@example.com");
+    const otherDevice = await createSessionFromVerifiedEmail("pat@example.com");
     upsertCloud({ accountId: session.userId, updatedAt: Date.now(), settings: { language: "en" } });
     setSubscriptionForUser({
       userId: session.userId,
@@ -58,26 +59,36 @@ describe("account deletion and export", () => {
     expect(exported.email).toBe("pat@example.com");
     expect(exported.subscription?.plan).toBe("FREE");
 
-    const deleted = await deleteAccountData({ userId: session.userId, sessionToken: session.sessionToken });
+    const deleted = await deleteAccountData({
+      userId: session.userId,
+      sessionEmail: session.email,
+    });
     expect(deleted).toEqual({ ok: true });
     expect(readCloud(session.userId)).toBeNull();
-    expect(getAccountSession(session.sessionToken)).toBeNull();
+    expect(await getAccountSession(session.sessionToken)).toBeNull();
+    expect(await getAccountSession(otherDevice.sessionToken)).toBeNull();
+    const newAccount = await createSessionFromVerifiedEmail("pat@example.com");
+    expect(newAccount.userId).not.toBe(session.userId);
+    expect(await getAccountSession(otherDevice.sessionToken)).toBeNull();
   });
 
   it("returns a cancel pointer instead of deleting an active subscriber", async () => {
-    const session = createSessionFromVerifiedEmail("sub@example.com");
+    const session = await createSessionFromVerifiedEmail("sub@example.com");
     setSubscriptionForUser({
       userId: session.userId,
       plan: "DRIVE_PLUS",
       status: "active",
       interval: "year",
     });
-    const deleted = await deleteAccountData({ userId: session.userId, sessionToken: session.sessionToken });
+    const deleted = await deleteAccountData({
+      userId: session.userId,
+      sessionEmail: session.email,
+    });
     expect(deleted.ok).toBe(false);
     if (!deleted.ok) {
       expect(deleted.reason).toBe("active_subscription");
       expect(deleted.message).toBe(ACTIVE_SUBSCRIPTION_BLOCKS_DELETE);
     }
-    expect(getAccountSession(session.sessionToken)?.email).toBe("sub@example.com");
+    expect((await getAccountSession(session.sessionToken))?.email).toBe("sub@example.com");
   });
 });

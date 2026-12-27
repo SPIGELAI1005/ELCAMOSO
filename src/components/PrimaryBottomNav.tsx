@@ -5,9 +5,9 @@ import { t } from "@/lib/i18n";
 
 const PRIMARY = [
   { to: "/drive", key: "nav.drive" as const },
-  { to: "/explore", key: "nav.explore" as const },
-  { to: "/studio", key: "nav.studio" as const },
-  { to: "/garage", key: "nav.garage" as const },
+  { to: "/sounds", key: "nav.discover" as const },
+  { to: "/garage", key: "nav.myGarage" as const },
+  { to: "/settings", key: "nav.settings" as const },
 ];
 
 /** Mobile primary destinations. Hidden during driving safety mode. */
@@ -31,7 +31,8 @@ export function PrimaryBottomNav() {
             <Link
               key={link.to}
               to={link.to}
-              className={`flex items-center justify-center text-[10px] tracking-[0.16em] uppercase ${
+              aria-current={active ? "page" : undefined}
+              className={`flex items-center justify-center px-1 text-center text-[10px] tracking-[0.08em] uppercase ${
                 active ? "text-foreground" : "text-muted-foreground"
               }`}
             >

@@ -7,7 +7,7 @@ async function currentUserId(): Promise<string | null> {
   const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
   const token = tryResolveRequestSessionToken(null);
   if (!token) return null;
-  const session = getAccountSession(token);
+  const session = await getAccountSession(token);
   if (!session) return null;
   return resolveSessionUserId(session);
 }
@@ -40,6 +40,8 @@ export const applySmileReferralFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await currentUserId();
     if (!userId) return { ok: false };
+    const { consumeSmileWrite } = await import("./write-limit.server");
+    if (!(await consumeSmileWrite(userId, "referral"))) return { ok: false };
     const { applyReferral } = await import("./rewards.server");
     return { ok: await applyReferral(userId, data.code) };
   });
@@ -49,6 +51,9 @@ export const redeemSmileItemFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await currentUserId();
     if (!userId) return { ok: false as const, error: "Sign in to spend smiles." };
+    const { consumeSmileWrite } = await import("./write-limit.server");
+    if (!(await consumeSmileWrite(userId, "redeem")))
+      return { ok: false as const, error: "Try again later." };
     const { redeemItem } = await import("./rewards.server");
     return redeemItem(userId, data.itemId);
   });

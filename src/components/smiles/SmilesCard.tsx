@@ -46,7 +46,6 @@ import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics/track";
 import { smilesCardUrl, smilesShareText } from "@/lib/smiles/share";
 import { notifySmilesChanged, SmileToast, useActiveTheme } from "@/components/smiles/SmileRewards";
-import { shareSmilesBonusFn } from "@/lib/smiles/rewards-server-fns";
 import { SmilesShareSheet } from "@/components/smiles/SmilesShareSheet";
 
 const RED = "#e53935";
@@ -120,6 +119,8 @@ export interface SmilesCardProps {
   profileName: string;
   distanceM: number;
   durationMs: number;
+  /** Only the just-completed Drive modal passes a completion timestamp. */
+  completedAt?: number | undefined;
   trace: JourneyTraceV1 | null;
   category?: string;
   live?: import("@/lib/journey/types").JourneySmilesLive | undefined;
@@ -187,39 +188,32 @@ export function SmilesCard(props: SmilesCardProps) {
       distanceKm: r.distanceKm,
       result: r,
       durationMs: props.durationMs,
+      movingMs:
+        props.live?.movingMs ??
+        (props.trace
+          ? (props.trace.samples.filter((sample) => sample.speedKmh > 4).length /
+              Math.max(1, props.trace.samples.length)) *
+            props.durationMs
+          : undefined),
+      completedAt: props.completedAt,
     }).then((award) => {
       if (!award) return;
       notifySmilesChanged();
-      const n = award.awarded + award.streak;
-      if (n > 0) setToast({ amount: n, label: award.streak ? "7-day streak!" : undefined });
+      if (award.awarded > 0) setToast({ amount: award.awarded, label: "daily journey reward" });
     });
   }, [props.journeyId, props.profileId, props.profileName, r, tooShort]);
 
   const u = settings.units;
   const c = settings.currency;
   const fuelUnit = u === "us" ? "gal" : "L";
-  const bars = [
-    { label: "Hard launches", value: String(r.launches), frac: Math.min(1, r.launches / 7) },
+  // These are descriptive statistics only, not progress bars or targets.
+  const stats = [
+    { label: "Acceleration events", value: String(r.launches) },
     r.nearRedlineSec !== null
-      ? {
-          label: "Time near redline",
-          value: `${Math.round(r.nearRedlineSec)} s`,
-          frac: Math.min(1, r.nearRedlineSec / 60),
-        }
-      : {
-          label: "Hard acceleration",
-          value: `${Math.round(r.hardShare * 100)}%`,
-          frac: Math.min(1, r.hardShare * 6),
-        },
+      ? { label: "Virtual engine · high revs", value: `${Math.round(r.nearRedlineSec)} s` }
+      : { label: "Stronger acceleration", value: `${Math.round(r.hardShare * 100)}%` },
     ...(r.raceModeSec !== null
-      ? [
-          {
-            label: "Race mode",
-            value: `${Math.round(r.raceModeSec / 60)} min`,
-            frac: Math.min(1, (r.raceModeSec * 1000) / Math.max(1, props.durationMs)),
-            red: true,
-          },
-        ]
+      ? [{ label: "Virtual sound mode · race", value: `${Math.round(r.raceModeSec / 60)} min` }]
       : []),
   ];
 
@@ -234,15 +228,6 @@ export function SmilesCard(props: SmilesCardProps) {
 
   async function share() {
     setShareNote(null);
-    if (props.journeyId)
-      void shareSmilesBonusFn({ data: { journeyId: props.journeyId } })
-        .then((b) => {
-          if (b.awarded > 0) {
-            notifySmilesChanged();
-            setToast({ amount: b.awarded, label: "share bonus" });
-          }
-        })
-        .catch(() => undefined);
     let blob: Blob | null = null;
     try {
       blob = await renderShareImage(
@@ -393,26 +378,22 @@ export function SmilesCard(props: SmilesCardProps) {
               units={u}
             />
             <div className="mt-1 text-[11px] text-muted-foreground">
-              {r.smilesPerMile.toFixed(1)} smiles per mile
+              {r.score > 0
+                ? "Every eligible journey counts equally."
+                : "No qualifying motion summary."}
             </div>
           </div>
         </div>
 
         <div className="mt-2">
-          {bars.map((b) => (
+          <p className="text-[10px] tracking-wide text-muted-foreground">
+            Journey details · not goals
+          </p>
+          {stats.map((b) => (
             <div key={b.label} className="mt-2.5">
               <div className="flex justify-between text-xs text-foreground/75">
                 <span>{b.label}</span>
                 <span>{b.value}</span>
-              </div>
-              <div className="mt-1.5 h-1 rounded-full bg-[#1d1d1d]">
-                <i
-                  className="block h-full rounded-full"
-                  style={{
-                    width: `${Math.round(b.frac * 100)}%`,
-                    background: "red" in b ? RED : "#f2f2f2",
-                  }}
-                />
               </div>
             </div>
           ))}
@@ -834,7 +815,7 @@ export async function renderShareImage(
     g.letterSpacing = "0px";
     g.font = F(300, 22);
     g.fillText(
-      `${profileDisplayName(profileName)} · ${r.smilesPerMile.toFixed(1)} smiles per mile`,
+      `${profileDisplayName(profileName)} · ${r.score > 0 ? "Every eligible journey counts equally." : "No qualifying motion summary."}`,
       cx,
       882,
     );
@@ -872,7 +853,7 @@ export async function renderShareImage(
   } else {
     g.fillStyle = "#9a9a9a";
     g.font = F(300, 34);
-    g.fillText(`${r.launches} hard launches · zero fuel, all smiles`, cx, 1000);
+    g.fillText(`${r.launches} acceleration events · zero fuel, all smiles`, cx, 1000);
   }
   if (smiles) {
     g.textAlign = "center";

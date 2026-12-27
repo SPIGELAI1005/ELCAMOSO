@@ -31,7 +31,7 @@ export const getSubscriptionSummaryFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) {
       return {
         authenticated: false as const,
@@ -74,7 +74,9 @@ export const getBillingHealthFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const userId = resolveAuthenticatedUserId(tryResolveRequestSessionToken(data.sessionToken));
+    const userId = await resolveAuthenticatedUserId(
+      tryResolveRequestSessionToken(data.sessionToken),
+    );
     const health = await getBillingHealthSnapshot(userId);
     return { health };
   });
@@ -85,7 +87,9 @@ export const reconcileBillingFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const userId = resolveAuthenticatedUserId(tryResolveRequestSessionToken(data.sessionToken));
+    const userId = await resolveAuthenticatedUserId(
+      tryResolveRequestSessionToken(data.sessionToken),
+    );
     return reconcileUserBillingFromStripe(userId);
   });
 
@@ -107,7 +111,7 @@ export const createCheckoutSessionFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in required");
 
     return beginDrivePlusCheckout({
@@ -138,7 +142,9 @@ export const createBillingPortalSessionFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveAuthenticatedUserId } = await import("@/lib/account/resolve-authenticated-user");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-    const userId = resolveAuthenticatedUserId(tryResolveRequestSessionToken(data.sessionToken));
+    const userId = await resolveAuthenticatedUserId(
+      tryResolveRequestSessionToken(data.sessionToken),
+    );
     const stripeCustomerId = await getUserBillingRepository().getStripeCustomerId(userId);
     if (!stripeCustomerId) {
       throw new Error("No billing account linked");
@@ -167,7 +173,7 @@ export const switchToYearlyFn = createServerFn({ method: "POST" })
     const { getAccountSession } = await import("@/lib/account/auth-service");
     const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
     const token = tryResolveRequestSessionToken(data.sessionToken);
-    const session = token ? getAccountSession(token) : null;
+    const session = token ? await getAccountSession(token) : null;
     if (!session) throw new Error("Sign in required");
     const { hydrateUserBillingState } = await import("@/lib/billing/durable-state.server");
     await hydrateUserBillingState(session.userId, { force: true });

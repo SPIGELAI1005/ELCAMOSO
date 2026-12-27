@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api/billing/portal")({
             : "/settings";
 
         try {
-          const session = requireAccountSessionFromRequest(request);
+          const session = await requireAccountSessionFromRequest(request);
           const stripeCustomerId = await getUserBillingRepository().getStripeCustomerId(
             session.userId,
           );

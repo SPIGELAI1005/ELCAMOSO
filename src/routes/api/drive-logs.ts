@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/drive-logs")({
       GET: async () => jsonResponse({ uploadAvailable: driveLogUploadConfigured() }),
       POST: async ({ request }) => {
         const token = readAccountSessionToken(request);
-        const session = token ? getAccountSession(token) : null;
+        const session = token ? await getAccountSession(token) : null;
         if (!session) {
           return jsonResponse({ error: "Sign in to upload drive logs." }, 401);
         }

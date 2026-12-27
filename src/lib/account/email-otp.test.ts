@@ -105,7 +105,7 @@ describe("email OTP auth", () => {
     });
     expect(verified.email).toBe("fresh@example.com");
     expect(verified.returnTo).toBe("/sounds");
-    expect(getAccountSession(verified.sessionToken)?.userId).toBe(verified.userId);
+    expect((await getAccountSession(verified.sessionToken))?.userId).toBe(verified.userId);
   });
 
   it("preserves existing paid account userId for the same verified email", async () => {
@@ -123,10 +123,10 @@ describe("email OTP auth", () => {
     expect(verified.userId).toBe(existingId);
   });
 
-  it("never merges solely from an unverified client email", () => {
+  it("never merges solely from an unverified client email", async () => {
     const a = createUserForEmail("a@example.com");
     // Client claiming b@example.com must not receive a's id without provider verification.
-    const session = createSessionFromVerifiedEmail("b@example.com");
+    const session = await createSessionFromVerifiedEmail("b@example.com");
     expect(session.userId).not.toBe(a);
     expect(session.email).toBe("b@example.com");
   });
@@ -198,8 +198,8 @@ describe("email OTP auth", () => {
     });
     const bob = await verifyEmailOtp({ email: "bob@example.com", code: "123456" });
     expect(alice.userId).not.toBe(bob.userId);
-    expect(getAccountSession(alice.sessionToken)?.email).toBe("alice@example.com");
-    expect(getAccountSession(bob.sessionToken)?.email).toBe("bob@example.com");
+    expect((await getAccountSession(alice.sessionToken))?.email).toBe("alice@example.com");
+    expect((await getAccountSession(bob.sessionToken))?.email).toBe("bob@example.com");
   });
 
   it("rejects a new account without age confirmation after a valid code", async () => {
