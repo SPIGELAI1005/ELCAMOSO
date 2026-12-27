@@ -4,7 +4,9 @@ import { ExperienceFamilyGrid } from "@/components/experiences/ExperienceFamilyG
 import { DrivingInteractionGate } from "@/components/DrivingInteractionGate";
 import { EXPERIENCE_FAMILIES, experienceForProfileId } from "@/lib/experiences";
 import { useSettings } from "@/lib/drive/useSettings";
-import { getProfile } from "@/lib/sound/profiles";
+import { allProfiles } from "@/lib/sound/profiles";
+import { useAccount } from "@/lib/account/AccountProvider";
+import { visibleProfileList, resolveVisibleProfileId } from "@/lib/sound/admin-only-profiles";
 
 export const Route = createFileRoute("/explore")({
   component: ExplorePage,
@@ -13,8 +15,12 @@ export const Route = createFileRoute("/explore")({
 
 function ExplorePage() {
   const { settings } = useSettings();
-  const active = experienceForProfileId(settings.profileId);
-  const favourites = settings.favourites.slice(0, 6).map((id) => getProfile(id));
+  const { isAdmin } = useAccount();
+  const active = experienceForProfileId(resolveVisibleProfileId(settings.profileId, isAdmin));
+  const visible = visibleProfileList(allProfiles(), isAdmin);
+  const favourites = settings.favourites
+    .flatMap((id) => visible.filter((p) => p.id === id))
+    .slice(0, 6);
 
   return (
     <DrivingInteractionGate surface="explore">
@@ -24,7 +30,9 @@ function ExplorePage() {
           <h1 className="mt-4 text-4xl font-light tracking-tight sm:text-5xl">
             Choose what motion becomes.
           </h1>
-          <p className="mt-4 text-lg text-muted-foreground">Machine. Music. Another world. The run.</p>
+          <p className="mt-4 text-lg text-muted-foreground">
+            Machine. Music. Another world. The run.
+          </p>
         </header>
 
         <section className="mt-14" aria-label="Experience families">
@@ -34,7 +42,7 @@ function ExplorePage() {
         <section className="mt-20 grid gap-12 sm:grid-cols-3">
           <div>
             <h2 className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
-              Recent
+              Current experience
             </h2>
             <p className="mt-4 text-xl font-light">{active.name}</p>
             <p className="mt-2 text-sm text-muted-foreground">{active.tagline}</p>
@@ -59,7 +67,7 @@ function ExplorePage() {
               </ul>
             ) : (
               <p className="mt-4 text-sm text-muted-foreground">
-                Star sounds in Garage - they appear here.
+                Star sounds in Discover to keep them in your Garage.
               </p>
             )}
           </div>

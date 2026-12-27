@@ -11,7 +11,7 @@ export function DrivingInteractionGate({
   surface,
 }: {
   children: ReactNode;
-  surface: "studio" | "explore";
+  surface: "studio" | "explore" | "discover" | "garage";
 }) {
   const { safetyMode, status } = useSessionSelector((s) => ({
     safetyMode: s.safetyMode,
@@ -24,7 +24,11 @@ export function DrivingInteractionGate({
   return (
     <main className="mx-auto flex min-h-[60vh] w-full max-w-lg flex-col items-center justify-center px-6 text-center">
       <p className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
-        {surface === "studio" ? "Studio" : "Explore"}
+        {
+          { studio: "Studio", explore: "Explore", discover: "Discover", garage: "My Garage" }[
+            surface
+          ]
+        }
       </p>
       <h1 className="mt-4 text-3xl font-light tracking-tight">Parked setup only</h1>
       <p className="mt-4 text-base text-muted-foreground">

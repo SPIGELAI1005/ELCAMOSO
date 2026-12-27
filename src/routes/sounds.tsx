@@ -1,3 +1,10 @@
+import { DrivingInteractionGate } from "@/components/DrivingInteractionGate";
+import {
+  discoveryProfiles,
+  clearRecentSounds,
+  type DiscoveryCollection,
+} from "@/lib/sound/discovery";
+import { useRecentSounds } from "@/lib/sound/useRecentSounds";
 import { Play, Star } from "lucide-react";
 import { UiIcon } from "@/components/ui/ui-icon";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +22,7 @@ import { allProfiles, getProfile, type SoundProfile } from "@/lib/sound/profiles
 import { useSettings } from "@/lib/drive/useSettings";
 import { useReducedMotion } from "@/lib/drive/useReducedMotion";
 import { getSession, prefetchSoundEngine } from "@/lib/drive/session";
-import { useSessionStore } from "@/lib/store/session-store";
+import { useSessionSelector } from "@/lib/store/session-store";
 import { exportSoundPack, importSoundPack, getProfileGain } from "@/lib/drive/settings";
 import { needsIntenseConfirm } from "@/lib/drive/safety";
 import { t } from "@/lib/i18n";
@@ -63,7 +70,11 @@ import {
 } from "@/lib/sound/moods";
 
 export const Route = createFileRoute("/sounds")({
-  component: Sounds,
+  component: () => (
+    <DrivingInteractionGate surface="discover">
+      <Sounds />
+    </DrivingInteractionGate>
+  ),
   head: () => createSeoHeadFromPath("/sounds"),
 });
 
@@ -81,8 +92,15 @@ function Sounds() {
   const [signUpOpen, setSignUpOpen] = useState(false);
   const [signUpReturnTo, setSignUpReturnTo] = useState("/drive");
   const reducedMotion = useReducedMotion();
-  const snap = useSessionStore();
+  const snap = useSessionSelector((s) => ({
+    kind: s.kind,
+    status: s.status,
+    profileId: s.profileId,
+    auditionKmh: s.auditionKmh,
+  }));
   const [query, setQuery] = useState("");
+  const [collection, setCollection] = useState<DiscoveryCollection>("all");
+  const recent = useRecentSounds();
   const [mood, setMood] = useState<SoundMood>("all");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -95,7 +113,7 @@ function Sounds() {
   const detail = detailId ? getProfile(detailId) : null;
   const liveMini = isLiveSessionStatus(snap.status);
 
-  const profiles = useMemo(
+  const matchingProfiles = useMemo(
     () => searchProfiles(query, mood, isAdmin).filter((p) => p.category !== "Garage"),
     // customSounds length refreshes when Garage customs register into allProfiles()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional content gate
@@ -103,7 +121,15 @@ function Sounds() {
   );
   // Free users: everything they can drive first ("Free"), Drive+ sounds below with a lock.
   const canDrive = access.canDriveWithProfile;
+  const profiles = useMemo(
+    () => discoveryProfiles(collection, matchingProfiles, settings.favourites, recent, canDrive),
+    [collection, matchingProfiles, settings.favourites, recent, canDrive],
+  );
   const sections = useMemo(() => {
+    if (collection !== "all")
+      return profiles.length
+        ? [{ section: t(settings.language, "discover." + collection), items: profiles }]
+        : [];
     // Black Friday Special: music sounds on top, next to the named engine sounds.
     // Genres without their own profile show as purple pills (see specialGenres).
     const special: SoundProfile[] = specialActive
@@ -133,7 +159,15 @@ function Sounds() {
       })),
     ];
     return [...specialSection, ...(free.length ? [{ section: "Free", items: free }] : []), ...rest];
-  }, [profiles, canDrive, specialActive, specialName, christmasActive]);
+  }, [
+    profiles,
+    canDrive,
+    specialActive,
+    specialName,
+    christmasActive,
+    collection,
+    settings.language,
+  ]);
   const specialGenres = useMemo(
     () =>
       specialActive
@@ -242,10 +276,72 @@ function Sounds() {
           Pick a mood, then Listen. Everything uses the same Motion.
         </p>
 
-        <FindSoundPanel className="mt-10" onSelect={select} />
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link
+            to="/explore"
+            className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs hover:bg-secondary"
+          >
+            {t(settings.language, "discover.experiences")}
+          </Link>
+          <Link
+            to="/studio"
+            className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs hover:bg-secondary"
+          >
+            {t(settings.language, "discover.studio")}
+          </Link>
+        </div>
+
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search sounds"
+          aria-label="Search sounds"
+          className="mt-6 h-12 w-full border-b border-border bg-transparent text-sm outline-none focus:border-foreground"
+        />
+
+        <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+          {SOUND_MOODS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMood(m.id)}
+              aria-pressed={mood === m.id}
+              className={`h-11 shrink-0 rounded-full border px-3 text-[10px] tracking-[0.14em] uppercase ${
+                mood === m.id
+                  ? "border-foreground bg-secondary"
+                  : "border-border text-muted-foreground"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Sound collections">
+          {(["all", "favorites", "recent", "recommended", "updated"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={collection === id}
+              onClick={() => setCollection(id)}
+              className={`min-h-11 rounded-full border px-4 text-xs ${collection === id ? "border-foreground bg-secondary text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}
+            >
+              {t(settings.language, "discover." + id)}
+            </button>
+          ))}
+        </div>
+        {collection === "recent" && recent.length > 0 ? (
+          <button
+            type="button"
+            onClick={clearRecentSounds}
+            className="mt-2 min-h-11 text-xs text-muted-foreground underline underline-offset-4"
+          >
+            {t(settings.language, "discover.clearHistory")}
+          </button>
+        ) : null}
 
         <section
-          className={`sticky z-30 mt-10 border border-border bg-background/95 p-5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-6 ${chromeStickyTopClass(liveMini)}`}
+          className={`sticky z-30 mt-6 border border-border bg-background/95 p-5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-6 ${chromeStickyTopClass(liveMini)}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
@@ -286,32 +382,6 @@ function Sounds() {
           </div>
         </section>
 
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search sounds"
-          aria-label="Search sounds"
-          className="mt-8 h-11 w-full border-b border-border bg-transparent text-sm outline-none focus:border-foreground"
-        />
-
-        <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-          {SOUND_MOODS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMood(m.id)}
-              aria-pressed={mood === m.id}
-              className={`h-9 shrink-0 rounded-full border px-3 text-[10px] tracking-[0.14em] uppercase ${
-                mood === m.id
-                  ? "border-foreground bg-secondary"
-                  : "border-border text-muted-foreground"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
         <div className="mt-10 space-y-12">
           {sections.map(({ section, items }) => (
             <section
@@ -335,11 +405,11 @@ function Sounds() {
                       background: `linear-gradient(90deg, ${CHRISTMAS_RED}1f, transparent)`,
                     }
                   : section === specialName
-                  ? {
-                      borderColor: DRIVE_SPECIAL_PURPLE,
-                      background: `linear-gradient(90deg, ${DRIVE_SPECIAL_PURPLE}14, transparent)`,
-                    }
-                  : undefined
+                    ? {
+                        borderColor: DRIVE_SPECIAL_PURPLE,
+                        background: `linear-gradient(90deg, ${DRIVE_SPECIAL_PURPLE}14, transparent)`,
+                      }
+                    : undefined
               }
             >
               <h2
@@ -499,6 +569,16 @@ function Sounds() {
                       </button>
                       <button
                         type="button"
+                        aria-label={starred ? `Unstar ${profile.name}` : `Star ${profile.name}`}
+                        aria-pressed={starred}
+                        onClick={() => toggleFavourite(profile.id)}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border hover:bg-secondary"
+                      >
+                        <UiIcon icon={Star} className={starred ? "fill-current" : "fill-none"} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!access.canPreviewProfile(profile.id)}
                         aria-label={`Preview ${profile.name}`}
                         onClick={() => preview(profile)}
                         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm hover:bg-secondary ${
@@ -518,8 +598,23 @@ function Sounds() {
         </div>
 
         {!sections.length ? (
-          <p className="mt-10 text-sm text-muted-foreground">No sounds match that search.</p>
+          <p className="mt-10 text-sm text-muted-foreground">
+            {query || mood !== "all"
+              ? t(settings.language, "discover.noMatch")
+              : collection === "favorites"
+                ? t(settings.language, "discover.emptyFavorites")
+                : collection === "recent"
+                  ? t(settings.language, "discover.emptyRecent")
+                  : t(settings.language, "discover.noMatch")}
+          </p>
         ) : null}
+
+        <details className="mt-12 border-y border-border py-3">
+          <summary className="flex min-h-12 cursor-pointer items-center text-sm font-light">
+            {t(settings.language, "discover.findOptional")}
+          </summary>
+          <FindSoundPanel className="mt-4" onSelect={select} />
+        </details>
 
         <Accordion type="single" collapsible className="mt-16 border-t border-border">
           <AccordionItem value="advanced" className="border-border">
