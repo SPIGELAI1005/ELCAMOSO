@@ -211,6 +211,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P2 performance and packaged-server candidate
+
+- Local production-bundle Chromium cold/warm baseline identified duplicate hero downloads: reduced-motion landing transferred three images (422 KB) versus one (126 KB) after the change; same original artwork/format fallback and animation.
+- Fixed eager OG font-shaping initialization in the packaged server. Lazy renderer, traced WASM modules, same bundled fonts for checkout-free deployments. New strict isolated-package smoke verifies guest public pages and real 1200×630 OG PNG.
+- Documented first-sound timing and substantial full audio-bank installation cost; offline readiness and deeper bundle investigation remain next P2 work. See `docs/P2_PERFORMANCE_BASELINE.md`.
+
+
 ### 2026-12-27 — P2 playback intelligence candidate
 
 - Retire redundant browser upload to the unread process-local telemetry log; old clients' compatibility sink discards incoming payloads. Runtime crash diagnostics, explicit feedback, share codes and server billing events retain existing behavior.

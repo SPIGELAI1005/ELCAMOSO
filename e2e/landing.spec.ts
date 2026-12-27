@@ -22,6 +22,28 @@ test.describe("Landing /", () => {
     await expect(page.getByRole("link", { name: /explore experiences/i })).toBeVisible();
   });
 
+  test("reduced motion loads only the first hero format and no next slide", async ({ page }) => {
+    const hero = page.locator("img.hero-sound-frame").first();
+    await expect(hero).toBeVisible();
+    await expect
+      .poll(() =>
+        hero.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+      )
+      .toBe(true);
+    await expect(
+      page.locator('link[rel="preload"][as="image"][href$="rocket-car.webp"]'),
+    ).toHaveCount(0);
+    const requested = await page.evaluate(() =>
+      performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+    );
+    expect(
+      requested.filter((path) => path.includes("/hero/opt/") && path.includes("rocket-car")),
+    ).toHaveLength(1);
+    expect(
+      requested.some((path) => path.includes("/hero/opt/") && path.includes("american-muscle-v8")),
+    ).toBe(false);
+  });
+
   test("keeps the hero concise and moves the product line to Experiences", async ({ page }) => {
     const hero = page.locator("section").first();
     await expect(hero.getByText(/Turn motion into sound/i)).toHaveCount(0);
