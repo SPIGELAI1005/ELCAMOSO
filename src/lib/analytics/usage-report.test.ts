@@ -128,6 +128,22 @@ describe("admin usage report", () => {
     expect(result.total.drives).toBe(1);
     expect(store.read).toHaveBeenCalledTimes(1);
   });
+  it("includes new immutable batches even when an old daily summary exists", async () => {
+    const today = dayOf(NOW);
+    const legacy = { ...emptyDay(today), drives: 7 };
+    const store = fixture([
+      ["analytics/daily/" + today + ".json", legacy],
+      ["analytics/raw/" + today + "/legacy.json", batch(today, "device-old")],
+      [
+        "analytics/raw/" + today + "/v2-1798372800000-32c4d2ec-a7d1-4f07-9212-abae615b5924.json",
+        batch(today, "device-new"),
+      ],
+    ]);
+    const result = await readUsageReport(store, 7, NOW);
+    if (result.status === "unavailable") throw Error("missing");
+    expect(result.total.drives).toBe(8);
+    expect(result.issues).toContain("legacy-overlap");
+  });
   it("retains historical raw events older than ingestion's 45-day submission window", async () => {
     const store = fixture([
       ["analytics/raw/2026-10-30/older.json", batch("2026-10-30", "device-01")],

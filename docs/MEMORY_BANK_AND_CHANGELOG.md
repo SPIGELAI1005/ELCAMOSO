@@ -211,6 +211,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-27 — P2 Usage Insights delivery candidate
+
+- Replace clear-before-send localStorage queue with bounded transactional IndexedDB outbox and immutable acknowledged retries.
+- Validate event-specific labels and aggregate bounds; remove raw error text/private URL paths from this pipeline. Known admin/demo cockpit/drive-end events marked test.
+- Require private Blob create-only storage, durable shared write budget and exact identity/content on retry. Historical data remains read-only. See `docs/P2_ANALYTICS_DELIVERY.md`; no new migration, audio or cockpit layout changes. Production storage/configuration and separate cloud telemetry remain verification work.
+
+
 ### 2026-12-27 — P1 bounded parked catalog previews (candidate)
 
 - Locked profile listening uses an ephemeral session lease (maximum 20 seconds), not the persisted Drive pick. Stop, navigation, hidden tab and any new session revoke the lease, including pending audio startup. Header preview and Find suggestions respect the same limits; advanced A/B and quick jump use Drive-entitled sounds only. No sound DSP or assets changed.

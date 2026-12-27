@@ -7,47 +7,67 @@
 import { blobAccess, blobConfigured, resolveBlobAuth } from "@/lib/blob/blob-env.server";
 
 import { dayOf, sanitizeBatch } from "./events";
+import { boundedJson, modernBatch, persistBatch } from "./ingest";
+import { configuredAnalyticsQuota } from "./quota.server";
 
 import { readUsageReport, unavailableUsage, type UsageReport } from "./usage-report";
 
 const auth = () => resolveBlobAuth().opts;
-export const analyticsConfigured = () => blobConfigured();
-
-const hits = new Map<string, number[]>();
-function limited(key: string, max = 30, windowMs = 3600_000) {
-  const now = Date.now();
-  const l = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  l.push(now);
-  hits.set(key, l);
-  if (hits.size > 5000) hits.clear();
-  return l.length > max;
-}
+export const analyticsConfigured = () => blobConfigured() && blobAccess() === "private";
 
 export async function ingestBatch(request: Request) {
-  if (!analyticsConfigured()) return { status: 503, body: { error: "Analytics not configured" } };
-  const text = (await request.text()).slice(0, 49_000);
+  if (!analyticsConfigured())
+    return { status: 503, body: { error: "Private analytics storage unavailable" } };
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
-  } catch {
-    return { status: 400, body: { error: "Invalid JSON" } };
+    raw = await boundedJson(request);
+  } catch (error) {
+    return {
+      status: error instanceof RangeError ? 413 : 400,
+      body: { error: "Invalid or oversized batch" },
+    };
   }
-  const b = sanitizeBatch(raw);
-  if (!b) return { status: 400, body: { error: "Invalid batch" } };
-  const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "?";
-  if (limited(`ip:${ip}`) || limited(`d:${b.deviceId}`, 12))
-    return { status: 429, body: { error: "Too many batches" } };
+  const v2 = raw && typeof raw === "object" && "version" in raw;
+  const modern = v2 ? modernBatch(raw) : null;
+  const batch = v2 ? modern : sanitizeBatch(raw);
+  if (!batch) return { status: 400, body: { error: "Invalid batch" } };
+  const quota = await configuredAnalyticsQuota(request, batch.deviceId);
+  if (quota !== "allowed")
+    return {
+      status: quota === "limited" ? 429 : 503,
+      body: { error: "Analytics temporarily unavailable" },
+    };
   const { put } = await import("@vercel/blob");
+  if (modern) {
+    const body = await persistBatch(
+      {
+        create: async (pathname, data) => {
+          await put(pathname, data, {
+            access: "private",
+            addRandomSuffix: false,
+            allowOverwrite: false,
+            contentType: "application/json",
+            ...auth(),
+          });
+        },
+        read: (pathname) => readJson<unknown>(pathname),
+      },
+      modern,
+    );
+    return { status: 200, body };
+  }
+  // Old cached clients can still submit sanitized events; only v2 has stable
+  // retry identities. No new public/private storage configuration is changed.
   const day = dayOf(Date.now());
-  const res = await put(`analytics/raw/${day}/${b.device}.json`, JSON.stringify(b), {
-    access: blobAccess(),
+  const res = await put(`analytics/raw/${day}/${batch.device}.json`, JSON.stringify(batch), {
+    access: "private",
     addRandomSuffix: true,
     contentType: "application/json",
     ...auth(),
   });
   return {
     status: 200,
-    body: { ok: true, events: b.events.length, ref: res.pathname.split("/").pop() },
+    body: { ok: true, events: batch.events.length, ref: res.pathname.split("/").pop() },
   };
 }
 
@@ -100,7 +120,7 @@ export interface BroadcastMessage {
 const BROADCAST = "broadcast/messages.json";
 
 export async function readBroadcast(): Promise<BroadcastMessage[]> {
-  if (!analyticsConfigured()) return [];
+  if (!blobConfigured()) return [];
   const files = await listAll("broadcast/");
   const f = files.find((x) => x.pathname === BROADCAST);
   if (!f) return [];

@@ -8,6 +8,8 @@ import {
   type DayAggregate,
 } from "./events";
 
+import { isModernPath } from "./ingest";
+
 const DAY = 86400_000;
 const LIMIT = 2_000;
 const PAGE = 200;
@@ -225,7 +227,7 @@ export async function readUsageReport(
         return false;
       }
       if (day < receiptSince || day > today) return false;
-      if (legacyDates.has(day)) {
+      if (legacyDates.has(day) && !isModernPath(ref.pathname)) {
         // Old daily files had no processed-batch ledger. Never add ambiguous same-receipt
         // raw data to them; preserve it on disk for an explicitly authorized reconciliation.
         issues.add("legacy-overlap");
