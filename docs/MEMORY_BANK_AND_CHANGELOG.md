@@ -211,6 +211,10 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-28 — P2 Garage backup privacy
+
+- Retire misleading temporary Cloud Garage sync and unsafe whole-settings transfer; explicit local portable backup, legacy import cannot replace identity, consent, vehicle link or device loudness. No production migration or audio changes. See `docs/P2_GARAGE_BACKUP_PRIVACY.md`.
+
 ### 2026-12-28 — P2 range validation and receipt-window scalability candidate
 
 - Reproduced Quick Start slow local sample with 200/no-range and measured ~0.94s after click with correct 206 byte ranges; same existing M4A, no audio change and no production network claim.

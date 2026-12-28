@@ -1,34 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loadGarageBoundToSession, syncGarageBoundToSession } from "@/lib/cloud/garage-access";
-import type { CloudDocument } from "@/lib/cloud/store";
 import { loadShare, saveShare } from "@/lib/telemetry/store";
 import { parseCloudAiPrompt, parseCloudAiCoach } from "@/lib/cloud/ai-contract";
 import type { CustomSound } from "@/lib/drive/settings";
 
-async function sessionGarageUserId(): Promise<string | null> {
-  const { getAccountSession, resolveSessionUserId } = await import("@/lib/account/auth-service");
-  const { tryResolveRequestSessionToken } = await import("@/lib/account/session-cookies.server");
-  const token = tryResolveRequestSessionToken(null);
-  if (!token) return null;
-  const session = await getAccountSession(token);
-  if (!session) return null;
-  return resolveSessionUserId(session);
-}
-
+// Compatibility for older clients: never store or return their settings payload.
+// The former process-local Map was not durable; a real account backup requires
+// a separately reviewed persistence and conflict-resolution contract.
 export const syncGarageFn = createServerFn({ method: "POST" })
-  .inputValidator((data: CloudDocument) => data)
-  .handler(async ({ data }) => {
-    const userId = await sessionGarageUserId();
-    // Unauthenticated: safe no-op. Ignore client accountId even when signed in.
-    return syncGarageBoundToSession(userId, data);
-  });
+  .inputValidator((_data: unknown) => null)
+  .handler(() => null);
 
 export const loadGarageFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { accountId: string }) => data)
-  .handler(async ({ data }) => {
-    const userId = await sessionGarageUserId();
-    return loadGarageBoundToSession(userId, data.accountId);
-  });
+  .inputValidator((_data: unknown) => null)
+  .handler(() => null);
 
 export const findSoundFn = createServerFn({ method: "POST" })
   .inputValidator(parseCloudAiPrompt)

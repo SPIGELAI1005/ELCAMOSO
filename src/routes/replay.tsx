@@ -19,7 +19,7 @@ export const Route = createFileRoute("/replay")({
 });
 
 function Replay() {
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const aiCopy = aiCopyFor(settings.language);
   const snap = useSessionStore();
   const [traces, setTraces] = useState<DriveTrace[]>([]);
@@ -141,16 +141,6 @@ function Replay() {
         ) : null}
 
         {coach ? <p className="mt-8 text-sm text-muted-foreground">{coach}</p> : null}
-
-        <label className="mt-12 flex items-start gap-3 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={settings.includeDriveHistory}
-            onChange={(e) => update({ includeDriveHistory: e.target.checked })}
-            className="mt-1 h-4 w-4 accent-foreground"
-          />
-          {aiCopy.historyHelp}
-        </label>
 
         <Link
           to="/drive"

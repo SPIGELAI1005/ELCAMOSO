@@ -69,9 +69,10 @@ function Privacy() {
           both pages are open and are not stored by us. The pairing code expires after inactivity.
         </p>
         <p>
-          <strong className="font-normal text-foreground">ELCAMOSO Cloud (opt-in).</strong> If you
-          enable Cloud sync, we process the Garage / settings document you choose to sync, tied to a
-          local account identifier you create. Do not put secrets in free-text fields.
+          <strong className="font-normal text-foreground">ELCAMOSO Cloud Garage backup.</strong>{" "}
+          Cloud Garage backup is currently unavailable. You can export your Garage directly to a
+          local file; this does not upload it. The file may contain your own recorded snippets. Keep
+          it private.
         </p>
         <p>
           <strong className="font-normal text-foreground">Free guest minutes.</strong> If you drive
@@ -132,7 +133,7 @@ function Privacy() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             Provide the service you request (Art. 6 (1)(b) GDPR) - running the app, saving your
-            on-device preferences, optional Cloud sync you enable.
+            on-device preferences and local backup export.
           </li>
           <li>
             Legitimate interests (Art. 6 (1)(f) GDPR) - securing the service, preventing abuse,
@@ -160,14 +161,14 @@ function Privacy() {
       <LegalSection title="6. Retention">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            On-device settings, garage and session data remain until you clear site data, use
-            in-app reset, or uninstall the PWA.
+            On-device settings, garage and session data remain until you clear site data, use in-app
+            reset, or uninstall the PWA.
           </li>
           <li>
-            Account records and optional Cloud documents are kept while your account remains
-            active. You can export or delete them in Settings → Privacy, or email us. After a
-            confirmed deletion we erase account records we control; we do not cancel an active
-            Stripe subscription for you.
+            Account records and optional Cloud documents are kept while your account remains active.
+            You can export or delete them in Settings → Privacy, or email us. After a confirmed
+            deletion we erase account records we control; we do not cancel an active Stripe
+            subscription for you.
           </li>
           <li>Guest free-minute IP hashes are deleted within 24 hours.</li>
           <li>
@@ -180,8 +181,8 @@ function Privacy() {
             obligation.
           </li>
           <li>
-            Payment records are processed by Stripe and retained there as required for payment,
-            tax and accounting (in Germany, invoices may need to be kept for up to 10 years).
+            Payment records are processed by Stripe and retained there as required for payment, tax
+            and accounting (in Germany, invoices may need to be kept for up to 10 years).
           </li>
         </ul>
       </LegalSection>
@@ -200,9 +201,8 @@ function Privacy() {
           </li>
           <li>
             <strong className="font-normal text-foreground">Supabase</strong> — database and
-            authentication infrastructure for account, billing and related records, and for
-            sending the email sign-in code when you request one. Optional phone pairing also uses
-            Supabase.
+            authentication infrastructure for account, billing and related records, and for sending
+            the email sign-in code when you request one. Optional phone pairing also uses Supabase.
           </li>
           <li>
             <strong className="font-normal text-foreground">Stripe</strong> — payment processing
@@ -216,19 +216,19 @@ function Privacy() {
             <strong className="font-normal text-foreground">OpenAI</strong> — only if you use the
             explicit Refine with AI action in Find a sound, Studio, Drive or Replay. A normal Drive
             session and ordinary summaries do not use OpenAI. By default, OpenAI does not use API
-            inputs or outputs to train or improve its models. We have not opted in to that
-            training. OpenAI may retain API data for up to 30 days for abuse monitoring, unless a
-            longer period is required by law. Do not include personal data or location in prompts.
+            inputs or outputs to train or improve its models. We have not opted in to that training.
+            OpenAI may retain API data for up to 30 days for abuse monitoring, unless a longer
+            period is required by law. Do not include personal data or location in prompts.
           </li>
           <li>
             <strong className="font-normal text-foreground">OpenFreeMap</strong> — only if you use
-            the Rumoso map. Your device loads map styles and tiles from tiles.openfreemap.org,
-            which may process your IP address in order to deliver those tiles.
+            the Rumoso map. Your device loads map styles and tiles from tiles.openfreemap.org, which
+            may process your IP address in order to deliver those tiles.
           </li>
         </ul>
         <p>
-          The Outfit typeface is self-hosted on this site and is not loaded from Google Fonts.
-          This policy is also reachable at /datenschutz, which redirects here.
+          The Outfit typeface is self-hosted on this site and is not loaded from Google Fonts. This
+          policy is also reachable at /datenschutz, which redirects here.
         </p>
         <p>
           If personal data is transferred outside the EU/EEA/UK, we rely on an adequacy decision or

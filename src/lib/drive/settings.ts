@@ -1133,13 +1133,56 @@ export function readRawStored(): string | null {
 const BACKUP_KIND = "elcamoso.settings.backup";
 const BACKUP_VERSION = 10;
 
+// Explicit portable-field allowlist: never serialize the whole live settings object.
+// A new account, consent, safety, vehicle or device field is private by default.
+const PORTABLE_KEYS = [
+  "profileId",
+  "bodyCharacter",
+  "mechanicalCharacter",
+  "reducedMotion",
+  "haptics",
+  "tuning",
+  "customSounds",
+  "favourites",
+  "playlists",
+  "snippets",
+  "environmentId",
+  "layerMix",
+  "shiftFeel",
+  "shiftMapPreset",
+  "driveMoodByProfile",
+  "autoRules",
+  "autoRulesEnabled",
+  "autoRulesMode",
+  "profileRules",
+  "studioPresets",
+  "language",
+  "units",
+  "knotsForNautical",
+  "experienceFavourites",
+  "savedFusionPresets",
+  "experiencePresets",
+] as const satisfies readonly (keyof ElcamosoSettings)[];
+
+export function portableSettings(settings: ElcamosoSettings): Partial<ElcamosoSettings> {
+  return Object.fromEntries(PORTABLE_KEYS.map((key) => [key, settings[key]]));
+}
+
+/** Replace just portable values, leaving the current account and device intact. */
+export function replacePortableSettings(
+  current: ElcamosoSettings,
+  incoming: ElcamosoSettings,
+): ElcamosoSettings {
+  return { ...current, ...portableSettings(incoming) };
+}
+
 export interface SettingsBackup {
   kind: typeof BACKUP_KIND;
   version: number;
   exportedAt: string;
   /** app fields the importer can report on, even across versions */
   app: { name: "ELCAMOSO" };
-  settings: ElcamosoSettings;
+  settings: Partial<ElcamosoSettings>;
 }
 
 export function buildBackup(): SettingsBackup {
@@ -1148,7 +1191,7 @@ export function buildBackup(): SettingsBackup {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     app: { name: "ELCAMOSO" },
-    settings: readSettings(),
+    settings: portableSettings(readSettings()),
   };
 }
 
@@ -1386,8 +1429,6 @@ export function mergeBackup(
     }
   }
 
-  const profileGain = { ...incoming.profileGain, ...current.profileGain };
-
   const playlistIds = new Set(current.playlists.map((p) => p.id));
   const playlists = [
     ...current.playlists,
@@ -1412,31 +1453,39 @@ export function mergeBackup(
     mechanicalCharacter: incoming.mechanicalCharacter,
     reducedMotion: incoming.reducedMotion,
     haptics: incoming.haptics,
-    motionSensitivity: incoming.motionSensitivity,
-    motionNoiseFloor: incoming.motionNoiseFloor,
-    calibratedAt: incoming.calibratedAt,
     customSounds: [...current.customSounds, ...added],
     favourites,
+    experienceFavourites: Array.from(
+      new Set([...current.experienceFavourites, ...incoming.experienceFavourites]),
+    ),
+    savedFusionPresets: [
+      ...current.savedFusionPresets,
+      ...incoming.savedFusionPresets.filter(
+        (preset) => !current.savedFusionPresets.some((existing) => existing.id === preset.id),
+      ),
+    ],
+    experiencePresets: [
+      ...current.experiencePresets,
+      ...incoming.experiencePresets.filter(
+        (preset) => !current.experiencePresets.some((existing) => existing.id === preset.id),
+      ),
+    ],
     playlists,
     snippets,
     environmentId: incoming.environmentId,
     layerMix: incoming.layerMix,
-    cabinEq: incoming.cabinEq,
     shiftFeel: incoming.shiftFeel,
     shiftMapPreset: incoming.shiftMapPreset,
     driveMoodByProfile: { ...current.driveMoodByProfile, ...incoming.driveMoodByProfile },
     autoRules: incoming.autoRules.length ? incoming.autoRules : current.autoRules,
     autoRulesEnabled: incoming.autoRulesMode !== "off",
     autoRulesMode: incoming.autoRulesMode,
-    latencyCompMs: incoming.latencyCompMs,
     profileRules: { ...current.profileRules, ...incoming.profileRules },
     studioPresets: incoming.studioPresets.length ? incoming.studioPresets : current.studioPresets,
     language: incoming.language,
     units: incoming.units,
     knotsForNautical: incoming.knotsForNautical,
     tuning,
-    profileGain,
-    driveCount: Math.max(current.driveCount, incoming.driveCount),
   };
 
   // Keep the imported sound selected only if it can actually be resolved here.
@@ -1465,7 +1514,7 @@ export async function importSettingsFile(
   const { settings: incoming, report } = parseBackup(text);
 
   if (mode === "replace") {
-    writeSettings(incoming);
+    writeSettings(replacePortableSettings(readSettings(), incoming));
     return {
       ...report,
       mode,
@@ -1533,15 +1582,14 @@ export function exportSoundPack() {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     app: { name: "ELCAMOSO" },
-    settings: {
+    settings: portableSettings({
       ...DEFAULT_SETTINGS,
       profileId: current.profileId,
       customSounds: custom,
       environmentId: current.environmentId,
       layerMix: current.layerMix,
       snippets: current.snippets,
-      cabinEq: current.cabinEq,
-    },
+    }),
   };
   const blob = new Blob([JSON.stringify(pack, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);

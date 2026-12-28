@@ -578,7 +578,7 @@ Root layout (`__root.tsx`) renders `<Outlet />` and global providers/Toaster. No
 - **Chrome:** Mobile bottom nav Drive / Explore / Studio / Garage; Demo under Explore in the header menu, Studio/Garage also under Sounds. Hide BrandNav, bottom nav, and MiniPlayer during Drive safety mode. Active Drive uses `DriveCockpit` with branded Sound/Shift menus (no native OS select chrome). On `/sounds`, selecting a profile must update sticky Listen and live `listenProfile` when audio is already playing.
 - Motion: multi-source fusion in `src/lib/motion/sensor-fusion.ts` (GPS, DeviceMotion, phone relay, vehicle telemetry). Delta GPS speed when `GeolocationCoordinates.speed` is null (`src/lib/drive/gps-speed.ts`). Drive context classifier is on-device (`src/lib/drive/context.ts`). `PowertrainSimulator` runs for every virtual-transmission profile on live drives (`virtual_transmission` is FREE); Dynamic Drive (`settings.dynamicDrive` + `dynamic_drive` entitlement, or Demo) unlocks rev-match and the advanced transient tier (`shouldUseDynamicPowertrain`, `dynamicDriveExtrasActive`). Demo motion: `src/lib/drive/demo-physics.ts`. Architecture guide: `docs/DYNAMIC_DRIVE_ARCHITECTURE.md`. Drive traces live in IndexedDB, not the service worker cache.
 - **i18n:** EN / DE / RO dictionaries in `src/lib/i18n`, plus metric/imperial units.
-- **Auth / Cloud:** Opt-in **ELCAMOSO Cloud** via thin `createServerFn` wrappers in `src/lib/cloud/server-fns.ts`. Keys stay on the server. User-facing name is ELCAMOSO Cloud, never Supabase.
+- **Auth / Cloud:** ELCAMOSO Cloud Garage backup is unavailable until durable account-bound persistence is implemented. Legacy sync/load handlers are safe no-ops; local portable backup excludes identity, credentials, consent, vehicle data, drive history and device loudness. See `docs/P2_GARAGE_BACKUP_PRIVACY.md`. User-facing name is ELCAMOSO Cloud, never Supabase.
 - **Telemetry:** Opt-in Usage Insights via the acknowledged analytics API; crash logs and custom events stay on-device except explicit user-authorized feedback. The legacy browser telemetry sink is retired. Share codes via `createShareFn` / `loadShareFn` (payload URLs are the durable share path).
 - **Tests:** Vitest (`npm test`). Audio regression lives under `src/lib/sound/regression/`.
 - **PWA:** `public/manifest.webmanifest` plus `public/sw.js` (shell precache). Drive traces are not cached by the worker.
@@ -687,7 +687,7 @@ Further polish (Phase 2+):
 - Push-to-talk voice, structured coach apply, day/night palettes, curated packs, opt-in familiar-route dim.
 - Richer conflict resolution than last-write-wins for cloud fields.
 - Stronger iOS background audio if Apple exposes it to PWAs.
-- Optional inclusion of drive history in cloud, still never sent raw to the model unless the user enables it.
+- Drive history stays local. Any future cloud history feature requires separate explicit consent and a reviewed minimum-data contract; it is not part of Garage backup.
 
 Parked (not PWA-native yet): Group Drive / WebRTC, wearables, live sound map, OBD-II, lock-screen widgets, marketplace, hardware puck.
 
