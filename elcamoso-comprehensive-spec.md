@@ -753,3 +753,7 @@ Measure first-sound with correct HTTP byte ranges and the unchanged selected sam
 P2 phone relay resilience: realtime configuration retries after failure, QR/code shown only after both lobby subscriptions ready. Realtime manual fallback is fresh 12 hex characters (not the dedicated legacy WebSocket PIN); QR preferred, short claim expiry remains fixed, bounded retries and offline recovery are explicit. Do not equate transport timeout with expiry; no actual hardware success claim. See `docs/P2_RELAY_RESILIENCE.md`.
 
 P2 native readiness: native shell must use the registered capture bridge and exact approved HTTPS origin; release mode canonical origin only. OS backup-exclusion configuration is not proof of actual restore behavior. Physical device acceptance, signed build and reviewed store disclosures remain separate gates; see `docs/P2_NATIVE_ACCEPTANCE.md`.
+
+### P3 — Journey Memories (local)
+
+The parked Journey library merges trace and summary records by journey ID, using the original trace start time when available. Captures, Drive Songs and recovered/incomplete recordings are clearly distinguished without duplicates. Optional private memory names and favorites are bounded device-local metadata, never included in the Drive Song title, sharing, cloud backup, AI payloads or scoring. Existing retention limits still apply; successful collection reads prune orphaned labels, deletion and settings reset clear labels. Replay/remix/song creation remains explicit and unchanged.

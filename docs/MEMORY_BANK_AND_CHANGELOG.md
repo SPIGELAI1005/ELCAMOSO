@@ -1070,3 +1070,9 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 1. After a meaningful product or architecture change, add a dated section under **Changelog**.
 2. Update **Memory bank** if identity, routes, stack rules, or “do not drift” conventions change.
 3. Keep `elcamoso-comprehensive-spec.md` as the full product source of truth; this file is the short working memory + history.
+
+### 2026-12-28 — P3 Journey Memories
+
+- One local card per journey ID, chronological local date/time, separate Drive Song details, recovered/incomplete state, search and favorites.
+- Names and favorites are private device-local metadata. Do not copy them into share payloads or alter existing trace/summary retention. Prune only after successful reads of both stores. Explicit deletion and settings reset clear labels.
+- Parked collection interaction, EN/DE/RO copy. No new audio, motion rewards, cloud data or database migration.

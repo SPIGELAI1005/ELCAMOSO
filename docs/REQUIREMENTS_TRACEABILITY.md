@@ -228,3 +228,5 @@ production-complete release yet. The hard blockers are:
 | Requirement | Implementation | Evidence |
 | --- | --- | --- |
 | Native registered bridge, explicit deployment and private local storage | iOS scene root, native-origin guard, OS backup exclusion | native-origin.test.ts, native-import.test.ts, Capacitor config copy; physical tests pending |
+
+- P3 Journey Memories: `src/lib/journey/memories.ts`, `src/routes/journeys.tsx`, `src/lib/journey/memories.test.ts`, `e2e/journey-memories.spec.ts`. Same-ID deduplication, chronological local date, local-only bounded labels/favorites, no recording edits, partial-read protection and retained Replay/Drive Song navigation.

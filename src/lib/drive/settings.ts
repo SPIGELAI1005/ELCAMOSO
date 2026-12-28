@@ -1,3 +1,4 @@
+import { clearMemoryLabels } from "@/lib/journey/memories";
 import { clearCabinSetups } from "@/lib/drive/cabin-setups";
 import { clearRecentSounds } from "@/lib/sound/discovery";
 import { browserDefaultUnits } from "@/lib/drive/speed-units";
@@ -1109,6 +1110,7 @@ export function resetOnboarding() {
 export function clearStoredSettings() {
   clearRecentSounds();
   clearCabinSetups();
+  clearMemoryLabels();
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     window.localStorage.removeItem(KEY);

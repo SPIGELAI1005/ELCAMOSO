@@ -15,7 +15,7 @@ export interface JourneyRepository {
   appendChunk(chunk: JourneyTraceChunkV1): Promise<void>;
   finalizeJourney(trace: JourneyTraceV1): Promise<void>;
   loadJourney(id: string): Promise<JourneyTraceV1 | null>;
-  listJourneys(): Promise<JourneyTraceV1[]>;
+  listJourneys(options?: { strict?: boolean }): Promise<JourneyTraceV1[]>;
   deleteJourney(id: string): Promise<void>;
   cleanupIncompleteJourney(id: string): Promise<void>;
   getActiveJourneyId(): Promise<string | null>;
@@ -140,7 +140,7 @@ class IndexedDbJourneyRepository implements JourneyRepository {
     }
   }
 
-  async listJourneys(): Promise<JourneyTraceV1[]> {
+  async listJourneys(options?: { strict?: boolean }): Promise<JourneyTraceV1[]> {
     try {
       const db = await openDb();
       return new Promise((resolve, reject) => {
@@ -152,7 +152,8 @@ class IndexedDbJourneyRepository implements JourneyRepository {
         };
         req.onerror = () => reject(req.error);
       });
-    } catch {
+    } catch (error) {
+      if (options?.strict) throw error;
       return [];
     }
   }
