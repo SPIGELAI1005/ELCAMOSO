@@ -14,13 +14,11 @@ export type CatalogRendererKind =
   | "symphony"
   | "world"
   | "fusion"
-  | "legacy-fallback";
+  | "legacy-fallback"
+  | "era-journey";
 
 export type CatalogSampleStatus =
-  | "asset-pending"
-  | "procedural-only"
-  | "hybrid-ready-awaiting-banks"
-  | "not-applicable";
+  "asset-pending" | "procedural-only" | "hybrid-ready-awaiting-banks" | "not-applicable";
 
 export type CatalogListeningStatus = "unverified" | "pending" | "approved" | "rejected";
 export type CatalogDeviceStatus = "unverified" | "pending" | "device-verified";

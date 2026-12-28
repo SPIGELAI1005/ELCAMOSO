@@ -150,7 +150,15 @@ export function SignatureDriveSubtitle({
       className="mt-1 truncate text-[11px] font-medium tracking-[0.12em]"
       style={{ color: id === "time-machine" ? "#f1d29a" : "#b6dcca" }}
     >
-      {edition ? copy.edition : copy.subtitle}
+      {profileId === "time-machine-eras"
+        ? {
+            en: "Journey Through the Eras",
+            de: "Reise durch die Epochen",
+            ro: "Călătorie prin epoci",
+          }[locale]
+        : edition
+          ? copy.edition
+          : copy.subtitle}
     </p>
   );
 }

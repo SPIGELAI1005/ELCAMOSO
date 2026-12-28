@@ -76,6 +76,7 @@ const FAMILY_BY_ID: Record<string, ProfileFamily> = {
   heartbeat: "musical",
   "rocket-car": "designed",
   "time-machine": "designed",
+  "time-machine-eras": "designed",
   "symphony-cinematic-rock": "musical",
   "symphony-motion-orchestra": "musical",
   "symphony-neon-run": "musical",
