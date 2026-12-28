@@ -28,7 +28,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Migration contract and asset safety
         run: |
-          node --test scripts/migration-gate.test.mjs scripts/public-audio-governance.test.mjs scripts/sw-privacy.test.mjs
+          node --test scripts/migration-gate.test.mjs scripts/public-audio-governance.test.mjs scripts/sw-privacy.test.mjs scripts/native-readiness.test.mjs
           node scripts/check-public-audio.mjs
       - name: TypeScript and lint regression gate
         run: node scripts/check-quality.mjs

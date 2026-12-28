@@ -211,6 +211,10 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-28 — P2 native readiness candidate
+
+- Use the existing iOS custom bridge in the scene delegate, require exact trusted HTTPS server origin for native builds, request native OS backup exclusions and document concrete 30-minute car/phone acceptance tests. Capacitor copy and TypeScript tests passed; native OS compilation and actual hardware remain unverified. See `docs/P2_NATIVE_ACCEPTANCE.md`.
+
 ### 2026-12-28 — P2 phone relay resilience
 
 - Retry failed realtime config, wait for both lobby subscriptions, use a distinct stronger 12-hex realtime manual fallback, bounded grant and retry cleanup, honest offline messaging. Dedicated legacy transport and sound unchanged. See `docs/P2_RELAY_RESILIENCE.md`.

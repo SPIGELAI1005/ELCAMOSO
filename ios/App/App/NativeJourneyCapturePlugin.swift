@@ -64,6 +64,17 @@ private final class NativeJourneyStore {
         chunksURL = root.appendingPathComponent("chunks", isDirectory: true)
         try? FileManager.default.createDirectory(at: completedURL, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: chunksURL, withIntermediateDirectories: true)
+        // Native trace files should remain on this device, not in OS cloud backup.
+        markExcludedFromBackup(root)
+        markExcludedFromBackup(completedURL)
+        markExcludedFromBackup(chunksURL)
+    }
+
+    private func markExcludedFromBackup(_ url: URL) {
+        var item = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? item.setResourceValues(values)
     }
 
     func saveActive(_ value: ActiveJourney) throws -> ActiveJourney {
@@ -71,14 +82,18 @@ private final class NativeJourneyStore {
         if active.samples.count >= 20 {
             let journeyChunks = chunksURL.appendingPathComponent(active.journeyId, isDirectory: true)
             try FileManager.default.createDirectory(at: journeyChunks, withIntermediateDirectories: true)
+            markExcludedFromBackup(journeyChunks)
             let chunk = try encoder.encode(active.samples)
-            try chunk.write(to: journeyChunks.appendingPathComponent("\(active.chunkIndex).json"), options: .atomic)
+            let chunkURL = journeyChunks.appendingPathComponent("\(active.chunkIndex).json")
+            try chunk.write(to: chunkURL, options: .atomic)
+            markExcludedFromBackup(chunkURL)
             active.persistedSampleCount += active.samples.count
             active.chunkIndex += 1
             active.samples.removeAll(keepingCapacity: true)
         }
         let data = try encoder.encode(active)
         try data.write(to: activeURL, options: .atomic)
+        markExcludedFromBackup(activeURL)
         return active
     }
 
@@ -121,7 +136,9 @@ private final class NativeJourneyStore {
             "summary": summary
         ]
         let data = try JSONSerialization.data(withJSONObject: trace)
-        try data.write(to: completedURL.appendingPathComponent("\(active.journeyId).json"), options: .atomic)
+        let traceURL = completedURL.appendingPathComponent("\(active.journeyId).json")
+        try data.write(to: traceURL, options: .atomic)
+        markExcludedFromBackup(traceURL)
         try? FileManager.default.removeItem(at: activeURL)
         try? FileManager.default.removeItem(at: chunksURL.appendingPathComponent(active.journeyId, isDirectory: true))
         return trace

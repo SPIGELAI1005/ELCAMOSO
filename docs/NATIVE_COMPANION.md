@@ -37,11 +37,12 @@ npm run native:android
 TanStack Start currently emits an SSR Vercel application, not a static `index.html`. Capacitor requires a web assets directory with an `index.html`, so `native-shell/` is the valid bundled fallback. Current native development builds load the trusted deployed application explicitly:
 
 ```powershell
-$env:CAPACITOR_SERVER_URL = "https://your-elcamoso-deployment.example"
+$env:CAPACITOR_SERVER_URL = "https://www.elcamoso.com"
+$env:CAPACITOR_RELEASE = "1"
 npm run native:sync
 ```
 
-The URL is copied into each native project by `cap sync`; it is not committed. Use HTTPS for release builds. Before store submission, product/security owners must choose and review either this hosted-web architecture or a dedicated static client build. The fallback shell intentionally does not impersonate the full product when no deployment is configured.
+The URL is copied into each native project by `cap sync`; it is not committed. Release sync must set `CAPACITOR_RELEASE=1` and use the exact canonical HTTPS origin. A development preview must use the exact explicitly trusted HTTPS origin in both `CAPACITOR_SERVER_URL` and `CAPACITOR_TRUSTED_DEV_ORIGIN`, with release mode unset. Arbitrary origins and HTTP are refused. See `docs/P2_NATIVE_ACCEPTANCE.md` for the required physical acceptance gates. Before store submission, product/security owners must choose and review either this hosted-web architecture or a dedicated static client build. The fallback shell intentionally does not impersonate the full product when no deployment is configured.
 
 The existing `npm run build` and Vercel output are unchanged.
 
@@ -69,7 +70,7 @@ Native v1 deliberately uses background location as the reliable baseline. It rep
 - Active state is atomically replaced; sample chunks are written every 20 location samples.
 - Completed files remain until web import acknowledges their IDs.
 - The existing web repository remains IndexedDB and deduplicates native imports.
-- Uninstalling the app removes app-private native data. No cloud upload is introduced.
+- Uninstalling the app removes app-private native data. No app-level cloud trace upload is introduced. Android backup/transfer exclusions and iOS native trace backup-exclusion guidance are configured; OS behavior must still be verified.
 
 ## Known limitations
 
