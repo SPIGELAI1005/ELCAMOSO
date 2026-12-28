@@ -3,9 +3,13 @@ import QRCode from "qrcode";
 import { qrOrigin, SCANNABLE_QR_OPTIONS } from "@/lib/qr";
 
 import { useDriveRelay, relayStatusLabel } from "@/lib/drive-relay/client";
-import { formatPairingCode, pairPagePath } from "@/lib/drive-relay/protocol";
+import { pairPagePath } from "@/lib/drive-relay/protocol";
 import { createDriveRelaySessionFn } from "@/lib/drive-relay/server-fns";
-import { randomKey } from "@/lib/drive-relay/realtime-link";
+import {
+  randomKey,
+  createRealtimePairingCode,
+  formatRealtimePairingCode,
+} from "@/lib/drive-relay/realtime-link";
 import { hostDrivePairingLobby } from "@/lib/drive-relay/realtime-pairing";
 import { setClientRelaySessionId } from "@/lib/dynamic-drive-session/client-relay-id";
 import { getSession } from "@/lib/drive/session";
@@ -63,8 +67,10 @@ export function DriveSessionPanel({
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(!compact);
   const lobbyStopRef = useRef<(() => void) | null>(null);
+  const generation = useRef(0);
   useEffect(
     () => () => {
+      generation.current++;
       lobbyStopRef.current?.();
       lobbyStopRef.current = null;
     },
@@ -174,6 +180,7 @@ export function DriveSessionPanel({
   })();
 
   const createSession = async () => {
+    const attempt = ++generation.current;
     setCreating(true);
     setError(null);
     setExpanded(true);
@@ -183,17 +190,24 @@ export function DriveSessionPanel({
       });
       // Car and phone meet on a Supabase Realtime channel keyed by a fresh random key
       // (Vercel has no WebSocket relay). The car answers the QR / code claim itself.
+      if (attempt !== generation.current) return;
       const channelKey = randomKey(16);
+      const realtimeCode = createRealtimePairingCode();
       lobbyStopRef.current?.();
-      lobbyStopRef.current = await hostDrivePairingLobby({
+      const stop = await hostDrivePairingLobby({
         sessionId: created.sessionId,
         channelKey,
         claimToken: created.claimToken,
-        pairingCode: created.pairingCode,
+        pairingCode: realtimeCode,
         claimExpiresAt: created.claimExpiresAt,
       });
+      if (attempt !== generation.current) {
+        stop();
+        return;
+      }
+      lobbyStopRef.current = stop;
       setSessionId(created.sessionId);
-      setPairingCode(created.pairingCode);
+      setPairingCode(realtimeCode);
       setJoinSecret(channelKey);
       setPairPath(created.pairPath ?? pairPagePath(created.claimToken));
       setExpiresAt(created.expiresAt);
@@ -202,13 +216,16 @@ export function DriveSessionPanel({
       onRelaySessionChange?.(created.sessionId);
       setClientRelaySessionId(created.sessionId);
     } catch {
-      setError("Could not start pairing. Try again while parked.");
+      if (attempt === generation.current)
+        setError("Could not start pairing. Try again while parked.");
     } finally {
-      setCreating(false);
+      if (attempt === generation.current) setCreating(false);
     }
   };
 
   const resetPairing = () => {
+    generation.current++;
+    setCreating(false);
     lobbyStopRef.current?.();
     lobbyStopRef.current = null;
     setSessionId(null);
@@ -358,11 +375,11 @@ export function DriveSessionPanel({
                   <p className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
                     Code
                   </p>
-                  <p className="mt-1 font-mono text-3xl tracking-[0.2em] text-foreground">
-                    {pairingCode ? formatPairingCode(pairingCode) : "- - -"}
+                  <p className="mt-1 font-mono text-xl tracking-wider text-foreground sm:text-2xl">
+                    {pairingCode ? formatRealtimePairingCode(pairingCode) : "- - -"}
                   </p>
                   <p className="mt-2 text-[11px] text-muted-foreground">
-                    Or open elcamoso.com/pair and enter the code
+                    Or open elcamoso.com/pair and enter the 12-character code
                   </p>
                 </div>
               </div>

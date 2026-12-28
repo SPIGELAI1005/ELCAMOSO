@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   createLobbyHost,
+  createRealtimePairingCode,
+  isRealtimePairingCode,
+  formatRealtimePairingCode,
+  normalizeRealtimePairingCode,
   createMotionSendGate,
   createPeerTracker,
   isSafeKey,
@@ -54,7 +58,10 @@ describe("drive realtime link", () => {
     expect(host.peek(10)).toMatchObject({ expired: false, used: false });
     const g = host.claim("phoneA", 10);
     expect(g).toMatchObject({ ok: true, sessionId: "s1", joinSecret: "k".repeat(32) });
-    expect(host.claim("phoneA", 20)).toMatchObject({ ok: true });
+    expect(host.claim("phoneA", 20)).toEqual(g);
+    expect(host.peek(20, "phoneA")).toMatchObject({ used: false });
+    expect(host.peek(20, "phoneB")).toMatchObject({ used: true });
+    expect(host.claim("phoneA", 1000)).toEqual({ ok: false, reason: "expired" });
     expect(host.claim("phoneB", 20)).toEqual({ ok: false, reason: "used" });
     const late = createLobbyHost({
       sessionId: "s2",
@@ -62,6 +69,13 @@ describe("drive realtime link", () => {
       claimExpiresAt: 1000,
     });
     expect(late.claim("phoneA", 2000)).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("uses a separate 48-bit hex manual capability, not a legacy PIN", () => {
+    expect(isRealtimePairingCode(createRealtimePairingCode())).toBe(true);
+    expect(isRealtimePairingCode("123456")).toBe(false);
+    expect(formatRealtimePairingCode("ab1234cd5678")).toBe("AB12 34CD 5678");
+    expect(normalizeRealtimePairingCode("AB12-34CD 5678")).toBe("ab1234cd5678");
   });
 
   it("peer tracker goes stale and forgets on bye", () => {

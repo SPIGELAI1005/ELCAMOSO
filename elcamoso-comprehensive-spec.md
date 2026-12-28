@@ -749,3 +749,5 @@ Do not make fresh service-worker activation wait for the full recorded library. 
 ### P2 range validation and report completeness
 
 Measure first-sound with correct HTTP byte ranges and the unchanged selected sample before altering audio for speed. Usage reports list exact relevant receipt-day partitions under explicit record/page/concurrency caps; display receipt listing coverage without claiming completeness of opt-in population or event-day data. Future durable ledger/aggregate rollout requires a distinct protocol, idempotent transactions and separately approved migration/reconciliation; preserve original historical data and avoid summing distinct users across stores. See `docs/P2_RANGE_AND_REPORT_SCALING.md`.
+
+P2 phone relay resilience: realtime configuration retries after failure, QR/code shown only after both lobby subscriptions ready. Realtime manual fallback is fresh 12 hex characters (not the dedicated legacy WebSocket PIN); QR preferred, short claim expiry remains fixed, bounded retries and offline recovery are explicit. Do not equate transport timeout with expiry; no actual hardware success claim. See `docs/P2_RELAY_RESILIENCE.md`.
