@@ -1136,11 +1136,31 @@ const BACKUP_VERSION = 10;
 // Explicit portable-field allowlist: never serialize the whole live settings object.
 // A new account, consent, safety, vehicle or device field is private by default.
 const PORTABLE_KEYS = [
-  "profileId", "bodyCharacter", "mechanicalCharacter", "reducedMotion", "haptics",
-  "tuning", "customSounds", "favourites", "playlists", "snippets", "environmentId",
-  "layerMix", "shiftFeel", "shiftMapPreset", "driveMoodByProfile", "autoRules",
-  "autoRulesEnabled", "autoRulesMode", "profileRules", "studioPresets", "language",
-  "units", "knotsForNautical", "experienceFavourites", "savedFusionPresets",
+  "profileId",
+  "bodyCharacter",
+  "mechanicalCharacter",
+  "reducedMotion",
+  "haptics",
+  "tuning",
+  "customSounds",
+  "favourites",
+  "playlists",
+  "snippets",
+  "environmentId",
+  "layerMix",
+  "shiftFeel",
+  "shiftMapPreset",
+  "driveMoodByProfile",
+  "autoRules",
+  "autoRulesEnabled",
+  "autoRulesMode",
+  "profileRules",
+  "studioPresets",
+  "language",
+  "units",
+  "knotsForNautical",
+  "experienceFavourites",
+  "savedFusionPresets",
   "experiencePresets",
 ] as const satisfies readonly (keyof ElcamosoSettings)[];
 
@@ -1150,7 +1170,8 @@ export function portableSettings(settings: ElcamosoSettings): Partial<ElcamosoSe
 
 /** Replace just portable values, leaving the current account and device intact. */
 export function replacePortableSettings(
-  current: ElcamosoSettings, incoming: ElcamosoSettings,
+  current: ElcamosoSettings,
+  incoming: ElcamosoSettings,
 ): ElcamosoSettings {
   return { ...current, ...portableSettings(incoming) };
 }
@@ -1434,13 +1455,21 @@ export function mergeBackup(
     haptics: incoming.haptics,
     customSounds: [...current.customSounds, ...added],
     favourites,
-    experienceFavourites: Array.from(new Set([...current.experienceFavourites, ...incoming.experienceFavourites])),
-    savedFusionPresets: [...current.savedFusionPresets, ...incoming.savedFusionPresets.filter(
-      (preset) => !current.savedFusionPresets.some((existing) => existing.id === preset.id),
-    )],
-    experiencePresets: [...current.experiencePresets, ...incoming.experiencePresets.filter(
-      (preset) => !current.experiencePresets.some((existing) => existing.id === preset.id),
-    )],
+    experienceFavourites: Array.from(
+      new Set([...current.experienceFavourites, ...incoming.experienceFavourites]),
+    ),
+    savedFusionPresets: [
+      ...current.savedFusionPresets,
+      ...incoming.savedFusionPresets.filter(
+        (preset) => !current.savedFusionPresets.some((existing) => existing.id === preset.id),
+      ),
+    ],
+    experiencePresets: [
+      ...current.experiencePresets,
+      ...incoming.experiencePresets.filter(
+        (preset) => !current.experiencePresets.some((existing) => existing.id === preset.id),
+      ),
+    ],
     playlists,
     snippets,
     environmentId: incoming.environmentId,
