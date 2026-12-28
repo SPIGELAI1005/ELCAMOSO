@@ -1020,3 +1020,7 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 - Owner feedback: the searchable Sounds dropdown was one of the most-used features. Restore direct header access throughout the app, not only Drive, without removing Discover.
 - Keep existing categories, multilingual search aliases, entitlement badges and selection; preserve protected engines and cockpit. Results mount only when opened; outside click, Escape and navigation close the dropdown; hide the selector during driving safety mode.
+
+### 2026-12-28 — Center the restored Sounds shortcut
+
+- Restore exact horizontal header centering on desktop, tablet and narrow phones. Desktop logo, Drive and Discover to the left; Garage, Settings, More and account to the right. Keep all navigation destinations, existing search behavior and motion safety unchanged.

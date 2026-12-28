@@ -566,7 +566,7 @@ export function HeaderSoundsMenu({
       >
         <summary
           className={cn(
-            "inline-flex min-h-12 cursor-pointer list-none items-center gap-1 px-1.5 text-xs tracking-[0.14em] uppercase outline-none xl:text-[13px]",
+            "inline-flex min-h-12 cursor-pointer list-none items-center gap-1 px-1.5 text-xs tracking-[0.14em] uppercase outline-none max-[359px]:gap-0.5 max-[359px]:px-1 max-[359px]:tracking-[0.08em] xl:text-[13px]",
             "[&::-webkit-details-marker]:hidden",
             "text-[#e53935] transition-colors hover:text-foreground group-open/nav:text-foreground",
           )}
