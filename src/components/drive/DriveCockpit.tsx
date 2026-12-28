@@ -74,6 +74,8 @@ import {
   SignatureDriveSubtitle,
 } from "@/components/drive/SignatureDriveInstrument";
 import { signatureDriveId, signatureFlow } from "@/lib/drive/signature-display";
+import { ERA_JOURNEY_ID, ERAS, eraForSpeed } from "@/lib/sound/era-journey";
+import { useSessionSelector } from "@/lib/store/session-store";
 import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
 import { NoiseMaskingDriveToggle } from "@/components/NoiseMaskingToggle";
 import { DRIVE_PILL_BADGE_ON_CLASS, DrivePillBadge } from "@/components/drive/DrivePillBadge";
@@ -324,6 +326,17 @@ export function DriveCockpit({
     sessionKind,
   });
   const signatureId = signatureDriveId(profile.id);
+  const eraJourney = profile.id === ERA_JOURNEY_ID;
+  const eraStatus = useSessionSelector((snap) => ({
+    index: snap.eraJourney?.index ?? null,
+    incoming: snap.eraJourney?.incoming ?? null,
+    transitioning: snap.eraJourney?.transitioning ?? false,
+  }));
+  const era = ERAS[eraStatus.index ?? eraForSpeed(driveState.speed * 3.6)] ?? ERAS[0];
+  const nextEra = eraStatus.incoming !== null ? ERAS[eraStatus.incoming] : undefined;
+  const eraCaption = { en: "Simulated era", de: "Simulierte Epoche", ro: "Epocă simulată" }[
+    settings.language
+  ];
   // The chronograph keeps the user's playful light-speed fraction, but real road
   // speed remains large and readable in the selected metric/imperial units.
   const chronographLightSpeed = signatureId === "time-machine" && speedUnit === "c";
@@ -684,6 +697,14 @@ export function DriveCockpit({
               !signatureId && tachThemeId === "race" && "sr-only",
             )}
           >
+            {eraJourney ? (
+              <p
+                data-testid="era-journey-year"
+                className="mb-1 text-[clamp(0.65rem,2vw,0.9rem)] tracking-[0.12em] font-medium text-[#f1d29a]"
+              >
+                {era.year}
+              </p>
+            ) : null}
             <p
               className={cn(
                 "drive-cockpit__speed font-extralight tabular-nums leading-none tracking-tight transition-colors duration-200",
@@ -725,15 +746,28 @@ export function DriveCockpit({
             data-testid="signature-drive-readout"
           >
             <p className="text-[10px] tracking-[0.23em] uppercase text-muted-foreground">
-              {signature.label}
+              {eraJourney ? eraCaption : signature.label}
             </p>
             <p
               className="text-xl font-light sm:text-2xl"
               style={{ color: signatureId === "time-machine" ? "#f1d29a" : "#b6dcca" }}
               aria-live="off"
             >
-              {signature.value}
+              {eraJourney ? (
+                <span data-testid="era-journey-source">{era.name}</span>
+              ) : (
+                signature.value
+              )}
             </p>
+            {eraJourney && eraStatus.transitioning && nextEra ? (
+              <p
+                className="text-[10px] tracking-wide text-[#f1d29a]"
+                aria-live="off"
+                data-testid="era-journey-transition"
+              >
+                → {nextEra.year}
+              </p>
+            ) : null}
             <button
               type="button"
               data-inline-drive-stop

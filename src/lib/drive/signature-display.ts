@@ -5,6 +5,7 @@ import type { CockpitSpeedAvailability } from "@/lib/drive/cockpit-model";
 export type SignatureDriveId = "time-machine" | "zen-drive";
 
 export function signatureDriveId(profileId: string): SignatureDriveId | null {
+  if (profileId === "time-machine-eras") return "time-machine";
   return profileId === "time-machine" || profileId === "zen-drive" ? profileId : null;
 }
 

@@ -89,7 +89,9 @@ const AMBIENT_IDS = new Set([
 
 const FORCED_INDUCTION_IDS = new Set(["turbo-inline-6", "rally-car"]);
 
-function bankRoutingFrom(banks: BankConfiguration | undefined): AcousticCycleGeometry["bankRouting"] {
+function bankRoutingFrom(
+  banks: BankConfiguration | undefined,
+): AcousticCycleGeometry["bankRouting"] {
   if (!banks) return "none";
   return banks;
 }
@@ -106,6 +108,7 @@ function foundationFor(
     case "electric-designed":
       return "foundation:electric-designed";
     case "creature-cinematic":
+    case "era-journey":
       return "foundation:creature-cinematic";
     case "environmental-ambient":
       return "foundation:environmental-ambient";
@@ -127,6 +130,7 @@ function foundationFor(
 }
 
 export function rendererKindForProfile(profileId: string): AcousticRendererKind {
+  if (profileId === "time-machine-eras") return "era-journey";
   if (profileId.startsWith("symphony-")) return "symphony";
   if (profileId.startsWith("world-")) return "world";
   if (profileId.startsWith("fusion-")) return "fusion";
@@ -192,10 +196,7 @@ function buildVtFromPersonality(
   }
 }
 
-function cycleFromEngine(
-  engine: AcousticEngineConfig,
-  idleRpm: number,
-): AcousticCycleGeometry {
+function cycleFromEngine(engine: AcousticEngineConfig, idleRpm: number): AcousticCycleGeometry {
   return {
     cylinders: engine.cylinders,
     stroke: engine.stroke,
@@ -280,9 +281,7 @@ function scaleLayerGains(
   });
 }
 
-function sampleBankRecipeFor(
-  personalityHint: string | null,
-): AcousticSampleBankRecipe {
+function sampleBankRecipeFor(personalityHint: string | null): AcousticSampleBankRecipe {
   const bank =
     personalityHint && EMPTY_COMBUSTION_SAMPLE_BANKS[personalityHint]
       ? EMPTY_COMBUSTION_SAMPLE_BANKS[personalityHint]
@@ -356,8 +355,7 @@ export function buildAcousticRecipe(profileId: string): AcousticRecipe {
 
   const isGearless = profile.drivetrainMode !== "virtual-transmission";
   const isV2 = isCombustionRealismV2Profile(profileId);
-  const allowCombustionShiftAccents =
-    !isGearless && (isV2 || profileId === "wiesn-tractor");
+  const allowCombustionShiftAccents = !isGearless && (isV2 || profileId === "wiesn-tractor");
 
   const capabilities = new Set<AcousticCapability>(foundation.capabilities);
   if (isGearless) {
@@ -370,10 +368,7 @@ export function buildAcousticRecipe(profileId: string): AcousticRecipe {
   if (FORCED_INDUCTION_IDS.has(profileId) || experience?.aspiration === "turbocharged") {
     capabilities.add("forced-induction");
   }
-  if (
-    experience?.phases.regenCharacter &&
-    experience.phases.regenCharacter > 0.2
-  ) {
+  if (experience?.phases.regenCharacter && experience.phases.regenCharacter > 0.2) {
     capabilities.add("regen-identity");
   }
   if (isV2) {
@@ -475,7 +470,8 @@ export function buildAcousticRecipe(profileId: string): AcousticRecipe {
       virtualTransmission = {
         ...virtualTransmission,
         allowCombustionShiftAccents: false,
-        downshiftBlip: profileId === "electric-hypercar" ? 0 : virtualTransmission.downshiftBlip * 0.35,
+        downshiftBlip:
+          profileId === "electric-hypercar" ? 0 : virtualTransmission.downshiftBlip * 0.35,
       };
     }
   }

@@ -11,6 +11,7 @@ describe("New Year signature display", () => {
   it("scopes the instruments to these two exact sound profiles only", () => {
     expect(signatureDriveId("time-machine")).toBe("time-machine");
     expect(signatureDriveId("zen-drive")).toBe("zen-drive");
+    expect(signatureDriveId("time-machine-eras")).toBe("time-machine");
     for (const id of [
       "racing-v10",
       "american-muscle-v8",

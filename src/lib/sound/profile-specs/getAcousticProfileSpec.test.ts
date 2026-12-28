@@ -49,16 +49,15 @@ describe("getAcousticProfileSpec", () => {
   });
 
   it("covers all 70 catalog IDs with unique recipe mappings", () => {
-    expect(PUBLIC_PROFILE_IDS).toHaveLength(73);
+    expect(PUBLIC_PROFILE_IDS).toHaveLength(74);
     clearAcousticProfileSpecCache();
     const specs = allCatalogAcousticProfileSpecs();
-    expect(specs).toHaveLength(73);
+    expect(specs).toHaveLength(74);
     const ids = specs.map((s) => s.id);
-    expect(new Set(ids).size).toBe(73);
+    expect(new Set(ids).size).toBe(74);
+    expect(getAcousticProfileSpec("time-machine-eras").recipe.rendererKind).toBe("era-journey");
     for (const spec of specs) {
-      expect(spec.recipe.inheritance.overrides.some((o) => o === `identity:${spec.id}`)).toBe(
-        true,
-      );
+      expect(spec.recipe.inheritance.overrides.some((o) => o === `identity:${spec.id}`)).toBe(true);
     }
   });
 

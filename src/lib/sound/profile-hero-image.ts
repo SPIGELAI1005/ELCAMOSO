@@ -49,6 +49,7 @@ const PROFILE_IDS_WITH_HERO = [
   "heartbeat",
   "rocket-car",
   "time-machine",
+  "time-machine-eras",
   "rain-drive",
   "ocean-drive",
   "wild-west-carriage",
@@ -91,6 +92,7 @@ const HERO_BASE = "/hero/sound-profiles";
  */
 const PROFILE_HERO_SRC_OVERRIDES: Record<string, string> = {
   "fusion-midnight-boost": "/hero/genres/darkrave.png",
+  "time-machine-eras": "/hero/sound-profiles/time-machine.png",
 };
 
 /** Resolve a still for a sound profile, or null when none is curated. */
