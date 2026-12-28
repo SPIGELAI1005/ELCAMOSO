@@ -10,7 +10,7 @@ const ROUTES: { path: string; signal: RegExp }[] = [
   { path: "/fusion", signal: /Motion has more than one voice/i },
   { path: "/studio", signal: /Make it yours/i },
   { path: "/garage", signal: /My Garage/i },
-  { path: "/journeys", signal: /Every drive creates a different song/i },
+  { path: "/journeys", signal: /Every drive leaves a rhythm/i },
   { path: "/pricing", signal: /Make every drive yours/i },
   { path: "/settings", signal: /Settings/i },
   { path: "/story", signal: /Your EV\. Your sound/i },

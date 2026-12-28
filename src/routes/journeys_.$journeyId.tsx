@@ -1,3 +1,4 @@
+import { removeMemoryLabel } from "@/lib/journey/memories";
 import { profileDisplayName } from "@/lib/sound/profile-display-name";
 import { Check, X } from "lucide-react";
 import { UiIcon } from "@/components/ui/ui-icon";
@@ -62,7 +63,7 @@ function JourneyDetailPage() {
       getJourneyRepository().loadJourney(journeyId),
     ]);
     setJourney(j);
-    setTrace(t?.samples.length ? t : null);
+    setTrace(t && t.status !== "recording" ? t : null);
     if (j?.symphonyPackId) setPackId(j.symphonyPackId);
     if (j?.song?.symphonyPackId) setPackId(j.song.symphonyPackId);
     if (j?.song) {
@@ -160,6 +161,7 @@ function JourneyDetailPage() {
   const handleDelete = async () => {
     await deleteJourney(journeyId);
     await getJourneyRepository().deleteJourney(journeyId);
+    removeMemoryLabel(journeyId);
     void navigate({ to: "/journeys" });
   };
 
@@ -213,7 +215,7 @@ function JourneyDetailPage() {
   const durationLabel = displayedDurationMs
     ? `${Math.max(1, Math.round(displayedDurationMs / 60000))} min`
     : null;
-  const driveDate = journey?.createdAt ?? trace?.startedAt ?? null;
+  const driveDate = trace?.startedAt ?? journey?.createdAt ?? null;
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-lg px-6 pt-10 pb-28 sm:px-10 lg:max-w-6xl">
@@ -243,7 +245,7 @@ function JourneyDetailPage() {
           </section>
         </div>
 
-        {journey || trace ? (
+        {journey || trace?.samples.length ? (
           <div className="mt-12 lg:mt-0">
             <SmilesCard
               journeyId={journeyId}
@@ -333,7 +335,7 @@ function JourneyDetailPage() {
             </section>
           ) : null}
 
-          {!journey?.song && (journey || trace) ? (
+          {!journey?.song && (journey || trace?.samples.length) ? (
             <div className="mt-10 space-y-4">
               <label className="block text-[10px] tracking-[0.24em] text-muted-foreground uppercase">
                 Music pack
