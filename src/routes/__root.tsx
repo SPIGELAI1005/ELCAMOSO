@@ -145,7 +145,19 @@ const DESKTOP_NAV_DISMISS_SCRIPT = `(function(){
     close(target.closest("details[data-nav-group]"));
   };
   var onKeyDown = function(event){
-    if (event.key === "Escape") close(null);
+    if (event.key !== "Escape") return;
+    var target = event.target;
+    var active = target instanceof Element ? target.closest("details[data-nav-group][open]") : null;
+    close(null);
+    if (active) {
+      event.preventDefault();
+      requestAnimationFrame(function(){
+        if (active.isConnected && !active.open) {
+          var summary = active.querySelector("summary");
+          if (summary) summary.focus({preventScroll: true});
+        }
+      });
+    }
   };
   document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("keydown", onKeyDown);

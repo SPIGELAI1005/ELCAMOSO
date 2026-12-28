@@ -1015,3 +1015,8 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 1. After a meaningful product or architecture change, add a dated section under **Changelog**.
 2. Update **Memory bank** if identity, routes, stack rules, or “do not drift” conventions change.
 3. Keep `elcamoso-comprehensive-spec.md` as the full product source of truth; this file is the short working memory + history.
+
+### 2026-12-28 — Restore the header Sounds shortcut
+
+- Owner feedback: the searchable Sounds dropdown was one of the most-used features. Restore direct header access throughout the app, not only Drive, without removing Discover.
+- Keep existing categories, multilingual search aliases, entitlement badges and selection; preserve protected engines and cockpit. Results mount only when opened; outside click, Escape and navigation close the dropdown; hide the selector during driving safety mode.

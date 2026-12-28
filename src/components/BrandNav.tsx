@@ -209,6 +209,7 @@ export function BrandNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { safetyMode } = useSessionSelector((snap) => ({ safetyMode: snap.safetyMode }));
   const onDrive = pathname === "/drive" || pathname.startsWith("/drive/");
+  const showSoundsShortcut = !safetyMode;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mobileOpenGroups, setMobileOpenGroups] = useState<Record<string, boolean>>({});
 
@@ -237,7 +238,10 @@ export function BrandNav() {
           <Link
             to="/"
             aria-label="ELCAMOSO home"
-            className="hidden min-w-0 shrink-0 md:inline-flex lg:hidden"
+            className={cn(
+              "min-w-0 shrink-0 lg:hidden",
+              !onDrive && showSoundsShortcut ? "inline-flex" : "hidden md:inline-flex",
+            )}
           >
             <ElcamosoMark className="h-9 w-auto" />
           </Link>
@@ -252,9 +256,9 @@ export function BrandNav() {
         </div>
 
         {/* Centered Sounds shortcut (mobile + desktop). */}
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 flex -translate-x-1/2 items-center lg:hidden">
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 flex -translate-x-1/2 items-center max-[359px]:-ml-2 lg:hidden">
           <div className="pointer-events-auto">
-            {onDrive ? (
+            {showSoundsShortcut ? (
               <HeaderSoundsMenu language={settings.language} variant="nav" />
             ) : (
               <Link to="/" aria-label="ELCAMOSO home" className="inline-flex md:hidden">
@@ -268,7 +272,9 @@ export function BrandNav() {
           className="z-10 hidden min-w-0 items-center gap-3 overflow-visible text-xs tracking-[0.14em] uppercase lg:flex xl:gap-4 xl:text-[13px]"
           aria-label="Primary"
         >
-          {onDrive ? <HeaderSoundsMenu language={settings.language} variant="nav" /> : null}
+          {showSoundsShortcut ? (
+            <HeaderSoundsMenu language={settings.language} variant="nav" />
+          ) : null}
           {DESKTOP_ENTRIES.map((entry) => {
             if (entry.kind === "group") {
               return (
