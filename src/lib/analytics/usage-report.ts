@@ -14,6 +14,7 @@ const DAY = 86400_000;
 const LIMIT = 2_000;
 const PAGE = 200;
 const CONCURRENCY = 8;
+const MAX_RAW_LIST_PAGES = 160;
 const DEVICE_KINDS = new Set(["tesla", "phone", "tablet", "desktop", "unknown"]);
 const NUM_KEYS = [
   "drives",
@@ -41,6 +42,13 @@ export type UsageIssue =
   | "invalid-record"
   | "legacy-daily"
   | "legacy-overlap";
+export interface ReceiptCoverage {
+  /** These are receipt date listings, not proof of complete event-day metrics. */
+  requested: number;
+  complete: number;
+  partial: number;
+  unscanned: number;
+}
 export type UsageReport =
   | {
       status: "unavailable";
@@ -58,6 +66,7 @@ export type UsageReport =
       wau: number;
       types: Record<string, number>;
       total: Omit<DayAggregate, "devices">;
+      receiptCoverage?: ReceiptCoverage;
     };
 type Ref = { pathname: string; url: string };
 export interface UsageReadStore {
@@ -128,29 +137,43 @@ export async function readUsageReport(
   const map = new Map<string, DayAggregate>();
   const legacyDates = new Set<string>();
 
-  // Scope listings to months containing the requested receipt dates, newest first.
-  // This avoids spending the entire scan budget on unrelated historical raw data.
+  // Legacy daily summaries have at most one expected file per date. Their
+  // monthly prefixes remain economical; raw records use day partitions below.
   const months = [
     ...new Set(Array.from({ length: range + 1 }, (_, i) => dayOf(now - i * DAY).slice(0, 7))),
   ];
   async function scan(prefix: string): Promise<Ref[]> {
     const found = new Map<string, Ref>();
     let seen = 0;
+    let pages = 0;
     for (const month of months) {
       let cursor: string | undefined;
-      if (seen >= LIMIT) {
+      if (seen >= LIMIT || pages >= MAX_RAW_LIST_PAGES) {
         issues.add("scan-limit");
         break;
       }
       try {
         while (true) {
-          const page = await store.list(prefix + month, Math.min(PAGE, LIMIT - seen), cursor);
+          const limit = Math.min(PAGE, LIMIT - seen);
+          pages++;
+          const page = await store.list(prefix + month, limit, cursor);
           listSuccess++;
-          seen += page.blobs.length;
-          listed += page.blobs.length;
-          for (const ref of page.blobs) found.set(ref.pathname, ref);
+          const refs = page.blobs.slice(0, limit);
+          seen += refs.length;
+          listed += refs.length;
+          for (const ref of refs) found.set(ref.pathname, ref);
+          if (page.blobs.length > limit) {
+            issues.add("scan-limit");
+            break;
+          }
           if (!page.hasMore) break;
-          if (seen >= LIMIT || !page.cursor || page.cursor === cursor) {
+          if (
+            seen >= LIMIT ||
+            pages >= MAX_RAW_LIST_PAGES ||
+            !refs.length ||
+            !page.cursor ||
+            page.cursor === cursor
+          ) {
             issues.add("scan-limit");
             break;
           }
@@ -161,6 +184,97 @@ export async function readUsageReport(
       }
     }
     return [...found.values()];
+  }
+
+  // Raw files are partitioned by receipt day. Listing a month in lexical
+  // order can exhaust the cap on unrelated earlier days within that month.
+  // Request exact relevant dates, newest first, in bounded waves. Within a
+  // wave each date receives its first page before a busy date gets another.
+  async function scanRaw(): Promise<{ refs: Ref[]; coverage: ReceiptCoverage }> {
+    const dates = Array.from({ length: range + 1 }, (_, i) => ({
+      day: dayOf(now - i * DAY),
+      cursor: undefined as string | undefined,
+      started: false,
+      complete: false,
+      stopped: false,
+    }));
+    const found = new Map<string, Ref>();
+    let seen = 0;
+    let pages = 0;
+    while (seen < LIMIT && pages < MAX_RAW_LIST_PAGES) {
+      const group = dates
+        .filter((d) => !d.stopped)
+        .slice(0, Math.min(CONCURRENCY, LIMIT - seen, MAX_RAW_LIST_PAGES - pages));
+      if (!group.length) break;
+      const limit = Math.min(PAGE, Math.floor((LIMIT - seen) / group.length));
+      pages += group.length;
+      const responses = await Promise.all(
+        group.map(async (d) => {
+          d.started = true;
+          const prefix = "analytics/raw/" + d.day + "/";
+          try {
+            return { ok: true as const, prefix, page: await store.list(prefix, limit, d.cursor) };
+          } catch {
+            return { ok: false as const };
+          }
+        }),
+      );
+      for (let i = 0; i < group.length; i++) {
+        const d = group[i]!;
+        const r = responses[i]!;
+        if (!r.ok) {
+          issues.add("list-failed");
+          d.stopped = true;
+          continue;
+        }
+        listSuccess++;
+        const refs = r.page.blobs.slice(0, limit);
+        seen += refs.length;
+        listed += refs.length;
+        let invalidRef = false;
+        for (const ref of refs) {
+          if (!ref.pathname.startsWith(r.prefix) || found.has(ref.pathname)) {
+            // A shifting/inconsistent listing is not a complete receipt scan.
+            issues.add("invalid-record");
+            invalidRef = true;
+            continue;
+          }
+          found.set(ref.pathname, ref);
+        }
+        if (invalidRef) {
+          d.stopped = true;
+          continue;
+        }
+        if (r.page.blobs.length > limit) {
+          issues.add("scan-limit");
+          d.stopped = true;
+          continue;
+        }
+        if (!r.page.hasMore) {
+          d.complete = true;
+          d.stopped = true;
+          continue;
+        }
+        if (!refs.length || !r.page.cursor || r.page.cursor === d.cursor) {
+          issues.add("scan-limit");
+          d.stopped = true;
+          continue;
+        }
+        d.cursor = r.page.cursor;
+      }
+    }
+    if (dates.some((d) => !d.stopped)) issues.add("scan-limit");
+    const complete = dates.filter((d) => d.complete).length;
+    const unscanned = dates.filter((d) => !d.started).length;
+    return {
+      refs: [...found.values()],
+      coverage: {
+        requested: dates.length,
+        complete,
+        unscanned,
+        partial: dates.length - complete - unscanned,
+      },
+    };
   }
 
   async function readEach(refs: Ref[], consume: (ref: Ref, value: unknown) => void) {
@@ -218,7 +332,7 @@ export async function readUsageReport(
     },
   );
 
-  const raws = await scan("analytics/raw/");
+  const { refs: raws, coverage: receiptCoverage } = await scanRaw();
   await readEach(
     raws.filter((ref) => {
       const day = ref.pathname.match(/^analytics\/raw\/(\d{4}-\d{2}-\d{2})\//)?.[1];
@@ -299,5 +413,6 @@ export async function readUsageReport(
     wau: Object.keys(mergeDays(days.slice(-7)).devices).length,
     types: deviceKinds(devices),
     total,
+    receiptCoverage,
   };
 }

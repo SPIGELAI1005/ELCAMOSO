@@ -211,6 +211,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-28 — P2 range validation and receipt-window scalability candidate
+
+- Reproduced Quick Start slow local sample with 200/no-range and measured ~0.94s after click with correct 206 byte ranges; same existing M4A, no audio change and no production network claim.
+- Exact receipt-date raw listings avoid exhausting the capped report on unrelated same-month files. Bounded waves and explicit listing coverage make partial charts honest and preserve nearby dates; legacy raw/daily data stays read-only.
+- Documented future transactional v3 ledger/metrics design requiring separately approved migration/backfill. See `docs/P2_RANGE_AND_REPORT_SCALING.md`.
+
+
 ### 2026-12-28 — P2 offline preparation candidate
 
 - Replace blocking full recorded-bank installation with immediate worker activation and explicit parked download in Settings → Driving. Preserve unchanged allowlisted v91 audio; purge older app caches without touching unrelated data.
