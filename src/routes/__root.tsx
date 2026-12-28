@@ -19,6 +19,7 @@ import { SessionBridge } from "@/components/SessionBridge";
 import { DeviceLinkBridge } from "@/components/account/DeviceLinkBridge";
 import { VehicleTelemetryBridge } from "@/components/VehicleTelemetryBridge";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { PlaybackAnalyticsBridge } from "@/components/PlaybackAnalyticsBridge";
 import { TelemetryBridge } from "@/components/TelemetryBridge";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CookieConsent } from "@/components/CookieConsent";
@@ -213,6 +214,7 @@ function RootComponent() {
             <VehicleTelemetryBridge />
             <TelemetryBridge />
             <RecentSoundsBridge />
+            <PlaybackAnalyticsBridge />
             {onRumoso ? null : <BrandNav />}
             <AppChrome showMiniPlayer={showMiniPlayer} standalone={onRumoso} />
             <CookieConsent />

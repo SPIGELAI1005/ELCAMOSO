@@ -28,14 +28,16 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Migration contract and asset safety
         run: |
-          node --test scripts/migration-gate.test.mjs scripts/public-audio-governance.test.mjs scripts/sw-privacy.test.mjs
+          node --test scripts/migration-gate.test.mjs scripts/public-audio-governance.test.mjs scripts/sw-privacy.test.mjs scripts/native-readiness.test.mjs
           node scripts/check-public-audio.mjs
       - name: TypeScript and lint regression gate
         run: node scripts/check-quality.mjs
       - name: Unit and integration tests
         run: npm test
       - name: Production-mode application build (without live credentials)
-        run: npm run build
+        run: |
+          npm run build
+          node --unhandled-rejections=strict scripts/built-server-smoke.mjs
         env:
           VERCEL_ENV: preview
 
@@ -54,10 +56,16 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Public-route and cockpit regression
         run: |
-          npm run test:e2e -- e2e/landing.spec.ts e2e/routes-smoke.spec.ts e2e/drive-gps-help.spec.ts e2e/drive-quick-start.spec.ts e2e/discovery.spec.ts e2e/header-sounds.spec.ts e2e/admin-readonly.spec.ts e2e/drive-display-size.spec.ts e2e/smiles-modal.spec.ts
+          npm run test:e2e -- e2e/landing.spec.ts e2e/routes-smoke.spec.ts e2e/drive-gps-help.spec.ts e2e/drive-quick-start.spec.ts e2e/discovery.spec.ts e2e/header-sounds.spec.ts e2e/journey-memories.spec.ts e2e/catalog-preview.spec.ts e2e/cabin-setups.spec.ts e2e/garage-backup.spec.ts e2e/relay-pairing.spec.ts e2e/admin-readonly.spec.ts e2e/analytics-outbox.spec.ts e2e/playback-analytics.spec.ts e2e/drive-display-size.spec.ts e2e/smiles-modal.spec.ts
         env:
           E2E_BROWSER_CHANNEL: chromium
           E2E_REUSE: "0"
+      - name: Built offline package and browser recovery
+        run: |
+          npm run build
+          node --unhandled-rejections=strict scripts/built-offline-browser.mjs
+        env:
+          VERCEL_ENV: preview
       - name: Test report
         if: always()
         uses: actions/upload-artifact@v4

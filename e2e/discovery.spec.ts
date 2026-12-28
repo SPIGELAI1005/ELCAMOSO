@@ -69,3 +69,17 @@ test("favorites, search and recent collections are filtered and history can be c
   await collections.getByRole("button", { name: "Recently played", exact: true }).click();
   await expect(page.getByRole("button", { name: "Preview Racing V10", exact: true })).toBeVisible();
 });
+
+test("Garage exposes existing personalization tools and Journey Memories", async ({ page }) => {
+  await open(page, "/garage");
+  await page.getByRole("tab", { name: "Experiences" }).click();
+  await expect(page.getByRole("link", { name: "Create in Studio", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "My cabin setups", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\?workspace=sound#cabin-setups-title$/);
+  await expect(page.getByTestId("cabin-setups")).toBeVisible();
+  await open(page, "/garage");
+  await page.getByRole("tab", { name: "Journeys" }).click();
+  await page.getByRole("link", { name: "Open Journey Memories", exact: true }).click();
+  await expect(page).toHaveURL(/\/journeys$/);
+  await expect(page.getByRole("heading", { name: "Every drive leaves a rhythm." })).toBeVisible();
+});

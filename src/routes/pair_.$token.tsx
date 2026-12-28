@@ -9,6 +9,7 @@ import {
   readStoredRelayCred,
 } from "@/components/PhonePairSession";
 import { claimDrivePairToken, peekDrivePairToken } from "@/lib/drive-relay/realtime-pairing";
+import { isSafeKey } from "@/lib/drive-relay/realtime-link";
 import { createSeoHeadFromPath } from "@/lib/seo";
 import { useSettings } from "@/lib/drive/useSettings";
 import { useAccount } from "@/lib/account/AccountProvider";
@@ -29,12 +30,24 @@ export const Route = createFileRoute("/pair_/$token")({
 
 function PairTokenScreen() {
   const { token } = Route.useParams();
+  return <PairTokenContent key={token} token={token} />;
+}
+
+function PairTokenContent({ token }: { token: string }) {
   const { s: soundId, m: modeId } = Route.useSearch();
   const { update, loaded } = useSettings();
   const { isAuthenticated, isLoading: accountLoading } = useAccount();
   const navigate = useNavigate();
   const [signInOpen, setSignInOpen] = useState(false);
   const autoClaimed = useRef(false);
+  const active = useRef(true);
+  const claimPending = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const here =
     typeof window === "undefined"
       ? `/pair/${token}`
@@ -48,36 +61,46 @@ function PairTokenScreen() {
     if (Object.keys(next).length) update(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, soundId, modeId]);
-  const [phase, setPhase] = useState<"loading" | "ready" | "invalid" | "expired" | "used">(
-    "loading",
-  );
-  const [cred, setCred] = useState(() => readStoredRelayCred());
+  const [phase, setPhase] = useState<
+    "loading" | "ready" | "invalid" | "expired" | "used" | "offline"
+  >("loading");
+  const [cred, setCred] = useState(() => readStoredRelayCred(token));
+  const [retry, setRetry] = useState(0);
   const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void peekDrivePairToken(token).then((peek) => {
-      if (cancelled) return;
-      if (!peek.ok) {
-        setPhase("invalid");
-        return;
-      }
-      if (peek.expired) setPhase("expired");
-      else if (peek.used) setPhase("used");
-      else setPhase("ready");
-    });
+    if (!isSafeKey(token) || token.length < 24) {
+      setPhase("invalid");
+      return;
+    }
+    setPhase("loading");
+    void peekDrivePairToken(token)
+      .then((peek) => {
+        if (cancelled) return;
+        if (!peek.ok) {
+          setPhase("offline");
+          return;
+        }
+        if (peek.expired) setPhase("expired");
+        else if (peek.used) setPhase("used");
+        else setPhase("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setPhase("offline");
+      });
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, retry]);
 
   // Not signed in: remember this pair link and ask for login; we come back here after.
   useEffect(() => {
-    if (accountLoading || isAuthenticated || cred) return;
+    if (accountLoading || isAuthenticated || cred || phase !== "ready") return;
     savePendingPair(here);
     setSignInOpen(true);
-  }, [accountLoading, isAuthenticated, cred, here]);
+  }, [accountLoading, isAuthenticated, cred, here, phase]);
 
   // Signed in (e.g. just returned from login): finish pairing without another tap.
   useEffect(() => {
@@ -96,11 +119,18 @@ function PairTokenScreen() {
   }, [isAuthenticated, phase, cred]);
 
   const claim = async () => {
+    if (!active.current || claimPending.current) return;
+    claimPending.current = true;
     setClaiming(true);
     setError(null);
     try {
       const result = await claimDrivePairToken(token);
+      if (!active.current) return;
       if (!result.ok) {
+        if (result.reason === "offline") {
+          setPhase("offline");
+          return;
+        }
         setError("This link expired or was already used.");
         setPhase("expired");
         void navigate({ to: "/drive", search: { pair: "expired" } });
@@ -110,13 +140,15 @@ function PairTokenScreen() {
         sessionId: result.sessionId,
         joinSecret: result.joinSecret,
         expiresAt: result.expiresAt,
+        pairToken: token,
       };
       writeStoredRelayCred(next);
       setCred(next);
     } catch {
-      setError("Could not claim this link. Try the code on the car instead.");
+      if (active.current) setError("Could not claim this link. Try the code on the car instead.");
     } finally {
-      setClaiming(false);
+      claimPending.current = false;
+      if (active.current) setClaiming(false);
     }
   };
 
@@ -141,6 +173,31 @@ function PairTokenScreen() {
         <p className="text-[10px] tracking-[0.28em] text-muted-foreground uppercase">
           Checking link
         </p>
+      </main>
+    );
+  }
+
+  if (phase === "offline") {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-6 py-10">
+        <ElcamosoMark className="mb-8 h-8 w-auto" />
+        <h1 className="text-2xl font-light">No car response yet</h1>
+        <p className="mt-4 text-sm text-muted-foreground">
+          Check both devices are online and the car still shows the QR. Retry while parked.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            autoClaimed.current = false;
+            setRetry((n) => n + 1);
+          }}
+          className="mt-10 h-12 rounded-full border border-foreground text-[11px] uppercase"
+        >
+          Try again
+        </button>
+        <Link to="/pair" className="mt-4 text-center text-xs uppercase">
+          Enter code instead
+        </Link>
       </main>
     );
   }

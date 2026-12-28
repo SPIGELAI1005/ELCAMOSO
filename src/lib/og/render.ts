@@ -1,5 +1,3 @@
-import satori from "satori";
-import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -15,25 +13,43 @@ const require = createRequire(import.meta.url);
 
 let fontLight: ArrayBuffer | null = null;
 let fontRegular: ArrayBuffer | null = null;
-let wasmReady: Promise<void> | null = null;
+let wasmReady: Promise<typeof import("@resvg/resvg-wasm")> | null = null;
 
-async function ensureResvg(): Promise<void> {
+async function ensureResvg(): Promise<typeof import("@resvg/resvg-wasm")> {
   if (!wasmReady) {
     wasmReady = (async () => {
+      const resvg = await import("@resvg/resvg-wasm");
       const wasmPath = require.resolve("@resvg/resvg-wasm/index_bg.wasm");
-      await initWasm(await readFile(wasmPath));
+      await resvg.initWasm(await readFile(wasmPath));
+      return resvg;
     })();
   }
-  await wasmReady;
+  return wasmReady;
 }
 
 async function loadFonts(): Promise<
   { name: string; data: ArrayBuffer; weight: number; style: "normal" }[]
 > {
   if (!fontLight || !fontRegular) {
-    const base = join(process.cwd(), "assets", "fonts");
-    const light = await readFile(join(base, "Outfit-Light.ttf"));
-    const regular = await readFile(join(base, "Outfit-Regular.ttf"));
+    let light: Buffer;
+    let regular: Buffer;
+    try {
+      // Preserve direct Node/tsx usage for static fallback generation.
+      const base = join(process.cwd(), "assets", "fonts");
+      [light, regular] = await Promise.all([
+        readFile(join(base, "Outfit-Light.ttf")),
+        readFile(join(base, "Outfit-Regular.ttf")),
+      ]);
+    } catch {
+      const { bundledOgFonts } = await import("./bundled-fonts");
+      const decode = (uri: string) => {
+        if (!uri.startsWith("data:") || !uri.includes(";base64,"))
+          throw new Error("Bundled OG font unavailable");
+        return Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64");
+      };
+      light = decode(bundledOgFonts.light);
+      regular = decode(bundledOgFonts.regular);
+    }
     fontLight = light.buffer.slice(
       light.byteOffset,
       light.byteOffset + light.byteLength,
@@ -51,8 +67,10 @@ async function loadFonts(): Promise<
 
 /** Render a card to PNG bytes (Satori → resvg-wasm). */
 export async function renderOgCardPng(data: OgCardData): Promise<Uint8Array> {
-  await ensureResvg();
+  // OG rendering is a separate, expensive server operation. Do not initialize
+  // its font shaping/WASM dependencies just to serve an ordinary app route.
   const fonts = await loadFonts();
+  const [{ default: satori }, { Resvg }] = await Promise.all([import("satori"), ensureResvg()]);
   const element = renderOgCardElement(data) as ReactNode;
   const svg = await satori(element, {
     width: OG_SIZE.width,

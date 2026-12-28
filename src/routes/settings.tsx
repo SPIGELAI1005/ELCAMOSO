@@ -16,11 +16,12 @@ import {
   restoreRecommended,
   type ImportMode,
 } from "@/lib/drive/settings";
+import { CabinSetupsPanel } from "@/components/CabinSetupsPanel";
+import { OfflinePreparationPanel } from "@/components/OfflinePreparationPanel";
 import { CabinEqPanel } from "@/components/CabinEqPanel";
 import { DEFAULT_SHIFT_FEEL } from "@/lib/drive/types-extra";
 import { t, type Locale } from "@/lib/i18n";
 import { downloadBlob, renderToAudio } from "@/lib/sound/render";
-import { loadGarageFn, syncGarageFn } from "@/lib/cloud/server-fns";
 import type { AutoRule, AutoRulesMode } from "@/lib/drive/rules";
 import { DRIVE_CONTEXTS } from "@/lib/drive/context";
 import { DiagnosticsPanel } from "@/components/DiagnosticsPanel";
@@ -89,8 +90,9 @@ const WORKSPACES: Workspace[] = [
     id: "driving",
     step: "02",
     title: "Driving",
-    hint: "Display size, smart switching, ducking",
-    keywords: "driving drive display size zoom accessibility larger touch cockpit tesla smart switch auto rule suggest ducking call",
+    hint: "Display size, offline, smart switching",
+    keywords:
+      "driving drive display size zoom accessibility larger touch cockpit tesla smart switch auto rule suggest ducking call offline download recorded banks",
   },
   {
     id: "sensors",
@@ -154,7 +156,7 @@ function Settings() {
       setTransferNote(
         report.mode === "merge"
           ? "Backup merged into your current setup."
-          : "Backup imported and your previous setup was replaced.",
+          : "Backup imported and your portable Garage settings were replaced. Account and device settings are unchanged.",
       );
       const details = [
         `Backup format v${report.version}.`,
@@ -523,6 +525,7 @@ function SoundWorkspace({
       </Block>
 
       <CabinEqPanel value={settings.cabinEq} onChange={(cabinEq) => update({ cabinEq })} />
+      <CabinSetupsPanel locale={settings.language} onApply={(setup) => update(setup)} />
 
       {virtualTx ? (
         <PremiumFeatureGate
@@ -792,10 +795,13 @@ function DriveWorkspace({
   settings: ReturnType<typeof useSettings>["settings"];
   update: ReturnType<typeof useSettings>["update"];
 }) {
-  const { displayLocked } = useSessionSelector((snap) => ({ displayLocked: isDriveDisplayLocked(snap) }));
+  const { displayLocked } = useSessionSelector((snap) => ({
+    displayLocked: isDriveDisplayLocked(snap),
+  }));
   const { size, changeSize } = useDriveDisplaySize(displayLocked);
   return (
     <div className="space-y-12">
+      <OfflinePreparationPanel locale={settings.language} />
       <Block title="Drive display">
         <DriveDisplaySizePicker size={size} onChange={changeSize} disabled={displayLocked} />
       </Block>
@@ -1137,7 +1143,7 @@ function AdvancedWorkspace({
 
       <Block title="Transfer">
         <p className="mt-2 text-sm text-muted-foreground">
-          Export sounds, tuning and drive settings, then import on another device.
+          Export sounds, tuning and Garage preferences to a local file, then import on another device. Account credentials, vehicle links, consent, drive history and device loudness are not transferred. The file may contain your own recorded snippets; keep it private.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button
@@ -1190,69 +1196,13 @@ function AdvancedWorkspace({
       </Block>
 
       <Block title="ELCAMOSO Cloud">
-        <p className="mt-2 text-sm text-muted-foreground">
-          Opt-in sync for Garage, playlists and settings. Motion stays on this device unless you
-          enable drive history.
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {settings.language === "de"
+            ? "Cloud-Sicherung ist noch nicht verfügbar. Deine Garage bleibt auf diesem Gerät. Sichere sie über den Export oben."
+            : settings.language === "ro"
+              ? "Copia de rezervă în cloud nu este încă disponibilă. Garajul rămâne pe acest dispozitiv. Salvează-l prin exportul de mai sus."
+              : "Cloud backup is not available yet. Your Garage stays on this device. Use Export above to keep a local backup."}
         </p>
-        <div className="mt-5">
-          <Toggle
-            checked={settings.cloudEnabled}
-            onChange={(v) =>
-              update({
-                cloudEnabled: v,
-                cloudAccountId: v
-                  ? (settings.cloudAccountId ?? `local-${Date.now()}`)
-                  : settings.cloudAccountId,
-              })
-            }
-            label="ELCAMOSO Cloud"
-          />
-        </div>
-        <RowToggle
-          title="Include drive history"
-          hint="Only when syncing. Raw GPS is never sent."
-          checked={settings.includeDriveHistory}
-          onChange={(v) => update({ includeDriveHistory: v })}
-          label="Include drive history"
-        />
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="h-11 rounded-full border border-border px-5 text-[11px] uppercase"
-            onClick={async () => {
-              if (!settings.cloudAccountId) return;
-              await syncGarageFn({
-                data: {
-                  accountId: settings.cloudAccountId,
-                  updatedAt: settings.updatedAt,
-                  settings: settings.includeDriveHistory
-                    ? settings
-                    : {
-                        customSounds: settings.customSounds,
-                        playlists: settings.playlists,
-                        favourites: settings.favourites,
-                        environmentId: settings.environmentId,
-                        layerMix: settings.layerMix,
-                        cabinEq: settings.cabinEq,
-                      },
-                },
-              });
-            }}
-          >
-            Sync now
-          </button>
-          <button
-            type="button"
-            className="h-11 rounded-full border border-border px-5 text-[11px] uppercase"
-            onClick={async () => {
-              if (!settings.cloudAccountId) return;
-              const doc = await loadGarageFn({ data: { accountId: settings.cloudAccountId } });
-              if (doc?.settings) update(doc.settings);
-            }}
-          >
-            Load cloud
-          </button>
-        </div>
       </Block>
 
       <Block title="Setup and recovery">

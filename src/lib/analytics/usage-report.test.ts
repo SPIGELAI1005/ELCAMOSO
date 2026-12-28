@@ -105,14 +105,83 @@ describe("admin usage report", () => {
     expect(result.issues).toContain("read-failed");
     expect(result.total.drives).toBe(1);
   });
-  it("avoids outside-month history and labels capped scans partial", async () => {
-    const store = fixture(
-      Array.from({ length: 2001 }, (_, i) => [`analytics/raw/2026-12-01/${i}.json`, {}]),
-    );
+  it("does not spend the scan budget on unrelated earlier dates within the same month", async () => {
+    const store = fixture([
+      ...Array.from({ length: 2001 }, (_, i): [string, unknown] => [
+        `analytics/raw/2026-12-01/${i}.json`,
+        {},
+      ]),
+      ["analytics/raw/2026-12-27/current.json", batch("2026-12-27", "device-01")],
+    ]);
+    const result = await readUsageReport(store, 7, NOW);
+    expect(result.status).toBe("complete");
+    if (result.status === "unavailable") throw Error("missing");
+    expect(result.total.drives).toBe(1);
+    expect(result.receiptCoverage).toEqual({ requested: 8, complete: 8, partial: 0, unscanned: 0 });
+    expect(store.read).toHaveBeenCalledTimes(1);
+    expect(
+      store.list.mock.calls.some(([prefix]) => prefix.startsWith("analytics/raw/2026-12-01")),
+    ).toBe(false);
+  });
+  it("bounds genuinely dense windows and samples the nearby receipt days before paging a busy date", async () => {
+    const store = fixture([
+      ...Array.from({ length: 2200 }, (_, i): [string, unknown] => [
+        `analytics/raw/2026-12-27/${String(i).padStart(4, "0")}.json`,
+        batch("2026-12-27", "device-01"),
+      ]),
+      ["analytics/raw/2026-12-26/observed.json", batch("2026-12-26", "device-02")],
+    ]);
     const result = await readUsageReport(store, 7, NOW);
     expect(result.status).toBe("partial");
+    if (result.status === "unavailable") throw Error("missing");
     expect(result.issues).toContain("scan-limit");
-    expect(store.read).not.toHaveBeenCalled();
+    expect(result.receiptCoverage).toEqual({ requested: 8, complete: 7, partial: 1, unscanned: 0 });
+    expect(result.total.drives).toBe(2000);
+    expect(result.days.find((d) => d.day === "2026-12-26")?.activeDevices).toBe(1);
+    expect(store.read).toHaveBeenCalledTimes(2000);
+    expect(store.put).not.toHaveBeenCalled();
+    expect(store.del).not.toHaveBeenCalled();
+  });
+  it("caps paginated list calls even when the provider returns extremely small pages", async () => {
+    let calls = 0;
+    const store: UsageReadStore = {
+      list: async (prefix, _limit, cursor) => {
+        if (!prefix.startsWith("analytics/raw/")) return { blobs: [], hasMore: false };
+        calls++;
+        if (prefix !== "analytics/raw/2026-12-27/") return { blobs: [], hasMore: false };
+        const key = prefix + String(Number(cursor ?? 0)) + ".json";
+        return {
+          blobs: [{ pathname: key, url: key }],
+          hasMore: true,
+          cursor: String(Number(cursor ?? 0) + 1),
+        };
+      },
+      read: async () => batch("2026-12-27", "device-01"),
+    };
+    const result = await readUsageReport(store, 7, NOW);
+    expect(result.status).toBe("partial");
+    if (result.status === "unavailable") throw Error("missing");
+    expect(calls).toBe(160);
+    expect(result.issues).toContain("scan-limit");
+    expect(result.receiptCoverage).toEqual({ requested: 8, complete: 7, partial: 1, unscanned: 0 });
+  });
+  it("marks a failed receipt listing partial while retaining independent days", async () => {
+    const base = fixture([
+      ["analytics/raw/2026-12-27/current.json", batch("2026-12-27", "device-01")],
+    ]);
+    const store: UsageReadStore = {
+      list: async (prefix, limit, cursor) => {
+        if (prefix === "analytics/raw/2026-12-26/") throw Error("listing failed");
+        return base.list(prefix, limit, cursor);
+      },
+      read: base.read,
+    };
+    const result = await readUsageReport(store, 7, NOW);
+    expect(result.status).toBe("partial");
+    if (result.status === "unavailable") throw Error("missing");
+    expect(result.total.drives).toBe(1);
+    expect(result.issues).toContain("list-failed");
+    expect(result.receiptCoverage).toEqual({ requested: 8, complete: 7, partial: 1, unscanned: 0 });
   });
   it("does not spend the scan budget on unrelated months", async () => {
     const store = fixture([
@@ -127,6 +196,64 @@ describe("admin usage report", () => {
     if (result.status === "unavailable") throw Error("missing");
     expect(result.total.drives).toBe(1);
     expect(store.read).toHaveBeenCalledTimes(1);
+  });
+  it("includes new immutable batches even when an old daily summary exists", async () => {
+    const today = dayOf(NOW);
+    const legacy = { ...emptyDay(today), drives: 7 };
+    const store = fixture([
+      ["analytics/daily/" + today + ".json", legacy],
+      ["analytics/raw/" + today + "/legacy.json", batch(today, "device-old")],
+      [
+        "analytics/raw/" + today + "/v2-1798372800000-32c4d2ec-a7d1-4f07-9212-abae615b5924.json",
+        batch(today, "device-new"),
+      ],
+    ]);
+    const result = await readUsageReport(store, 7, NOW);
+    if (result.status === "unavailable") throw Error("missing");
+    expect(result.total.drives).toBe(8);
+    expect(result.issues).toContain("legacy-overlap");
+  });
+  it("preserves historical cockpit counts separately from observed rendering", async () => {
+    const day = dayOf(NOW);
+    const store = fixture([
+      [
+        "analytics/daily/" + day + ".json",
+        { ...emptyDay(day), plays: { "racing-v10": 9 }, listenMs: { "racing-v10": 90000 } },
+      ],
+      [
+        "analytics/raw/" + day + "/v2-1798372800000-32c4d2ec-a7d1-4f07-9212-abae615b5924.json",
+        {
+          deviceId: "device-new",
+          device: "tesla",
+          events: [
+            { t: "playback_start", at: NOW, p: { profileId: "racing-v10", kind: "drive" } },
+            {
+              t: "playback_time",
+              at: NOW,
+              p: { profileId: "racing-v10", kind: "drive", ms: 5000 },
+            },
+            {
+              t: "playback_end",
+              at: NOW,
+              p: { profileId: "racing-v10", kind: "drive", ms: 5000, complete: true },
+            },
+            {
+              t: "playback_start",
+              at: NOW,
+              p: { profileId: "gt-v8", kind: "audition", test: true },
+            },
+          ],
+        },
+      ],
+    ]);
+    const result = await readUsageReport(store, 7, NOW);
+    if (result.status === "unavailable") throw Error("missing");
+    expect(result.total.plays["racing-v10"]).toBe(9);
+    expect(result.total.drivePlaybackStarts["racing-v10"]).toBe(1);
+    expect(result.total.drivePlaybackMs["racing-v10"]).toBe(5000);
+    expect(result.total.driveShortSegments["racing-v10"]).toBe(1);
+    expect(result.total.auditionPlaybackStarts).toEqual({});
+    expect(result.total.test).toBe(1);
   });
   it("retains historical raw events older than ingestion's 45-day submission window", async () => {
     const store = fixture([

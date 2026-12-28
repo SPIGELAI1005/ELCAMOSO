@@ -9,6 +9,7 @@ import { AccountSignInDialog } from "@/components/AccountSignInDialog";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getSession } from "@/lib/drive/session";
+import { getProfileGain, getTuning } from "@/lib/drive/settings";
 import { useSettings } from "@/lib/drive/useSettings";
 import { useAccount } from "@/lib/account/AccountProvider";
 import { useFeatureAccess } from "@/lib/entitlements/selectors";
@@ -118,7 +119,7 @@ export function HeaderSoundsMenu({
 }: HeaderSoundsMenuProps) {
   const { settings, update } = useSettings();
   const navigate = useNavigate();
-  const { canDriveWithProfile, canPreviewProfile } = useFeatureAccess();
+  const { canDriveWithProfile, canPreviewProfile, previewDurationForProfile } = useFeatureAccess();
   const sessionStatus = useSessionSelector((snap) => snap.status);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -181,6 +182,23 @@ export function HeaderSoundsMenu({
       return;
     }
     setUpsellFor(null);
+    if (opts?.preview && !canDriveWithProfile(id)) {
+      const session = getSession();
+      const snap = session.snapshot();
+      if (snap.kind !== "idle" && snap.kind !== "audition") return;
+      void session.previewCatalogProfile(
+        id,
+        previewDurationForProfile(id) ?? 20,
+        getTuning(settings, id),
+        getProfileGain(settings, id),
+      );
+      closeOtherNavGroups();
+      setSheetOpen(false);
+      onNavigate?.();
+      void navigate({ to: "/sounds" });
+      return;
+    }
+    getSession().stopCatalogPreview();
     update({ profileId: id });
     if (sessionStatus === "running" || sessionStatus === "starting") {
       const snap = getSession().snapshot();

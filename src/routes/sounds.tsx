@@ -23,7 +23,7 @@ import { useSettings } from "@/lib/drive/useSettings";
 import { useReducedMotion } from "@/lib/drive/useReducedMotion";
 import { getSession, prefetchSoundEngine } from "@/lib/drive/session";
 import { useSessionSelector } from "@/lib/store/session-store";
-import { exportSoundPack, importSoundPack, getProfileGain } from "@/lib/drive/settings";
+import { exportSoundPack, importSoundPack, getProfileGain, getTuning } from "@/lib/drive/settings";
 import { needsIntenseConfirm } from "@/lib/drive/safety";
 import { t } from "@/lib/i18n";
 import { FindSoundPanel } from "@/components/FindSoundPanel";
@@ -107,9 +107,13 @@ function Sounds() {
   const [abB, setAbB] = useState(settings.profileId);
   const [holding, setHolding] = useState(false);
   const packRef = useRef<HTMLInputElement>(null);
-  const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => getSession().stopCatalogPreview(), []);
 
-  const selected = getProfile(resolveVisibleProfileId(settings.profileId, isAdmin));
+  const selected = getProfile(
+    snap.kind === "audition" && isLiveSessionStatus(snap.status)
+      ? resolveVisibleProfileId(snap.profileId, isAdmin)
+      : resolveVisibleProfileId(settings.profileId, isAdmin),
+  );
   const detail = detailId ? getProfile(detailId) : null;
   const liveMini = isLiveSessionStatus(snap.status);
 
@@ -214,6 +218,7 @@ function Sounds() {
     if (!forDrive && !access.canPreviewProfile(id) && !access.canDriveWithProfile(id)) return;
 
     if (isAdminOnlyProfile(id) && !isAdmin) return;
+    if (!access.canDriveWithProfile(id)) return;
     const profile = visibleProfileList(allProfiles(), isAdmin).find((p) => p.id === id);
     if (
       forDrive &&
@@ -224,6 +229,7 @@ function Sounds() {
       return;
     }
 
+    getSession().stopCatalogPreview();
     update({ profileId: id });
     if (opts?.closeDetail !== false) setDetailId(null);
 
@@ -234,21 +240,26 @@ function Sounds() {
   };
 
   const preview = (profile: SoundProfile) => {
-    if (!access.canPreviewProfile(profile.id)) return;
-    if (previewTimerRef.current) {
-      clearTimeout(previewTimerRef.current);
-      previewTimerRef.current = null;
-    }
-    update({ profileId: profile.id });
+    if (!access.canPreviewProfile(profile.id) || (isAdminOnlyProfile(profile.id) && !isAdmin))
+      return;
+    const session = getSession();
+    const current = session.snapshot();
+    // Never switch a live drive, replay or capture into a catalog preview.
+    if (isLiveSessionStatus(current.status) && current.kind !== "audition") return;
+    const limit = access.previewDurationForProfile(profile.id);
     setDetailId(null);
-    void getSession().listenProfile(profile.id, 60);
-    const limitSeconds = access.previewDurationForProfile(profile.id);
-    if (limitSeconds != null) {
-      previewTimerRef.current = setTimeout(() => {
-        getSession().stop();
-        previewTimerRef.current = null;
-      }, limitSeconds * 1000);
+    if (!access.canDriveWithProfile(profile.id) || limit !== null) {
+      void session.previewCatalogProfile(
+        profile.id,
+        limit ?? 20,
+        getTuning(settings, profile.id),
+        getProfileGain(settings, profile.id),
+      );
+      return;
     }
+    session.stopCatalogPreview();
+    update({ profileId: profile.id });
+    void session.listenProfile(profile.id, 60);
   };
 
   const toggleFavourite = (id: string) => {
@@ -353,6 +364,14 @@ function Sounds() {
               />
               <div className="min-w-0">
                 <p className="truncate text-sm font-light">{selected.name}</p>
+                {getSession().isCatalogPreviewActive() ? (
+                  <p
+                    data-testid="catalog-preview-notice"
+                    className="mt-1 text-xs text-muted-foreground"
+                  >
+                    {t(settings.language, "discover.parkedPreview")}
+                  </p>
+                ) : null}
                 <p className="mt-1 text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
                   {selected.traits.join(" · ")}
                 </p>
@@ -362,7 +381,7 @@ function Sounds() {
               <button
                 type="button"
                 onClick={() => {
-                  if (snap.status === "running" && snap.profileId === selected.id) {
+                  if (listeningLive && snap.profileId === selected.id) {
                     getSession().stop();
                     return;
                   }
@@ -370,7 +389,7 @@ function Sounds() {
                 }}
                 className="h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.2em] uppercase hover:bg-secondary"
               >
-                {snap.status === "running" && snap.profileId === selected.id ? "Stop" : "Listen"}
+                {listeningLive && snap.profileId === selected.id ? "Stop" : "Listen"}
               </button>
               <Link
                 to="/drive"
@@ -580,7 +599,7 @@ function Sounds() {
                         type="button"
                         disabled={!access.canPreviewProfile(profile.id)}
                         aria-label={`Preview ${profile.name}`}
-                        onClick={() => preview(profile)}
+                        onClick={() => (isPlaying ? void getSession().stop() : preview(profile))}
                         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm hover:bg-secondary ${
                           isPlaying
                             ? "border-foreground bg-foreground text-background"
@@ -613,7 +632,7 @@ function Sounds() {
           <summary className="flex min-h-12 cursor-pointer items-center text-sm font-light">
             {t(settings.language, "discover.findOptional")}
           </summary>
-          <FindSoundPanel className="mt-4" onSelect={select} />
+          <FindSoundPanel className="mt-4" onSelect={(id) => preview(getProfile(id))} />
         </details>
 
         <Accordion type="single" collapsible className="mt-16 border-t border-border">
@@ -631,11 +650,13 @@ function Sounds() {
                     onChange={(e) => update({ profileId: e.target.value })}
                     className="h-11 border border-border bg-background px-3 text-sm"
                   >
-                    {visibleProfileList(allProfiles(), isAdmin).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
+                    {visibleProfileList(allProfiles(), isAdmin)
+                      .filter((p) => access.canDriveWithProfile(p.id))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
                   </select>
                   <select
                     aria-label="Sound Profile B"
@@ -643,15 +664,28 @@ function Sounds() {
                     onChange={(e) => setAbB(e.target.value)}
                     className="h-11 border border-border bg-background px-3 text-sm"
                   >
-                    {visibleProfileList(allProfiles(), isAdmin).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
+                    {visibleProfileList(allProfiles(), isAdmin)
+                      .filter((p) => access.canDriveWithProfile(p.id))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
                   </select>
                   <button
                     type="button"
-                    onClick={() => void getSession().startAb(settings.profileId, abB)}
+                    disabled={
+                      !access.canDriveWithProfile(settings.profileId) ||
+                      !access.canDriveWithProfile(abB)
+                    }
+                    onClick={() => {
+                      if (
+                        access.canDriveWithProfile(settings.profileId) &&
+                        access.canDriveWithProfile(abB)
+                      ) {
+                        void getSession().startAb(settings.profileId, abB);
+                      }
+                    }}
                     className="h-11 rounded-full border border-border px-5 text-[11px] tracking-[0.16em] uppercase"
                   >
                     Start A / B
@@ -790,6 +824,7 @@ function Sounds() {
                 onClick={() => {
                   const id = confirmId;
                   setConfirmId(null);
+                  getSession().stopCatalogPreview();
                   update({ profileId: id });
                   setDetailId(null);
                   if (listeningLive || snap.status === "running") {

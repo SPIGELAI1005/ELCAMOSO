@@ -6,14 +6,20 @@
 // You can pass additional config via defineConfig({ vite: { ... }, nitro: { ... } }) if needed.
 // npm package id remains @lovable.dev/vite-tanstack-config (Lovable-origin preset).
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import type { NitroConfig } from "nitro/types";
 import { driveRelayWsPlugin } from "./src/lib/drive-relay/vite-ws-plugin";
 
+// The preset forwards the Nitro configuration but its declared options are
+// narrower than Nitro's own type. Validate the additional options against Nitro.
+const nitroConfig = {
+  // Default target is Cloudflare; Vercel serves our SSR routes.
+  preset: "vercel",
+  // Keep the renderer's original Node module and WASM binary layout.
+  traceDeps: ["satori*", "harfbuzzjs*", "@resvg/resvg-wasm*"],
+} satisfies NitroConfig;
+
 export default defineConfig({
-  // Default Nitro target in this preset is Cloudflare. Pin Vercel so deploy serves routes
-  // instead of returning platform 404 NOT_FOUND.
-  nitro: {
-    preset: "vercel",
-  },
+  nitro: nitroConfig,
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     server: { entry: "server" },

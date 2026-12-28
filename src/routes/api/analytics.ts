@@ -16,8 +16,8 @@ export const Route = createFileRoute("/api/analytics")({
         try {
           const r = await ingestBatch(request);
           return json(r.body, r.status);
-        } catch (e) {
-          console.error("[analytics]", e instanceof Error ? e.message : e);
+        } catch {
+          console.error("[analytics] ingestion unavailable");
           return json({ error: "Unavailable" }, 500);
         }
       },

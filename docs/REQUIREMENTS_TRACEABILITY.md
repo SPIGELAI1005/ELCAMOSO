@@ -33,6 +33,47 @@ Status meanings:
 | Honest one-shot location and optional motion diagnostics | `quick-start.test.ts`, denied/ready GPS and motion browser scenarios; shared GPS help | Candidate; actual iOS/Tesla sensor access manual |
 | Explicit parked start with real motion; preserve standard Drive | Browser first-run/returning, existing GPS recovery and display-size checks; native/intense gates | Candidate; physical-device acceptance manual |
 
+## P2 Usage Insights delivery (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Acknowledged persistent retries, expiry and consent clearing | `ingest.test.ts`, `analytics-outbox.spec.ts`; actual IndexedDB across reload | Candidate; production not exercised |
+| Private immutable storage, request bounds and event-specific minimization | `ingest.test.ts`, `events.test.ts`; configured private Blob required | Candidate; live Blob not tested |
+| Durable per-device/IP bucket and global ingest limits | `quota.integration.test.ts`; existing Postgres table, no migration | Candidate; production DB not tested |
+| Reports include new v2 records without rewriting legacy data | `usage-report.test.ts`; historical overlap remains explicitly partial | Candidate; live data not reconciled |
+
+## P2 playback intelligence (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Observed rendering starts and bounded duration separate Drive/audition | `playback.test.ts`, actual browser audition `playback-analytics.spec.ts` | Candidate; physical cabin output unverified |
+| No passive cockpit measurements in new pipeline; legacy reports retained | Event and report tests; distinct admin charts | Candidate; production not exercised |
+| Retire unused raw browser telemetry upload while preserving local diagnostics | Browser queue retirement and consent tests; server compatibility sink | Candidate; no production data mutation |
+
+## P2 performance (2026-12-27 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Avoid duplicate hero format and static reduced-motion prefetch | Landing browser test; production-bundle resource comparisons in performance baseline | Candidate; actual devices untested |
+| Packaged guest SSR and dynamic social-card rendering | `scripts/built-server-smoke.mjs`: isolated deployment copy, strict process rejection and 1200×630 PNG | Candidate; production not exercised |
+| First-sound latency and offline readiness | Synthetic cold/warm measurements, worker static byte inventory and local readiness probe | Partial; follow-up required |
+
+## P2 offline preparation (2026-12-28 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Fresh activation avoids 21 MB eager recorded download; explicit parked cancellation | `scripts/built-offline-browser.mjs` actual packaged Chromium, cancel/retry | Candidate; actual devices untested |
+| Offline direct canonical guest app, recorded sound bank preparation | Build manifest, versioned pointer, offline browser recovery checks | Candidate; other routes/private streaming and hardware unverified |
+| Preserve approved public cache boundaries and unchanged banks | `scripts/sw-privacy.test.mjs`, `sw-precache.test.ts`; allowlist migration only, no new audio bytes | Candidate; production not exercised |
+
+## P2 range validation and reporting scale (2026-12-28 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Measure first-sound with realistic range responses before changing audio | Local built browser range A/B, optional benchmark and documented M4A layout | Verified locally; production CDN and physical devices not exercised |
+| Preserve recent report data within bounded storage reads | `usage-report.test.ts` dense/unrelated day cases; receipt coverage displayed | Candidate; actual admin figures unverified |
+| Transactional aggregation and safe historical reconciliation | Future v3 ledger design, approval and migration gate | Design only; no schema/data changes |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |
@@ -158,4 +199,36 @@ production-complete release yet. The hard blockers are:
 | Calendar DAU/WAU; data status and event-date aggregation | server usage snapshot and admin analytics panel | synthetic calendar, missing storage, partial, late event and legacy overlap tests |
 | Privacy and honest source coverage | no device IDs in report, generic error categories, timestamp and scope, Stripe account/currency labeling | synthetic read and admin source checks |
 
-- Global Sounds quick selection: `src/components/BrandNav.tsx`, `src/components/HeaderSoundsMenu.tsx`, `src/lib/sound/sound-menu-search.test.ts`, `e2e/header-sounds.spec.ts`. Preserve the full Discover destination, mobile/desktop header access, parked search and entitlement gates.
+## 2026-12-27 P1 cabin setups
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| P1 device-local cabin setups: three explicit volume/EQ slots, no automatic changes or profile selection, parked-only apply and clear/reset | cabin-setups.test.ts, e2e/cabin-setups.spec.ts; physical cabin validation not performed | Candidate |
+
+## 2026-12-27 P1 parked catalog preview
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Bounded ephemeral preview; real Drive pick untouched | DriveSession preview lease; Discover/Header/Find controls | e2e/catalog-preview.spec.ts, existing discovery and entitlement tests |
+
+## 2026-12-28 P2 Garage backup privacy
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| No false durability, whole-settings upload or foreign-session restore | Retired Garage sync; portable allowlist and account/device-preserving import | portable-backup.test.ts, e2e/garage-backup.spec.ts |
+
+## 2026-12-28 P2 relay resilience
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Bounded configuration and claim, honest retry | Retriable client, lobby readiness, validated 12-hex capability, fixed expiry, retry UI | retry-client.test.ts, realtime-link.test.ts, realtime-pairing.test.ts, e2e/relay-pairing.spec.ts; physical car still required |
+
+## 2026-12-28 P2 native readiness
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Native registered bridge, explicit deployment and private local storage | iOS scene root, native-origin guard, OS backup exclusion | native-origin.test.ts, native-import.test.ts, Capacitor config copy; physical tests pending |
+
+- P3 Journey Memories: `src/lib/journey/memories.ts`, `src/routes/journeys.tsx`, `src/lib/journey/memories.test.ts`, `e2e/journey-memories.spec.ts`. Same-ID deduplication, chronological local date, local-only bounded labels/favorites, no recording edits, partial-read protection and retained Replay/Drive Song navigation.
+
+- Global centered Sounds quick selection: `src/components/BrandNav.tsx`, `src/components/HeaderSoundsMenu.tsx`, `e2e/header-sounds.spec.ts`. Preserve categorized search, exact centered position, independent Discover destination, motion safety and accurate bounded catalog preview.

@@ -12,11 +12,13 @@ export interface PhonePairCredentials {
   sessionId: string;
   joinSecret: string;
   expiresAt: number;
+  /** The QR this tab actually claimed; never restore a different car. */
+  pairToken?: string;
 }
 
 const RELAY_CRED_KEY = "elcamoso.relay.cred";
 
-export function readStoredRelayCred(): PhonePairCredentials | null {
+export function readStoredRelayCred(expectedToken?: string): PhonePairCredentials | null {
   if (typeof sessionStorage === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(RELAY_CRED_KEY);
@@ -25,7 +27,8 @@ export function readStoredRelayCred(): PhonePairCredentials | null {
     if (
       typeof parsed.sessionId !== "string" ||
       typeof parsed.joinSecret !== "string" ||
-      typeof parsed.expiresAt !== "number"
+      typeof parsed.expiresAt !== "number" ||
+      !Number.isFinite(parsed.expiresAt)
     ) {
       return null;
     }
@@ -33,6 +36,7 @@ export function readStoredRelayCred(): PhonePairCredentials | null {
       sessionStorage.removeItem(RELAY_CRED_KEY);
       return null;
     }
+    if (expectedToken !== undefined && parsed.pairToken !== expectedToken) return null;
     return parsed;
   } catch {
     return null;

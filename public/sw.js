@@ -1,11 +1,14 @@
 const CACHE_PREFIX = "elcamoso-shell-";
-const CACHE = CACHE_PREFIX + "v91";
+const CACHE = CACHE_PREFIX + "v92";
+const CORE_PREFIX = CACHE + "-core-";
+const POINTER = "/__elcamoso_offline_pointer__";
+const MANIFEST = "/offline-assets.json";
 // Bump CACHE whenever a file under /sample-packs/recorded/ is replaced at the same URL.
 const WORKLET = "/audio/combustion-processor.js";
 // Keep in sync with COMBUSTION_WORKLET_VERSION (checked by src/lib/sound/sw-precache.test.ts).
 const WORKLET_URL = WORKLET + "?v=2026-11-08a";
-// Everything the sound engine fetches at drive start. Cached on install so a drive never
-// depends on the network (checked against the folder by sw-precache.test.ts).
+// Recorded sound banks are kept available on demand and in the explicit
+// parked offline preparation package (checked by sw-precache.test.ts).
 const AUDIO = [
   WORKLET_URL,
   "/sample-packs/recorded/beds-v1/dragon.m4a",
@@ -165,7 +168,7 @@ function isSafeStaticAsset(url) {
     SHELL.includes(url.pathname) ||
     url.pathname.startsWith("/assets/") ||
     url.pathname === "/favicon.png" ||
-    url.pathname.startsWith("/sample-packs/recorded/")
+    AUDIO.includes(url.pathname)
   );
 }
 
@@ -187,59 +190,100 @@ function canStorePublicResponse(res) {
   return !res.headers.has("set-cookie");
 }
 
+const isStaticResponse = (res) =>
+  canStorePublicResponse(res) &&
+  !/text\/html|application\/xhtml\+xml/i.test(res.headers.get("content-type") ?? "");
+
 async function storePublic(cache, key, res) {
-  if (!canStorePublicResponse(res)) return;
+  if (!canStorePublicResponse(res)) return false;
   try {
     await cache.put(key, res.clone());
+    return true;
   } catch {
     // A storage/quota error must not stop audio or navigation.
+    return false;
   }
 }
-
-function publicFetch(key) {
+function publicFetch(key, signal) {
   return fetch(key, {
     credentials: "omit",
     cache: "no-store",
     referrerPolicy: "no-referrer",
     redirect: "error",
+    ...(signal ? { signal } : {}),
   });
 }
-
-async function precachePublic(cache, url, document = false) {
+async function precachePublic(cache, url, signal, reuse = []) {
   try {
-    if (await cache.match(url)) return;
-    const res = await publicFetch(url);
-    if (document && !(res.headers.get("content-type") ?? "").toLowerCase().includes("text/html"))
-      return;
-    await storePublic(cache, url, res);
+    if (signal?.aborted) return false;
+    const existing = await cache.match(url);
+    if (existing && isStaticResponse(existing)) return true;
+    for (const other of reuse) {
+      if (!other) continue;
+      const saved = await other.match(url);
+      if (saved && isStaticResponse(saved) && (await storePublic(cache, url, saved))) return true;
+    }
+    const res = await publicFetch(url, signal);
+    return isStaticResponse(res) && (await storePublic(cache, url, res));
   } catch {
-    // Best effort: fetch assets on demand if an installation request fails.
+    return false;
   }
 }
 
-function precacheAudio(cache) {
-  const queue = [...AUDIO];
-  const worker = async () => {
-    for (;;) {
-      const url = queue.shift();
-      if (url === undefined) return;
-      await precachePublic(cache, url);
+const validVersion = (value) => typeof value === "string" && /^[a-f0-9]{24}$/.test(value);
+const validAsset = (path) =>
+  typeof path === "string" &&
+  /^\/assets\/[A-Za-z0-9._-]+-[A-Za-z0-9_-]{6,}\.(?:js|css|woff2?|wasm|png|svg|avif|webp|jpe?g)$/.test(
+    path,
+  );
+
+function cleanManifest(raw) {
+  if (
+    !raw ||
+    !validVersion(raw.version) ||
+    !Array.isArray(raw.assets) ||
+    raw.assets.length === 0 ||
+    raw.assets.length > 500
+  )
+    throw Error("Invalid offline manifest");
+  const unique = new Set();
+  let bytes = 0;
+  for (const asset of raw.assets) {
+    if (
+      !asset ||
+      !validAsset(asset.path) ||
+      unique.has(asset.path) ||
+      !Number.isSafeInteger(asset.bytes) ||
+      asset.bytes <= 0
+    )
+      throw Error("Invalid offline asset");
+    unique.add(asset.path);
+    bytes += asset.bytes;
+  }
+  if (bytes > 100_000_000) throw Error("Offline manifest too large");
+  return { version: raw.version, assets: raw.assets.map(({ path, bytes }) => ({ path, bytes })) };
+}
+
+let coreVersion;
+async function activeCore(cache) {
+  if (coreVersion === undefined) {
+    const pointer = await cache.match(POINTER);
+    try {
+      const manifest = pointer && cleanManifest(await pointer.json());
+      coreVersion = manifest?.version ?? null;
+    } catch {
+      coreVersion = null;
     }
-  };
-  return Promise.all(Array.from({ length: PRECACHE_CONCURRENCY }, worker));
+  }
+  return coreVersion ? caches.open(CORE_PREFIX + coreVersion) : null;
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(CACHE);
-      await Promise.all(SHELL.map((url) => precachePublic(cache, url)));
-      // Anonymous SSR gives the existing web app an offline shell. This never
-      // fetches the signed-in page, checkout, or link-token URL.
-      for (const url of PUBLIC_DOCUMENTS) await precachePublic(cache, url, true);
-      // Keep existing audio banks available offline without a burst of parallel
-      // downloads starving the car's CPU. No change to the recording list.
-      await precacheAudio(cache);
+      // Install no network-heavy audio or route dependencies before control.
+      // Previously 21 MB of audio blocked first activation.
+      await caches.open(CACHE);
       await self.skipWaiting();
     })(),
   );
@@ -249,11 +293,25 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      // In particular purge v90 and earlier: they may contain private SSR HTML.
-      // Never use global caches.match() or delete unrelated app cache names.
+      const cache = await caches.open(CACHE);
+      // v91 stored only credential-free public recorded assets. Preserve known
+      // unchanged banks, never migrate its documents or arbitrary assets.
+      if (keys.includes(CACHE_PREFIX + "v91")) {
+        const old = await caches.open(CACHE_PREFIX + "v91");
+        for (const url of AUDIO) {
+          try {
+            const res = await old.match(url);
+            if (res && isStaticResponse(res)) await storePublic(cache, url, res);
+          } catch {
+            /* best effort; can be downloaded again */
+          }
+        }
+      }
+      await activeCore(cache);
+      const keep = coreVersion ? CORE_PREFIX + coreVersion : null;
       await Promise.all(
         keys
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE && key !== keep)
           .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
@@ -263,25 +321,200 @@ self.addEventListener("activate", (event) => {
 
 async function navigate(req, url) {
   try {
-    // Network-first for deploy freshness. Real navigation is never persisted.
+    // Never persist the user's real navigation.
     return await fetch(req, { cache: "no-store" });
   } catch {
-    if (!isPublicDocument(url) || hasPrivateRequestHeaders(req)) return Response.error();
-    const cache = await caches.open(CACHE);
-    return (await cache.match(url.pathname)) ?? Response.error();
+    if (!isPublicDocument(url) || hasPrivateRequestHeaders(req) || req.headers.has("range"))
+      return Response.error();
+    const core = await activeCore(await caches.open(CACHE));
+    return (core && (await core.match(url.pathname))) ?? Response.error();
   }
 }
 
 async function staticAsset(req) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(req);
-  if (cached) return cached;
-  // Use only an anonymous public fetch to create a cache entry. The normal
-  // entitlement layer still controls profile playback; this is not browser DRM.
+  if (cached && isStaticResponse(cached)) return cached;
+  const path = new URL(req.url).pathname;
+  if (validAsset(path)) {
+    const core = await activeCore(cache);
+    const prepared = core && (await core.match(req));
+    if (prepared && isStaticResponse(prepared)) return prepared;
+  }
   const res = await publicFetch(req.url);
-  await storePublic(cache, req, res);
+  if (isStaticResponse(res)) await storePublic(cache, req, res);
   return res;
 }
+
+async function checkOffline() {
+  const cache = await caches.open(CACHE);
+  const pointer = await cache.match(POINTER);
+  let coreReady = false;
+  try {
+    const manifest = pointer && cleanManifest(await pointer.json());
+    const core = manifest && (await activeCore(cache));
+    if (core && manifest) {
+      const files = [...manifest.assets.map((a) => a.path), ...PUBLIC_DOCUMENTS];
+      const keys = new Set((await core.keys()).map((r) => new URL(r.url).pathname));
+      coreReady = files.every((path) => keys.has(path));
+    }
+  } catch {
+    /* incomplete package */
+  }
+  const keys = new Set(
+    (await cache.keys()).map((r) => {
+      const url = new URL(r.url);
+      return url.pathname + url.search;
+    }),
+  );
+  const audioReady = AUDIO.filter((path) => keys.has(path)).length;
+  return {
+    coreReady,
+    audioReady,
+    audioTotal: AUDIO.length,
+    ready: coreReady && audioReady === AUDIO.length,
+  };
+}
+
+let preparation = null;
+const send = (port, data) => {
+  try {
+    port?.postMessage(data);
+  } catch {
+    /* disconnected UI */
+  }
+};
+function assertActive(signal) {
+  if (signal.aborted) throw Error("Cancelled");
+}
+async function prepareOffline(port, signal) {
+  const cache = await caches.open(CACHE);
+  let staging;
+  let previous;
+  try {
+    const res = await publicFetch(MANIFEST, signal);
+    if (!canStorePublicResponse(res)) throw Error("Manifest unavailable");
+    const text = await res.text();
+    if (text.length > 100_000) throw Error("Manifest too large");
+    const manifest = cleanManifest(JSON.parse(text));
+    const previousCore = await activeCore(cache);
+    previous = coreVersion;
+    staging = CORE_PREFIX + manifest.version;
+    const core = await caches.open(staging);
+    const total = manifest.assets.length + PUBLIC_DOCUMENTS.length + AUDIO.length + SHELL.length;
+    let completed = 0;
+    const progress = () => send(port, { type: "progress", completed, total });
+    progress();
+    const files = [
+      ...manifest.assets.map((asset) => ({
+        cache: core,
+        path: asset.path,
+        reuse: [cache, previousCore],
+      })),
+      ...SHELL.map((path) => ({ cache, path })),
+      ...AUDIO.map((path) => ({ cache, path })),
+    ];
+    let failed = false;
+    const downloader = async () => {
+      for (;;) {
+        assertActive(signal);
+        if (failed) return;
+        const entry = files.shift();
+        if (!entry) return;
+        if (!(await precachePublic(entry.cache, entry.path, signal, entry.reuse))) {
+          failed = true;
+          return;
+        }
+        completed++;
+        progress();
+      }
+    };
+    await Promise.all(Array.from({ length: PRECACHE_CONCURRENCY }, downloader));
+    assertActive(signal);
+    if (failed) throw Error("An offline file could not be cached");
+    const paths = new Set(manifest.assets.map((asset) => asset.path));
+    // Fresh anonymous HTML, matching this build's complete static asset set.
+    // Never replace an active document from a different deployment.
+    const docs = [];
+    for (const path of PUBLIC_DOCUMENTS) {
+      assertActive(signal);
+      const response = await publicFetch(path, signal);
+      if (
+        !canStorePublicResponse(response) ||
+        !(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")
+      )
+        throw Error("Public shell unavailable");
+      const html = await response.clone().text();
+      if (html.length > 2_000_000) throw Error("Shell too large");
+      const refs = [...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)].map((m) => m[1]);
+      if (!refs.length || refs.some((ref) => !validAsset(ref) || !paths.has(ref)))
+        throw Error("Shell and manifest disagree");
+      docs.push({ path, response });
+    }
+    // A completed version can be advertised only after the actual files and
+    // anonymous documents were stored. Retain the previous core until then.
+    for (const { path, response } of docs) {
+      assertActive(signal);
+      if (!(await storePublic(core, path, response))) throw Error("Shell could not be stored");
+      completed++;
+      progress();
+    }
+    assertActive(signal);
+    await cache.put(
+      POINTER,
+      new Response(JSON.stringify(manifest), { headers: { "content-type": "application/json" } }),
+    );
+    coreVersion = manifest.version;
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((key) => key.startsWith(CORE_PREFIX) && key !== staging)
+        .map((key) => caches.delete(key)),
+    );
+    const status = await checkOffline();
+    send(port, { type: status.ready ? "done" : "failed", ...status });
+  } catch {
+    if (staging && staging !== CORE_PREFIX + previous)
+      await caches.delete(staging).catch(() => undefined);
+    send(port, {
+      type: signal.aborted ? "cancelled" : "failed",
+      ...(await checkOffline().catch(() => ({}))),
+    });
+  }
+}
+self.addEventListener("message", (event) => {
+  if (!event.source?.url || new URL(event.source.url).origin !== self.location.origin) return;
+  const command = event.data?.type;
+  const port = event.ports?.[0];
+  if (command === "ELCAMOSO_OFFLINE_CANCEL") {
+    preparation?.abort();
+    return;
+  }
+  if (!port) return;
+  if (command === "ELCAMOSO_OFFLINE_STATUS") {
+    event.waitUntil(
+      checkOffline().then(
+        (status) => send(port, { type: "status", ...status }),
+        () => send(port, { type: "failed" }),
+      ),
+    );
+    return;
+  }
+  if (command !== "ELCAMOSO_OFFLINE_PREPARE") return;
+  if (preparation) {
+    send(port, { type: "busy" });
+    return;
+  }
+  const controller = new AbortController();
+  preparation = controller;
+  const timer = setTimeout(() => controller.abort(), 15 * 60_000);
+  event.waitUntil(
+    prepareOffline(port, controller.signal).finally(() => {
+      clearTimeout(timer);
+      preparation = null;
+    }),
+  );
+});
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;

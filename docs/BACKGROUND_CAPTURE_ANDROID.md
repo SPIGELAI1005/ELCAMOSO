@@ -12,7 +12,7 @@ The notification has a Stop action that finalizes the journey and removes the se
 
 1. Install Android Studio with Android SDK 36 and a compatible JDK (JDK 17 is the baseline for this generated AGP 8 project).
 2. From the repository root, run `npm ci`.
-3. Set the HTTPS app deployment for this build in PowerShell: `$env:CAPACITOR_SERVER_URL = "https://your-elcamoso-deployment.example"`.
+3. Set the HTTPS app deployment for this build in PowerShell: `$env:CAPACITOR_SERVER_URL = "https://www.elcamoso.com"; $env:CAPACITOR_RELEASE = "1"`.
 4. Run `npm run native:sync`.
 5. Run `npm run native:android`, or open the `android/` directory in Android Studio.
 6. Allow Gradle sync to install Gradle 8.14.3, Android Gradle Plugin 8.13.0 dependencies, and SDK 36.
@@ -53,3 +53,5 @@ Use Android Studio Profiler and `adb shell dumpsys activity services com.elcamos
 - Data Safety and location disclosures require product/legal review against the complete production app. Native capture itself processes location on-device and does not persist or transmit coordinates.
 
 References: [Android foreground-service changes](https://developer.android.com/develop/background-work/services/fgs/changes), [location foreground-service requirements](https://developer.android.com/develop/background-work/services/fgs/service-types#location), and [location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions).
+
+For a preview-only build use an explicitly approved exact HTTPS origin for both CAPACITOR_SERVER_URL and CAPACITOR_TRUSTED_DEV_ORIGIN with release mode unset. See [P2 acceptance](P2_NATIVE_ACCEPTANCE.md).

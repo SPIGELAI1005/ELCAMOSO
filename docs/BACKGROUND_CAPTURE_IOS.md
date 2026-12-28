@@ -17,7 +17,7 @@ The app requests Always authorization for locked-screen capture. `Info.plist` co
 Perform these steps on a Mac with Node 22+ and a current Xcode installation:
 
 1. From the repository root, run `npm ci`.
-2. Set the HTTPS app deployment used by this build: `export CAPACITOR_SERVER_URL=https://your-elcamoso-deployment.example`.
+2. Set the HTTPS app deployment used by this build: `export CAPACITOR_SERVER_URL=https://www.elcamoso.com; export CAPACITOR_RELEASE=1`.
 3. Run `npm run native:sync`.
 4. Run `npm run native:ios`, or open `ios/App/App.xcodeproj` in Xcode.
 5. Select the **App** target → **Signing & Capabilities**. Choose the correct Team and confirm bundle identifier `com.elcamoso.app` (or the approved production ID).
@@ -54,3 +54,5 @@ After each stop, use Xcode’s Debug Memory Graph and Instruments Energy Log/Lea
 State plainly that the user starts a drive, motion is derived locally, routes are not saved, and background location is needed only to continue that active capture while locked. Include a short review video showing the consent screen, system permission, background indicator, active status on return, and Stop action. Store privacy answers must be reviewed against the complete production app.
 
 Reference: [Apple — Handling location updates in the background](https://developer.apple.com/documentation/corelocation/handling-location-updates-in-the-background).
+
+For a preview-only build use an explicitly approved exact HTTPS origin for both CAPACITOR_SERVER_URL and CAPACITOR_TRUSTED_DEV_ORIGIN with release mode unset. See [P2 acceptance](P2_NATIVE_ACCEPTANCE.md).

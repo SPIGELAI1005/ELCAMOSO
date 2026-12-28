@@ -374,18 +374,17 @@ export function DriveCockpit({
       modeId: activeMoodId,
       speedUnit,
     });
-  useEffect(() => {
-    const started = Date.now();
-    const id = profile.id;
-    return () => track("sound_listen", { profileId: id, ms: Date.now() - started });
-  }, [profile.id]);
   const firstMood = useRef(true);
   useEffect(() => {
     if (firstMood.current) {
       firstMood.current = false;
       return;
     }
-    track("shift_mode", { mode: String(activeMoodId), profileId: profile.id });
+    track("shift_mode", {
+      mode: String(activeMoodId),
+      profileId: profile.id,
+      test: isAdmin || settings.demoMotion,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeMoodId]);
   useEffect(() => {
@@ -778,7 +777,15 @@ export function DriveCockpit({
               }}
             />
           ) : (
-            <button type="button" data-inline-drive-stop className={cn(COCKPIT_FOOTER_BTN, "drive-display-fallback-stop drive-display-stop mt-2 hidden min-w-32 px-4 text-foreground")} onClick={onStop}>
+            <button
+              type="button"
+              data-inline-drive-stop
+              className={cn(
+                COCKPIT_FOOTER_BTN,
+                "drive-display-fallback-stop drive-display-stop mt-2 hidden min-w-32 px-4 text-foreground",
+              )}
+              onClick={onStop}
+            >
               Stop Drive
             </button>
           )}

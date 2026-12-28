@@ -28,7 +28,9 @@ function Cookies() {
 
       <LegalSection title="2. Essential storage (always needed)">
         <ul className="list-disc space-y-2 pl-5">
-          <li>App settings, selected Sound Profile, volume and tuning (localStorage / IndexedDB)</li>
+          <li>
+            App settings, selected Sound Profile, volume and tuning (localStorage / IndexedDB)
+          </li>
           <li>Garage / custom sounds and playlists kept on this device</li>
           <li>Onboarding and cookie-consent preference flags (localStorage)</li>
           <li>
@@ -37,8 +39,8 @@ function Cookies() {
             readable by page scripts.
           </li>
           <li>
-            Google sign-in: a short-lived HttpOnly cookie <code>elcamoso_google_oauth</code>{" "}
-            (about 10 minutes) used only during the Google redirect.
+            Google sign-in: a short-lived HttpOnly cookie <code>elcamoso_google_oauth</code> (about
+            10 minutes) used only during the Google redirect.
           </li>
           <li>Optional service worker / PWA cache for offline shell assets</li>
         </ul>
@@ -57,13 +59,13 @@ function Cookies() {
         <p>
           <strong className="font-normal text-foreground">Vercel Analytics</strong> - only if you
           choose Accept on the cookie bar. This is a privacy-oriented traffic measurement service
-          from Vercel, our hosting provider. It is not loaded if you choose Essential only or if
-          you have not yet made a choice. You can reset that choice below.
+          from Vercel, our hosting provider. It is not loaded if you choose Essential only or if you
+          have not yet made a choice. You can reset that choice below.
         </p>
         <p>
-          <strong className="font-normal text-foreground">ELCAMOSO Cloud</strong> - only if you
-          enable Cloud sync. Uses network requests authenticated by your local account identifier;
-          not an advertising cookie.
+          <strong className="font-normal text-foreground">ELCAMOSO Cloud Garage backup</strong> -
+          currently unavailable. Local Garage export does not require a cloud request or additional
+          cookies.
         </p>
       </LegalSection>
 

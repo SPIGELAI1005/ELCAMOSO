@@ -211,6 +211,61 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-28 — P2 native readiness candidate
+
+- Use the existing iOS custom bridge in the scene delegate, require exact trusted HTTPS server origin for native builds, request native OS backup exclusions and document concrete 30-minute car/phone acceptance tests. Capacitor copy and TypeScript tests passed; native OS compilation and actual hardware remain unverified. See `docs/P2_NATIVE_ACCEPTANCE.md`.
+
+### 2026-12-28 — P2 phone relay resilience
+
+- Retry failed realtime config, wait for both lobby subscriptions, use a distinct stronger 12-hex realtime manual fallback, bounded grant and retry cleanup, honest offline messaging. Dedicated legacy transport and sound unchanged. See `docs/P2_RELAY_RESILIENCE.md`.
+
+### 2026-12-28 — P2 Garage backup privacy
+
+- Retire misleading temporary Cloud Garage sync and unsafe whole-settings transfer; explicit local portable backup, legacy import cannot replace identity, consent, vehicle link or device loudness. No production migration or audio changes. See `docs/P2_GARAGE_BACKUP_PRIVACY.md`.
+
+### 2026-12-28 — P2 range validation and receipt-window scalability candidate
+
+- Reproduced Quick Start slow local sample with 200/no-range and measured ~0.94s after click with correct 206 byte ranges; same existing M4A, no audio change and no production network claim.
+- Exact receipt-date raw listings avoid exhausting the capped report on unrelated same-month files. Bounded waves and explicit listing coverage make partial charts honest and preserve nearby dates; legacy raw/daily data stays read-only.
+- Documented future transactional v3 ledger/metrics design requiring separately approved migration/backfill. See `docs/P2_RANGE_AND_REPORT_SCALING.md`.
+
+
+### 2026-12-28 — P2 offline preparation candidate
+
+- Replace blocking full recorded-bank installation with immediate worker activation and explicit parked download in Settings → Driving. Preserve unchanged allowlisted v91 audio; purge older app caches without touching unrelated data.
+- Build a bounded hashed-client manifest and publish a complete versioned anonymous core only after all assets and documents are verified. No personalized SSR, signed/token/API/range/private or HTML-fallback asset caching.
+- Actual built mobile-size browser verified no eager bank downloads, cancel/retry, complete 103 recorded files, offline direct Drive/Discover hydration and real parked audition engine state. See `docs/P2_OFFLINE_PREPARATION.md`; no hardware/production claims or sound changes.
+
+
+### 2026-12-27 — P2 performance and packaged-server candidate
+
+- Local production-bundle Chromium cold/warm baseline identified duplicate hero downloads: reduced-motion landing transferred three images (422 KB) versus one (126 KB) after the change; same original artwork/format fallback and animation.
+- Fixed eager OG font-shaping initialization in the packaged server. Lazy renderer, traced WASM modules, same bundled fonts for checkout-free deployments. New strict isolated-package smoke verifies guest public pages and real 1200×630 OG PNG.
+- Documented first-sound timing and substantial full audio-bank installation cost; offline readiness and deeper bundle investigation remain next P2 work. See `docs/P2_PERFORMANCE_BASELINE.md`.
+
+
+### 2026-12-27 — P2 playback intelligence candidate
+
+- Retire redundant browser upload to the unread process-local telemetry log; old clients' compatibility sink discards incoming payloads. Runtime crash diagnostics, explicit feedback, share codes and server billing events retain existing behavior.
+- Observe advancing browser audio context time for opted-in live Drive and parked audition, excluding known admin/simulated/silent/replay/A/B sessions. Add separate starts, duration checkpoints and completed short segments to Admin without mixing historical cockpit counts.
+- No audio graph parameter or protected sound changes; only a read-only clock accessor. See `docs/P2_PLAYBACK_METRICS.md` for measurement limitations.
+
+
+### 2026-12-27 — P2 Usage Insights delivery candidate
+
+- Replace clear-before-send localStorage queue with bounded transactional IndexedDB outbox and immutable acknowledged retries.
+- Validate event-specific labels and aggregate bounds; remove raw error text/private URL paths from this pipeline. Known admin/demo cockpit/drive-end events marked test.
+- Require private Blob create-only storage, durable shared write budget and exact identity/content on retry. Historical data remains read-only. See `docs/P2_ANALYTICS_DELIVERY.md`; no new migration, audio or cockpit layout changes. Production storage/configuration and separate cloud telemetry remain verification work.
+
+
+### 2026-12-27 — P1 bounded parked catalog previews (candidate)
+
+- Locked profile listening uses an ephemeral session lease (maximum 20 seconds), not the persisted Drive pick. Stop, navigation, hidden tab and any new session revoke the lease, including pending audio startup. Header preview and Find suggestions respect the same limits; advanced A/B and quick jump use Drive-entitled sounds only. No sound DSP or assets changed.
+
+### 2026-12-27 — P1 device-local cabin setups (candidate)
+
+- Three initially empty saved cabin setups in Sound settings; explicit save/replace/apply/remove, bounded master volume and EQ only, no profile/boost/cloud/location storage. Parked idle-state and native capture guard checked at click, full device reset clears slots. EN/DE/RO controls; no sound assets or cockpit changes.
+
 ### 2026-12-27 — Approved P0/P1 production release guard
 
 - Combined release retains the tested feature changes and makes production build migration verification read-only. Pending or mismatched journal entries block deployment; no implicit production DDL, even with an inherited build opt-in. No new migrations.
@@ -1016,11 +1071,13 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 2. Update **Memory bank** if identity, routes, stack rules, or “do not drift” conventions change.
 3. Keep `elcamoso-comprehensive-spec.md` as the full product source of truth; this file is the short working memory + history.
 
-### 2026-12-28 — Restore the header Sounds shortcut
+### 2026-12-28 — P3 Journey Memories
 
-- Owner feedback: the searchable Sounds dropdown was one of the most-used features. Restore direct header access throughout the app, not only Drive, without removing Discover.
-- Keep existing categories, multilingual search aliases, entitlement badges and selection; preserve protected engines and cockpit. Results mount only when opened; outside click, Escape and navigation close the dropdown; hide the selector during driving safety mode.
+- One local card per journey ID, chronological local date/time, separate Drive Song details, recovered/incomplete state, search and favorites.
+- Names and favorites are private device-local metadata. Do not copy them into share payloads or alter existing trace/summary retention. Prune only after successful reads of both stores. Explicit deletion and settings reset clear labels.
+- Parked collection interaction, EN/DE/RO copy. No new audio, motion rewards, cloud data or database migration.
 
-### 2026-12-28 — Center the restored Sounds shortcut
+### 2026-12-28 — Integrate restored and centered Sounds header into the P2/P3 stack
 
-- Restore exact horizontal header centering on desktop, tablet and narrow phones. Desktop logo, Drive and Discover to the left; Garage, Settings, More and account to the right. Keep all navigation destinations, existing search behavior and motion safety unchanged.
+- Carry forward the owner-requested global selector from production #76 and exact centering from #77. All usual navigation destinations remain. Keep session/access gates, accurate bounded premium previews, privacy and the P2/P3 release checks. Add the header and Journey Memories browser checks to the CI smoke suite.
+- P3 personalization review: Studio already saves named Symphony/Fusion recipes, Garage stores them, and Cabin Setups holds device-local gain/EQ. Avoid a second competing "Sound DNA" preset format. Instead surface the existing Studio and cabin setup destinations directly from Garage Experiences and name the Journey Memories destination. No automatic application, new privileged playback or shared private labels.

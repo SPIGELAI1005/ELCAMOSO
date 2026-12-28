@@ -1,8 +1,14 @@
+import { SOUND_PROFILES } from "@/lib/sound/profiles";
+import { resolveDriveShiftPersona } from "@/lib/drive/drive-shift-persona";
+
 /** Anonymous analytics events (shared). No personal data, no locations. */
 export const ANALYTICS_EVENT_TYPES = [
   "session_start",
   "drive_end",
   "sound_listen",
+  "playback_start",
+  "playback_time",
+  "playback_end",
   "shift_mode",
   "smiles_shown",
   "smiles_shared",
@@ -40,7 +46,93 @@ const PROP_KEYS = new Set([
   "kind",
   "score",
   "test",
+  "complete",
 ]);
+
+const profileMap = new Map(SOUND_PROFILES.map((p) => [p.id, p]));
+const publicPaths = new Set([
+  "/",
+  "/drive",
+  "/sounds",
+  "/garage",
+  "/settings",
+  "/explore",
+  "/studio",
+  "/pricing",
+]);
+const shareKinds = new Set([
+  "sound",
+  "drive-song",
+  "drive-sound",
+  "web-share",
+  "copy",
+  "download",
+  "whatsapp",
+  "facebook",
+  "telegram",
+  "email",
+]);
+/** The current ingestion protocol accepts only event-specific known labels and
+ * bounded aggregate numbers. Historical readers retain their original format. */
+export function cleanEvent(raw: unknown, now = Date.now()): AnalyticsEvent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as AnalyticsEvent;
+  if (
+    !ANALYTICS_EVENT_TYPES.includes(e.t) ||
+    !Number.isFinite(e.at) ||
+    e.at < now - 7 * 86400_000 ||
+    e.at > now + 60_000
+  )
+    return null;
+  const source = e.p ?? {};
+  const p: NonNullable<AnalyticsEvent["p"]> = {};
+  const profile =
+    typeof source["profileId"] === "string" ? profileMap.get(source["profileId"]) : undefined;
+  if (
+    profile &&
+    ["drive_end", "sound_listen", "shift_mode", "smiles_shown", "share_visit"].includes(e.t)
+  )
+    p["profileId"] = profile.id;
+  if (source["test"] === true || profile?.id === "caravan-carriage") p["test"] = true;
+  const bounded = (key: string, maximum: number) => {
+    const v = source[key];
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= maximum)
+      p[key] = Math.round(v * 10) / 10;
+  };
+  if (e.t === "drive_end") {
+    bounded("km", 2500);
+    bounded("durationMs", 86400_000);
+  }
+  if (e.t === "sound_listen") bounded("ms", 86400_000);
+  if (e.t === "playback_start" || e.t === "playback_time" || e.t === "playback_end") {
+    if (!profile || (source["kind"] !== "drive" && source["kind"] !== "audition")) return null;
+    p["profileId"] = profile.id;
+    p["kind"] = source["kind"];
+    if (e.t !== "playback_start") {
+      bounded("ms", 86400_000);
+      if (typeof p["ms"] !== "number" || p["ms"] <= 0) return null;
+    }
+    if (e.t === "playback_end") p["complete"] = source["complete"] === true;
+  }
+
+  if (
+    e.t === "shift_mode" &&
+    profile &&
+    resolveDriveShiftPersona(profile).modes.some((mode) => mode.id === source["mode"])
+  )
+    p["mode"] = source["mode"]!;
+  if (e.t === "session_start" && typeof source["path"] === "string")
+    p["path"] = publicPaths.has(source["path"]) ? source["path"] : "other";
+  if (
+    (e.t === "share_visit" || e.t === "smiles_shared") &&
+    typeof source["kind"] === "string" &&
+    shareKinds.has(source["kind"])
+  )
+    p["kind"] = source["kind"];
+  if (e.t === "client_error") p["msg"] = "JavaScript";
+  if (e.t === "sound_load_fail") p["kind"] = source["kind"] === "asset" ? "asset" : "audio_error";
+  return { t: e.t, at: e.at, p };
+}
 
 export function sanitizeBatch(
   raw: unknown,
@@ -58,6 +150,11 @@ export function sanitizeBatch(
   const events: AnalyticsEvent[] = [];
   for (const e of list) {
     if (!e || typeof e !== "object") continue;
+    if (!options?.historical) {
+      const event = cleanEvent(e, now);
+      if (event) events.push(event);
+      continue;
+    }
     const ev = e as Record<string, unknown>;
     if (!ANALYTICS_EVENT_TYPES.includes(ev["t"] as AnalyticsEventType)) continue;
     if (options?.historical && typeof ev["at"] !== "number") continue;
@@ -88,6 +185,12 @@ export interface DayAggregate {
   plays: Record<string, number>;
   listenMs: Record<string, number>;
   quickSkips: Record<string, number>;
+  drivePlaybackStarts: Record<string, number>;
+  auditionPlaybackStarts: Record<string, number>;
+  drivePlaybackMs: Record<string, number>;
+  auditionPlaybackMs: Record<string, number>;
+  driveShortSegments: Record<string, number>;
+  auditionShortSegments: Record<string, number>;
   shiftModes: Record<string, number>;
   smilesShown: number;
   smilesShared: number;
@@ -109,6 +212,12 @@ export function emptyDay(day: string): DayAggregate {
     plays: {},
     listenMs: {},
     quickSkips: {},
+    drivePlaybackStarts: {},
+    auditionPlaybackStarts: {},
+    drivePlaybackMs: {},
+    auditionPlaybackMs: {},
+    driveShortSegments: {},
+    auditionShortSegments: {},
     shiftModes: {},
     smilesShown: 0,
     smilesShared: 0,
@@ -151,6 +260,23 @@ export function addBatch(days: Map<string, DayAggregate>, b: AnalyticsBatch) {
         inc(a.plays, prof);
         inc(a.listenMs, prof, ms);
         if (ms < 10_000) inc(a.quickSkips, prof);
+        break;
+      }
+      case "playback_start":
+      case "playback_time":
+      case "playback_end": {
+        const kind = p["kind"];
+        if (kind !== "drive" && kind !== "audition") break;
+        if (e.t === "playback_start")
+          inc(kind === "drive" ? a.drivePlaybackStarts : a.auditionPlaybackStarts, prof);
+        if (e.t === "playback_time")
+          inc(
+            kind === "drive" ? a.drivePlaybackMs : a.auditionPlaybackMs,
+            prof,
+            Number(p["ms"] ?? 0),
+          );
+        if (e.t === "playback_end" && p["complete"] === true && Number(p["ms"]) < 10_000)
+          inc(kind === "drive" ? a.driveShortSegments : a.auditionShortSegments, prof);
         break;
       }
       case "shift_mode":
@@ -197,7 +323,19 @@ export function mergeDays(list: DayAggregate[]) {
       "test",
     ] as const)
       t[k] += a[k];
-    for (const k of ["plays", "listenMs", "quickSkips", "shiftModes", "topErrors"] as const)
+    for (const k of [
+      "plays",
+      "listenMs",
+      "quickSkips",
+      "shiftModes",
+      "topErrors",
+      "drivePlaybackStarts",
+      "auditionPlaybackStarts",
+      "drivePlaybackMs",
+      "auditionPlaybackMs",
+      "driveShortSegments",
+      "auditionShortSegments",
+    ] as const)
       for (const [x, v] of Object.entries(a[k])) inc(t[k], x, v);
   }
   return t;

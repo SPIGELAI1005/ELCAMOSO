@@ -578,8 +578,8 @@ Root layout (`__root.tsx`) renders `<Outlet />` and global providers/Toaster. No
 - **Chrome:** Mobile bottom nav Drive / Explore / Studio / Garage; Demo under Explore in the header menu, Studio/Garage also under Sounds. Hide BrandNav, bottom nav, and MiniPlayer during Drive safety mode. Active Drive uses `DriveCockpit` with branded Sound/Shift menus (no native OS select chrome). On `/sounds`, selecting a profile must update sticky Listen and live `listenProfile` when audio is already playing.
 - Motion: multi-source fusion in `src/lib/motion/sensor-fusion.ts` (GPS, DeviceMotion, phone relay, vehicle telemetry). Delta GPS speed when `GeolocationCoordinates.speed` is null (`src/lib/drive/gps-speed.ts`). Drive context classifier is on-device (`src/lib/drive/context.ts`). `PowertrainSimulator` runs for every virtual-transmission profile on live drives (`virtual_transmission` is FREE); Dynamic Drive (`settings.dynamicDrive` + `dynamic_drive` entitlement, or Demo) unlocks rev-match and the advanced transient tier (`shouldUseDynamicPowertrain`, `dynamicDriveExtrasActive`). Demo motion: `src/lib/drive/demo-physics.ts`. Architecture guide: `docs/DYNAMIC_DRIVE_ARCHITECTURE.md`. Drive traces live in IndexedDB, not the service worker cache.
 - **i18n:** EN / DE / RO dictionaries in `src/lib/i18n`, plus metric/imperial units.
-- **Auth / Cloud:** Opt-in **ELCAMOSO Cloud** via thin `createServerFn` wrappers in `src/lib/cloud/server-fns.ts`. Keys stay on the server. User-facing name is ELCAMOSO Cloud, never Supabase.
-- **Telemetry:** Opt-in usage insights and on-device crash log. Ingest via `ingestTelemetryFn`. Share codes via `createShareFn` / `loadShareFn` (payload URLs are the durable share path).
+- **Auth / Cloud:** ELCAMOSO Cloud Garage backup is unavailable until durable account-bound persistence is implemented. Legacy sync/load handlers are safe no-ops; local portable backup excludes identity, credentials, consent, vehicle data, drive history and device loudness. See `docs/P2_GARAGE_BACKUP_PRIVACY.md`. User-facing name is ELCAMOSO Cloud, never Supabase.
+- **Telemetry:** Opt-in Usage Insights via the acknowledged analytics API; crash logs and custom events stay on-device except explicit user-authorized feedback. The legacy browser telemetry sink is retired. Share codes via `createShareFn` / `loadShareFn` (payload URLs are the durable share path).
 - **Tests:** Vitest (`npm test`). Audio regression lives under `src/lib/sound/regression/`.
 - **PWA:** `public/manifest.webmanifest` plus `public/sw.js` (shell precache). Drive traces are not cached by the worker.
 
@@ -687,7 +687,7 @@ Further polish (Phase 2+):
 - Push-to-talk voice, structured coach apply, day/night palettes, curated packs, opt-in familiar-route dim.
 - Richer conflict resolution than last-write-wins for cloud fields.
 - Stronger iOS background audio if Apple exposes it to PWAs.
-- Optional inclusion of drive history in cloud, still never sent raw to the model unless the user enables it.
+- Drive history stays local. Any future cloud history feature requires separate explicit consent and a reviewed minimum-data contract; it is not part of Garage backup.
 
 Parked (not PWA-native yet): Group Drive / WebRTC, wearables, live sound map, OBD-II, lock-screen widgets, marketplace, hardware puck.
 
@@ -721,6 +721,41 @@ P1 parked navigation/discovery contract (2026-12-27 candidate): primary destinat
 
 P0 Admin reporting integrity follow-up (2026-12-27 candidate): telemetry reads cannot write/delete or compact; account admin GET must not execute migrations. Usage Insights reports use UTC calendar windows, bounded month-scoped scans, merge raw by event date, and identify partial/unavailable read states and unreconciled legacy daily summaries. Device IDs remain server-side; source timestamp, scope, opt-in and delayed reporting limitations remain visible. Explicit account and Stripe metric semantics distinguish login tickets from online usage, paid checkout from lifetime entitlement and net captured EUR charges from revenue accounting. Preserve intentional admin access auditing, authorization and no-store. Historical reconciliation, durable ingestion/aggregation, and expanded product reporting are separate steps; no production mutation or sound-profile changes.
 
-P1 navigation clarification (owner feedback, 2026-12-28): the searchable **Sounds** header dropdown is an essential quick-selection shortcut, not replaced by Discover. Keep it directly accessible on every standard app header (desktop and mobile) when driving safety mode is inactive, alongside the full Discover catalog. Preserve the existing categorized names, search, entitlement checks and Drive selection behavior; complex browsing remains hidden in driving safety mode. Render the dropdown results on demand to keep first load light. The standard Drive cockpit and zoom layout are unchanged.
+P1 cabin setups: Settings → Sound offers three user-saved device-local slots (Daily Drive, Weekend Fun, Night Cruise), initially empty. Each stores only explicitly saved master volume and cabin EQ (finite volume 0–1, EQ −12…12 dB). No cloud, location, timestamps, profile or output boost is stored. Apply is explicit, never automatic, and only while parked/idle with no native capture; the authoritative session snapshot is checked again on every click. Replace and remove are explicit, full device reset clears all slots; EN/DE/RO controls. Existing cockpit and engine tuning remain unchanged.
 
-Owner follow-up: position the Sounds quick selector at the horizontal center of the standard header on desktop, tablet and phone, independently of the surrounding link widths. Center its own dropdown under the trigger; balance the desktop links around it without reducing click targets or changing the parked Drive cockpit.
+P1 parked catalog preview contract: a locked sound may be auditioned only as an ephemeral, requested preview for at most 20 seconds. The authorized persisted Drive profile remains unchanged. Stop, navigation, hidden page or another session invalidate the preview, including its pending audio startup. Catalog, header and Find preview entry points enforce visibility and duration; advanced comparison does not grant paid Drive access. Existing protected sound signatures are unchanged.
+
+
+### P2 Usage Insights delivery
+
+Usage Insights remains explicitly opt-in. Its admin-reporting pipeline uses a bounded device-local transactional outbox with immutable batch IDs, matching server acknowledgments and private create-only storage; seven-day expiry and capacity limits prevent unbounded buffering. No arbitrary error text, raw location or private URL paths enter this pipeline. Clear pending local data when opt-out is observed. Use durable bounded quotas, no dashboard GET compaction, and label all reports according to actual opt-in coverage and scan completeness. See `docs/P2_ANALYTICS_DELIVERY.md` for rollout limitations and remaining telemetry work.
+
+
+### P2 playback quality metrics
+
+Report observed browser audio-engine playback separately for live Drive and parked audition. Require a running non-muted audio context and observed advancing audio clock while the foreground tab has explicit Usage Insights consent; do not infer playback from a mounted cockpit. Periodic bounded duration checkpoints and separate start/end events exclude known admin, simulated Drive, silent capture, replay, and A/B paths. User-created names, waveforms, motion and precise location are never included. Counts are conservative observed rendering segments, not verified physical cabin sound, listener presence or skips. Legacy cockpit measurements remain labeled separately. See `docs/P2_PLAYBACK_METRICS.md`.
+
+
+### P2 performance baseline and packaged-server safety
+
+The initial landing picture uses one browser-selected format, with AVIF preload only and normal WebP/PNG fallback. Reduced motion never fetches a future hero slide; animated next-slide loading uses the same picture negotiation at low priority after intro reveal. Lazy server-side OG rendering must not initialize WASM dependencies on public navigation. Preserve the existing card layout and font bytes; release checks verify guest SSR and dynamic PNG using an isolated built function. See `docs/P2_PERFORMANCE_BASELINE.md` for measured cold/warm limitations and remaining offline/first-sound work.
+
+
+### P2 offline preparation
+
+Do not make fresh service-worker activation wait for the full recorded library. Offer an explicit parked offline-package preparation in Settings → Driving, with progress, cancel and retry, locale-aware instructions and active driving/capture lock. The package verifies bounded same-origin hashed client assets and credential-free public canonical shells plus the existing recorded bank list. Never cache real personalized SSR, private/signed/query/range/API responses, or fallback HTML masquerading as static assets. Retain the previous complete shell until a new package succeeds, preserve only known unchanged v91 bank assets on upgrade, and keep normal navigation network-first. Communicate that premium streaming and other features may still require connectivity. See `docs/P2_OFFLINE_PREPARATION.md`.
+
+
+### P2 range validation and report completeness
+
+Measure first-sound with correct HTTP byte ranges and the unchanged selected sample before altering audio for speed. Usage reports list exact relevant receipt-day partitions under explicit record/page/concurrency caps; display receipt listing coverage without claiming completeness of opt-in population or event-day data. Future durable ledger/aggregate rollout requires a distinct protocol, idempotent transactions and separately approved migration/reconciliation; preserve original historical data and avoid summing distinct users across stores. See `docs/P2_RANGE_AND_REPORT_SCALING.md`.
+
+P2 phone relay resilience: realtime configuration retries after failure, QR/code shown only after both lobby subscriptions ready. Realtime manual fallback is fresh 12 hex characters (not the dedicated legacy WebSocket PIN); QR preferred, short claim expiry remains fixed, bounded retries and offline recovery are explicit. Do not equate transport timeout with expiry; no actual hardware success claim. See `docs/P2_RELAY_RESILIENCE.md`.
+
+P2 native readiness: native shell must use the registered capture bridge and exact approved HTTPS origin; release mode canonical origin only. OS backup-exclusion configuration is not proof of actual restore behavior. Physical device acceptance, signed build and reviewed store disclosures remain separate gates; see `docs/P2_NATIVE_ACCEPTANCE.md`.
+
+### P3 — Journey Memories (local)
+
+The parked Journey library merges trace and summary records by journey ID, using the original trace start time when available. Captures, Drive Songs and recovered/incomplete recordings are clearly distinguished without duplicates. Optional private memory names and favorites are bounded device-local metadata, never included in the Drive Song title, sharing, cloud backup, AI payloads or scoring. Existing retention limits still apply; successful collection reads prune orphaned labels, deletion and settings reset clear labels. Replay/remix/song creation remains explicit and unchanged.
+
+Owner feedback, 2026-12-28: the searchable Sounds header dropdown is an essential quick selection shortcut, available on all standard app headers while driving safety mode is inactive, alongside Discover. Preserve categories, search, entitlement and bounded locked preview behavior; render results on demand. The trigger and its dropdown are exactly horizontally centered at desktop, tablet and phone widths, with balanced navigation zones. No changes to the parked Drive cockpit, display presets or audio.
