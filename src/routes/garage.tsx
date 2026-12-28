@@ -36,6 +36,19 @@ export const Route = createFileRoute("/garage")({
 function Garage() {
   const navigate = useNavigate();
   const { settings, update } = useSettings();
+  const personalization = {
+    en: { studio: "Create in Studio", cabin: "My cabin setups", memories: "Open Journey Memories" },
+    de: {
+      studio: "Im Studio erstellen",
+      cabin: "Meine Klangeinstellungen",
+      memories: "Fahrerinnerungen öffnen",
+    },
+    ro: {
+      studio: "Creează în Studio",
+      cabin: "Setările mele din cabină",
+      memories: "Deschide amintirile din călătorii",
+    },
+  }[settings.language];
   const { isAdmin } = useAccount();
   const access = useFeatureAccess();
   const recent = useRecentSounds();
@@ -261,10 +274,27 @@ function Garage() {
                 </Link>
                 .
               </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  to="/studio"
+                  className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs hover:bg-secondary"
+                >
+                  {personalization.studio}
+                </Link>
+                <Link
+                  to="/settings"
+                  search={{ workspace: "sound" }}
+                  hash="cabin-setups-title"
+                  className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs hover:bg-secondary"
+                >
+                  {personalization.cabin}
+                </Link>
+              </div>
             </div>
 
             {settings.experienceFavourites.length === 0 &&
-            settings.savedFusionPresets.length === 0 ? (
+            settings.savedFusionPresets.length === 0 &&
+            (settings.experiencePresets?.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Nothing saved yet. Star a World on{" "}
                 <Link to="/worlds" className="text-foreground underline underline-offset-4">
@@ -467,7 +497,7 @@ function Garage() {
               to="/journeys"
               className="inline-block text-[10px] tracking-[0.24em] uppercase hover:text-foreground"
             >
-              Open journeys
+              {personalization.memories}
             </Link>
             <Link
               to="/replay"

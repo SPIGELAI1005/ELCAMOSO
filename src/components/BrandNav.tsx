@@ -209,6 +209,7 @@ export function BrandNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { safetyMode } = useSessionSelector((snap) => ({ safetyMode: snap.safetyMode }));
   const onDrive = pathname === "/drive" || pathname.startsWith("/drive/");
+  const showSoundsShortcut = !safetyMode;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mobileOpenGroups, setMobileOpenGroups] = useState<Record<string, boolean>>({});
 
@@ -230,31 +231,53 @@ export function BrandNav() {
     setMobileOpenGroups((prev) => ({ ...prev, [id]: next }));
   }
 
+  function renderDesktopEntry(entry: NavEntry) {
+    if (entry.kind === "group") {
+      return (
+        <DesktopNavGroup
+          key={entry.id}
+          group={entry}
+          pathname={pathname}
+          language={settings.language}
+        />
+      );
+    }
+    const active = isNavLinkActive(pathname, entry.to);
+    return (
+      <Link
+        key={entry.to}
+        to={entry.to}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "inline-flex min-h-12 items-center px-1.5",
+          navLinkClassName(active, entry.accent),
+        )}
+      >
+        {t(settings.language, entry.key)}
+      </Link>
+    );
+  }
+
   return (
     <header className="fixed inset-x-0 top-0 z-50 overflow-visible border-b border-border/60 bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
       <div className="relative flex h-[3.85rem] items-center justify-between gap-3 overflow-visible px-4 sm:h-[4.4rem] sm:px-6 lg:gap-4 lg:px-8">
-        <div className="z-10 flex min-w-0 shrink-0 items-center">
+        <div className="z-10 flex min-w-0 shrink-0 items-center lg:hidden">
           <Link
             to="/"
             aria-label="ELCAMOSO home"
-            className="hidden min-w-0 shrink-0 md:inline-flex lg:hidden"
+            className={cn(
+              "min-w-0 shrink-0 lg:hidden",
+              !onDrive && showSoundsShortcut ? "inline-flex" : "hidden md:inline-flex",
+            )}
           >
             <ElcamosoMark className="h-9 w-auto" />
-          </Link>
-
-          <Link
-            to="/"
-            aria-label="ELCAMOSO home"
-            className="hidden min-w-0 shrink-0 lg:inline-flex"
-          >
-            <ElcamosoLogo variant="full" className="scale-110" />
           </Link>
         </div>
 
         {/* Centered Sounds shortcut (mobile + desktop). */}
         <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 flex -translate-x-1/2 items-center lg:hidden">
           <div className="pointer-events-auto">
-            {onDrive ? (
+            {showSoundsShortcut ? (
               <HeaderSoundsMenu language={settings.language} variant="nav" />
             ) : (
               <Link to="/" aria-label="ELCAMOSO home" className="inline-flex md:hidden">
@@ -265,37 +288,28 @@ export function BrandNav() {
         </div>
 
         <nav
-          className="z-10 hidden min-w-0 items-center gap-3 overflow-visible text-xs tracking-[0.14em] uppercase lg:flex xl:gap-4 xl:text-[13px]"
+          className="z-10 hidden w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 overflow-visible text-xs tracking-[0.14em] uppercase lg:grid xl:gap-4 xl:text-[13px]"
           aria-label="Primary"
         >
-          {onDrive ? <HeaderSoundsMenu language={settings.language} variant="nav" /> : null}
-          {DESKTOP_ENTRIES.map((entry) => {
-            if (entry.kind === "group") {
-              return (
-                <DesktopNavGroup
-                  key={entry.id}
-                  group={entry}
-                  pathname={pathname}
-                  language={settings.language}
-                />
-              );
-            }
-            const active = isNavLinkActive(pathname, entry.to);
-            return (
-              <Link
-                key={entry.to}
-                to={entry.to}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-12 items-center px-1.5",
-                  navLinkClassName(active, entry.accent),
-                )}
-              >
-                {t(settings.language, entry.key)}
-              </Link>
-            );
-          })}
-          <AccountMenu className="ml-1" />
+          <div className="flex min-w-0 items-center gap-3 xl:gap-4">
+            <Link
+              to="/"
+              aria-label="ELCAMOSO home"
+              className="inline-flex min-h-12 shrink-0 items-center"
+            >
+              <ElcamosoLogo variant="full" className="scale-110" />
+            </Link>
+            {DESKTOP_ENTRIES.slice(0, 2).map(renderDesktopEntry)}
+          </div>
+          <div className="justify-self-center" data-testid="desktop-sounds-center">
+            {showSoundsShortcut ? (
+              <HeaderSoundsMenu language={settings.language} variant="nav" />
+            ) : null}
+          </div>
+          <div className="flex min-w-0 items-center justify-end gap-3 xl:gap-4">
+            {DESKTOP_ENTRIES.slice(2).map(renderDesktopEntry)}
+            <AccountMenu className="ml-1" />
+          </div>
         </nav>
 
         <div className="z-10 flex items-center gap-1 lg:hidden">

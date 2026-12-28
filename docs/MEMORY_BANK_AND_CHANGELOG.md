@@ -1076,3 +1076,8 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 - One local card per journey ID, chronological local date/time, separate Drive Song details, recovered/incomplete state, search and favorites.
 - Names and favorites are private device-local metadata. Do not copy them into share payloads or alter existing trace/summary retention. Prune only after successful reads of both stores. Explicit deletion and settings reset clear labels.
 - Parked collection interaction, EN/DE/RO copy. No new audio, motion rewards, cloud data or database migration.
+
+### 2026-12-28 — Integrate restored and centered Sounds header into the P2/P3 stack
+
+- Carry forward the owner-requested global selector from production #76 and exact centering from #77. All usual navigation destinations remain. Keep session/access gates, accurate bounded premium previews, privacy and the P2/P3 release checks. Add the header and Journey Memories browser checks to the CI smoke suite.
+- P3 personalization review: Studio already saves named Symphony/Fusion recipes, Garage stores them, and Cabin Setups holds device-local gain/EQ. Avoid a second competing "Sound DNA" preset format. Instead surface the existing Studio and cabin setup destinations directly from Garage Experiences and name the Journey Memories destination. No automatic application, new privileged playback or shared private labels.

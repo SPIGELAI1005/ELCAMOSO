@@ -3,7 +3,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Ghost, TreePine } from "lucide-react";
 import { UiIcon } from "@/components/ui/ui-icon";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState, type SyntheticEvent } from "react";
 
 import { AccountSignInDialog } from "@/components/AccountSignInDialog";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
@@ -120,8 +120,19 @@ export function HeaderSoundsMenu({
   const { settings, update } = useSettings();
   const navigate = useNavigate();
   const { canDriveWithProfile, canPreviewProfile, previewDurationForProfile } = useFeatureAccess();
-  const { status: sessionStatus } = useSessionSelector((snap) => ({ status: snap.status }));
+  const sessionStatus = useSessionSelector((snap) => snap.status);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const popupId = useId();
+  function handleDropdownToggle(event: SyntheticEvent<HTMLDetailsElement>) {
+    const open = event.currentTarget.open;
+    setDropdownOpen(open);
+    if (open) closeOtherNavGroups(event.currentTarget);
+    else {
+      setQuery("");
+      setUpsellFor(null);
+    }
+  }
   const { isAuthenticated, isAdmin } = useAccount();
   const gateActive = isSoundTierGateActive();
   const [upsellFor, setUpsellFor] = useState<string | null>(null);
@@ -150,6 +161,7 @@ export function HeaderSoundsMenu({
 
   /** Locked sound tap: Sign up for music during the special, else its package on pricing. */
   function goToPackage(id: string) {
+    if (getSession().snapshot().safetyMode) return;
     if (signUpPromo(id)) {
       openMusicSignUp(id);
       return;
@@ -164,7 +176,7 @@ export function HeaderSoundsMenu({
   }
 
   function selectProfile(id: string, opts?: { preview?: boolean }) {
-    if (!canSelect(id)) return;
+    if (getSession().snapshot().safetyMode || !canSelect(id)) return;
     if (!opts?.preview && !canDriveWithProfile(id)) {
       setUpsellFor(id);
       return;
@@ -279,177 +291,182 @@ export function HeaderSoundsMenu({
     </div>
   ) : null;
 
-  const profileList = (
-    <div className="max-h-[min(70vh,28rem)] overflow-y-auto overscroll-contain">
-      {!gateActive ? (
-        <p
-          data-testid="sound-free-until"
-          className="px-3 pt-1.5 pb-0.5 text-[10px] text-muted-foreground/80"
-        >
-          All sounds free until {SOUND_TIER_GATE_LABEL}
-        </p>
-      ) : null}
-      <div className="sticky top-0 z-10 bg-background/95 px-2 pt-1 pb-1.5">
-        <input
-          type="search"
-          data-testid="sounds-search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t(language, "sounds.search")}
-          aria-label={t(language, "sounds.search")}
-          autoComplete="off"
-          enterKeyHint="search"
-          className="h-11 w-full rounded-sm border border-border bg-background px-3 text-sm outline-none focus:border-foreground"
-        />
-      </div>
-      {upsellPanel}
-      {!groups.length ? (
-        <p data-testid="sounds-no-match" className="px-3 py-4 text-sm text-muted-foreground">
-          {t(language, "sounds.noMatch")}
-        </p>
-      ) : null}
-      {groups.map(({ category, profiles, halloween, special, christmas }) => (
-        <div
-          key={category}
-          className={cn(
-            "mb-1",
-            (halloween || special || christmas) && "mb-2 rounded-sm border pb-1",
-          )}
-          style={
-            christmas
-              ? { borderColor: `${CHRISTMAS_RED}99`, background: `${CHRISTMAS_RED}1f` }
-              : halloween
-                ? { borderColor: `${HALLOWEEN_ORANGE}66`, background: `${HALLOWEEN_ORANGE}12` }
-                : special
-                  ? {
-                      borderColor: `${DRIVE_SPECIAL_PURPLE}66`,
-                      background: `${DRIVE_SPECIAL_PURPLE}14`,
-                    }
-                  : undefined
-          }
-          data-testid={
-            christmas
-              ? "sounds-christmas-group"
-              : halloween
-                ? "sounds-halloween-group"
-                : special
-                  ? "sounds-special-group"
-                  : undefined
-          }
-        >
+  // The global shortcut should not build the whole catalogue until actually opened.
+  const profileList =
+    sheetOpen || dropdownOpen ? (
+      <div className="min-h-0 max-h-[min(70vh,28rem)] overflow-y-auto overscroll-contain">
+        {!gateActive ? (
           <p
+            data-testid="sound-free-until"
+            className="px-3 pt-1.5 pb-0.5 text-[10px] text-muted-foreground/80"
+          >
+            All sounds free until {SOUND_TIER_GATE_LABEL}
+          </p>
+        ) : null}
+        <div className="sticky top-0 z-10 bg-background/95 px-2 pt-1 pb-1.5">
+          <input
+            type="search"
+            data-testid="sounds-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t(language, "sounds.search")}
+            aria-label={t(language, "sounds.search")}
+            autoComplete="off"
+            enterKeyHint="search"
+            className="h-11 w-full rounded-sm border border-border bg-background px-3 text-sm outline-none focus:border-foreground"
+          />
+        </div>
+        {upsellPanel}
+        {!groups.length ? (
+          <p data-testid="sounds-no-match" className="px-3 py-4 text-sm text-muted-foreground">
+            {t(language, "sounds.noMatch")}
+          </p>
+        ) : null}
+        {groups.map(({ category, profiles, halloween, special, christmas }) => (
+          <div
+            key={category}
             className={cn(
-              "px-3 py-1.5 text-[9px] tracking-[0.22em] uppercase",
-              halloween || special || christmas ? "font-semibold" : "text-muted-foreground/70",
+              "mb-1",
+              (halloween || special || christmas) && "mb-2 rounded-sm border pb-1",
             )}
             style={
               christmas
-                ? { color: CHRISTMAS_RED_TEXT }
+                ? { borderColor: `${CHRISTMAS_RED}99`, background: `${CHRISTMAS_RED}1f` }
                 : halloween
-                  ? { color: HALLOWEEN_ORANGE }
+                  ? { borderColor: `${HALLOWEEN_ORANGE}66`, background: `${HALLOWEEN_ORANGE}12` }
                   : special
-                    ? { color: DRIVE_SPECIAL_PURPLE }
+                    ? {
+                        borderColor: `${DRIVE_SPECIAL_PURPLE}66`,
+                        background: `${DRIVE_SPECIAL_PURPLE}14`,
+                      }
+                    : undefined
+            }
+            data-testid={
+              christmas
+                ? "sounds-christmas-group"
+                : halloween
+                  ? "sounds-halloween-group"
+                  : special
+                    ? "sounds-special-group"
                     : undefined
             }
           >
-            {category}
-          </p>
-          {christmas && !isAuthenticated ? (
             <p
-              data-testid="sounds-christmas-login-hint"
-              className="px-3 pb-1.5 text-[10px] text-white/80"
+              className={cn(
+                "px-3 py-1.5 text-[9px] tracking-[0.22em] uppercase",
+                halloween || special || christmas ? "font-semibold" : "text-muted-foreground/70",
+              )}
+              style={
+                christmas
+                  ? { color: CHRISTMAS_RED_TEXT }
+                  : halloween
+                    ? { color: HALLOWEEN_ORANGE }
+                    : special
+                      ? { color: DRIVE_SPECIAL_PURPLE }
+                      : undefined
+              }
             >
-              {christmasSoundsHint(language, false)}
+              {category}
             </p>
-          ) : null}
-          {special && !isAuthenticated ? (
-            <p
-              data-testid="sounds-special-login-hint"
-              className="px-3 pb-1.5 text-[10px] text-[#e53935]"
-            >
-              {t(language, "sounds.loginToUnlock")}: Drive the Music
-            </p>
-          ) : null}
-          {profiles.map((profile) => {
-            const realId = profileIdForMenuItem(profile.id);
-            const genreItem = driveSpecialGenreItem(profile.id);
-            const locked = !canDriveWithProfile(realId);
-            const selectable = canSelect(realId);
-            const active = genreItem
-              ? realId === activeId &&
-                (genreItem.signature || getGenreChoice() === genreItem.genreId)
-              : profile.id === activeId;
-            return (
-              <button
-                key={profile.id}
-                type="button"
-                role="menuitem"
-                data-testid={`sound-item-${profile.id}`}
-                data-locked={locked ? "true" : undefined}
-                onClick={() => {
-                  if (locked) return goToPackage(realId);
-                  if (genreItem && !genreItem.signature) setGenreChoice(genreItem.genreId);
-                  selectProfile(realId);
-                }}
-                className={cn(
-                  "flex min-h-11 w-full items-center justify-between gap-2 rounded-sm px-3 py-2.5 text-left text-xs tracking-[0.08em] transition-colors",
-                  active
-                    ? "bg-foreground text-background"
-                    : selectable
-                      ? "text-foreground hover:bg-secondary"
-                      : "text-muted-foreground/70 hover:bg-secondary",
-                  locked && selectable && !active ? "text-muted-foreground" : null,
-                )}
+            {christmas && !isAuthenticated ? (
+              <p
+                data-testid="sounds-christmas-login-hint"
+                className="px-3 pb-1.5 text-[10px] text-white/80"
               >
-                <span className="min-w-0 truncate normal-case tracking-normal">{profile.name}</span>
-                {halloween && !locked ? (
-                  <span
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-black uppercase"
-                    style={{ background: HALLOWEEN_ORANGE }}
-                  >
-                    <UiIcon icon={Ghost} className="size-2.5" /> Special
+                {christmasSoundsHint(language, false)}
+              </p>
+            ) : null}
+            {special && !isAuthenticated ? (
+              <p
+                data-testid="sounds-special-login-hint"
+                className="px-3 pb-1.5 text-[10px] text-[#e53935]"
+              >
+                {t(language, "sounds.loginToUnlock")}: Drive the Music
+              </p>
+            ) : null}
+            {profiles.map((profile) => {
+              const realId = profileIdForMenuItem(profile.id);
+              const genreItem = driveSpecialGenreItem(profile.id);
+              const locked = !canDriveWithProfile(realId);
+              const selectable = canSelect(realId);
+              const active = genreItem
+                ? realId === activeId &&
+                  (genreItem.signature || getGenreChoice() === genreItem.genreId)
+                : profile.id === activeId;
+              return (
+                <button
+                  key={profile.id}
+                  type="button"
+                  role="menuitem"
+                  data-testid={`sound-item-${profile.id}`}
+                  data-locked={locked ? "true" : undefined}
+                  onClick={() => {
+                    if (getSession().snapshot().safetyMode) return;
+                    if (locked) return goToPackage(realId);
+                    if (genreItem && !genreItem.signature) setGenreChoice(genreItem.genreId);
+                    selectProfile(realId);
+                  }}
+                  className={cn(
+                    "flex min-h-11 w-full items-center justify-between gap-2 rounded-sm px-3 py-2.5 text-left text-xs tracking-[0.08em] transition-colors",
+                    active
+                      ? "bg-foreground text-background"
+                      : selectable
+                        ? "text-foreground hover:bg-secondary"
+                        : "text-muted-foreground/70 hover:bg-secondary",
+                    locked && selectable && !active ? "text-muted-foreground" : null,
+                  )}
+                >
+                  <span className="min-w-0 truncate normal-case tracking-normal">
+                    {profile.name}
                   </span>
-                ) : null}
-                {christmas && !locked ? (
-                  <span
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
-                    style={{ background: CHRISTMAS_RED }}
-                  >
-                    <UiIcon icon={TreePine} className="size-2.5" /> Special
-                  </span>
-                ) : null}
-                {special && !locked ? (
-                  <span
-                    className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
-                    style={{ background: DRIVE_SPECIAL_PURPLE }}
-                  >
-                    {DRIVE_SPECIAL_BADGE}
-                  </span>
-                ) : null}
-                {locked ? (
-                  <PremiumBadge
-                    className="shrink-0"
-                    label={
-                      packageForProfile(realId) === "drive_music"
-                        ? !isAuthenticated && specialActive
-                          ? signUpLabel
-                          : "Drive the Music"
-                        : signUpPromo(realId)
-                          ? signUpLabel
-                          : "Drive+"
-                    }
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
+                  {halloween && !locked ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-black uppercase"
+                      style={{ background: HALLOWEEN_ORANGE }}
+                    >
+                      <UiIcon icon={Ghost} className="size-2.5" /> Special
+                    </span>
+                  ) : null}
+                  {christmas && !locked ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
+                      style={{ background: CHRISTMAS_RED }}
+                    >
+                      <UiIcon icon={TreePine} className="size-2.5" /> Special
+                    </span>
+                  ) : null}
+                  {special && !locked ? (
+                    <span
+                      className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] text-white uppercase"
+                      style={{ background: DRIVE_SPECIAL_PURPLE }}
+                    >
+                      {DRIVE_SPECIAL_BADGE}
+                    </span>
+                  ) : null}
+                  {locked ? (
+                    <PremiumBadge
+                      className="shrink-0"
+                      label={
+                        packageForProfile(realId) === "drive_music"
+                          ? !isAuthenticated && specialActive
+                            ? signUpLabel
+                            : "Drive the Music"
+                          : signUpPromo(realId)
+                            ? signUpLabel
+                            : "Drive+"
+                      }
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    ) : null;
 
   const footerLinks = (
-    <div className="mt-1 space-y-0.5 border-t border-border/60 pt-1.5">
+    <div className="mt-1 shrink-0 space-y-0.5 border-t border-border/60 pt-1.5">
       <Link
         to="/sounds"
         role="menuitem"
@@ -525,11 +542,7 @@ export function HeaderSoundsMenu({
         <details
           data-nav-group="sounds-picker"
           className={cn("group/nav relative", className)}
-          onToggle={(e) => {
-            if ((e.target as HTMLDetailsElement).open) {
-              closeOtherNavGroups(e.currentTarget);
-            }
-          }}
+          onToggle={handleDropdownToggle}
         >
           <summary
             className={cn(
@@ -538,6 +551,9 @@ export function HeaderSoundsMenu({
               "text-[#e53935] transition-colors hover:text-foreground group-open/nav:text-foreground",
             )}
             aria-label={triggerLabel}
+            data-testid="sounds-menu-trigger"
+            tabIndex={0}
+            aria-controls={popupId}
           >
             {triggerLabel}
             <ChevronDown
@@ -546,8 +562,9 @@ export function HeaderSoundsMenu({
             />
           </summary>
           <div
+            id={popupId}
             role="menu"
-            className="absolute top-full left-1/2 z-[60] mt-1 w-[min(calc(100vw-1.5rem),18rem)] -translate-x-1/2 border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
+            className="absolute top-full left-1/2 z-[60] mt-1 flex max-h-[calc(100vh-5rem)] w-[min(calc(100vw-1.5rem),18rem)] -translate-x-1/2 flex-col overflow-hidden border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
           >
             {profileList}
             {footerLinks}
@@ -563,18 +580,18 @@ export function HeaderSoundsMenu({
       <details
         data-nav-group="sounds-picker"
         className={cn("group/nav relative", className)}
-        onToggle={(e) => {
-          if ((e.target as HTMLDetailsElement).open) {
-            closeOtherNavGroups(e.currentTarget);
-          }
-        }}
+        onToggle={handleDropdownToggle}
       >
         <summary
           className={cn(
-            "inline-flex min-h-12 cursor-pointer list-none items-center gap-1 px-1.5 text-xs tracking-[0.14em] uppercase outline-none xl:text-[13px]",
+            "inline-flex min-h-12 cursor-pointer list-none items-center gap-1 px-1.5 text-xs tracking-[0.14em] uppercase outline-none max-[359px]:gap-0.5 max-[359px]:px-1 max-[359px]:tracking-[0.08em] xl:text-[13px]",
             "[&::-webkit-details-marker]:hidden",
             "text-[#e53935] transition-colors hover:text-foreground group-open/nav:text-foreground",
           )}
+          aria-label={triggerLabel}
+          data-testid="sounds-menu-trigger"
+          tabIndex={0}
+          aria-controls={popupId}
         >
           {triggerLabel}
           <ChevronDown
@@ -583,9 +600,9 @@ export function HeaderSoundsMenu({
           />
         </summary>
         <div
-          id="nav-submenu-sounds-picker"
+          id={popupId}
           role="menu"
-          className="absolute top-full left-1/2 z-[60] mt-1 w-[min(calc(100vw-1.5rem),17rem)] -translate-x-1/2 border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
+          className="absolute top-full left-1/2 z-[60] mt-1 flex max-h-[calc(100vh-5rem)] w-[min(calc(100vw-1.5rem),17rem)] -translate-x-1/2 flex-col overflow-hidden border border-border/70 bg-background/95 p-1.5 shadow-lg backdrop-blur-md"
         >
           {profileList}
           {footerLinks}
