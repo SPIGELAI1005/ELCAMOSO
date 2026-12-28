@@ -56,7 +56,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Public-route and cockpit regression
         run: |
-          npm run test:e2e -- e2e/landing.spec.ts e2e/routes-smoke.spec.ts e2e/drive-gps-help.spec.ts e2e/drive-quick-start.spec.ts e2e/discovery.spec.ts e2e/catalog-preview.spec.ts e2e/cabin-setups.spec.ts e2e/garage-backup.spec.ts e2e/admin-readonly.spec.ts e2e/analytics-outbox.spec.ts e2e/playback-analytics.spec.ts e2e/drive-display-size.spec.ts e2e/smiles-modal.spec.ts
+          npm run test:e2e -- e2e/landing.spec.ts e2e/routes-smoke.spec.ts e2e/drive-gps-help.spec.ts e2e/drive-quick-start.spec.ts e2e/discovery.spec.ts e2e/catalog-preview.spec.ts e2e/cabin-setups.spec.ts e2e/garage-backup.spec.ts e2e/relay-pairing.spec.ts e2e/admin-readonly.spec.ts e2e/analytics-outbox.spec.ts e2e/playback-analytics.spec.ts e2e/drive-display-size.spec.ts e2e/smiles-modal.spec.ts
         env:
           E2E_BROWSER_CHANNEL: chromium
           E2E_REUSE: "0"

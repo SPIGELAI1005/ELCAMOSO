@@ -211,6 +211,10 @@ Canonical product rules still live in `elcamoso-comprehensive-spec.md`. Update *
 
 ## Changelog
 
+### 2026-12-28 — P2 phone relay resilience
+
+- Retry failed realtime config, wait for both lobby subscriptions, use a distinct stronger 12-hex realtime manual fallback, bounded grant and retry cleanup, honest offline messaging. Dedicated legacy transport and sound unchanged. See `docs/P2_RELAY_RESILIENCE.md`.
+
 ### 2026-12-28 — P2 Garage backup privacy
 
 - Retire misleading temporary Cloud Garage sync and unsafe whole-settings transfer; explicit local portable backup, legacy import cannot replace identity, consent, vehicle link or device loudness. No production migration or audio changes. See `docs/P2_GARAGE_BACKUP_PRIVACY.md`.

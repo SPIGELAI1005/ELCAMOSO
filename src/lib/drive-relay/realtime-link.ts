@@ -6,7 +6,7 @@
  *
  * Channels:
  * - `elc-drive-claim:{claimToken}` lobby for the QR link (single use, 3 min)
- * - `elc-drive-code:{pairingCode}` lobby for the typed 6-digit code (single use, 3 min)
+ * - `elc-drive-code:{pairingCode}` lobby for the typed 12-character hexadecimal code (single use, 3 min)
  * - `elc-drive:{channelKey}` data link (random 128-bit key, only handed out by the car)
  */
 
@@ -44,6 +44,16 @@ export function randomKey(bytes = 16): string {
 const KEY_RE = /^[A-Za-z0-9_-]{8,128}$/;
 export function isSafeKey(key: string): boolean {
   return KEY_RE.test(key);
+}
+
+/** Separate capability for the public realtime lobby; never reuse the legacy six-digit PIN. */
+export const REALTIME_CODE_LENGTH = 12;
+export const createRealtimePairingCode = () => randomKey(6);
+export const normalizeRealtimePairingCode = (code: string) =>
+  code.replace(/[\s-]/g, "").toLowerCase();
+export const isRealtimePairingCode = (code: string) => /^[a-f0-9]{12}$/.test(code);
+export function formatRealtimePairingCode(code: string): string {
+  return (normalizeRealtimePairingCode(code).match(/.{1,4}/g) ?? []).join(" ").toUpperCase();
 }
 
 /** Decides whether a motion sample should be sent now (10 Hz moving, 4 Hz still). */
@@ -103,24 +113,32 @@ export function createLobbyHost(input: {
   claimExpiresAt: number;
 }) {
   let usedBy: string | null = null;
+  let grant: LobbyGrant | null = null;
   return {
     get used() {
       return usedBy !== null;
     },
-    peek(now: number): LobbyReply {
-      return { ok: true, peek: true, expired: now > input.claimExpiresAt, used: usedBy !== null };
+    peek(now: number, nonce?: string): LobbyReply {
+      return {
+        ok: true,
+        peek: true,
+        expired: now >= input.claimExpiresAt,
+        used: usedBy !== null && usedBy !== nonce,
+      };
     },
     claim(nonce: string, now: number): LobbyReply {
       // Same phone retrying (lost reply) gets the same grant again.
+      if (now >= input.claimExpiresAt) return { ok: false, reason: "expired" };
       if (usedBy !== null && usedBy !== nonce) return { ok: false, reason: "used" };
-      if (usedBy === null && now > input.claimExpiresAt) return { ok: false, reason: "expired" };
+      if (grant) return grant;
       usedBy = nonce;
-      return {
+      grant = {
         ok: true,
         sessionId: input.sessionId,
         joinSecret: input.channelKey,
         expiresAt: now + DRIVE_LINK_TTL_MS,
       };
+      return grant;
     },
   };
 }

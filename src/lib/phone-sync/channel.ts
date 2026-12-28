@@ -3,22 +3,18 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { getPhoneSyncConfigFn } from "./supabase-fns";
 import { channelNameForCode } from "./protocol";
 
-let clientPromise: Promise<SupabaseClient | null> | null = null;
+import { createRetryingClient } from "./retry-client";
 
-export async function getRealtimeClient(): Promise<SupabaseClient | null> {
-  if (!clientPromise) {
-    clientPromise = (async () => {
-      const cfg = await getPhoneSyncConfigFn();
-      if (!cfg.ok) return null;
-      const { createClient } = await import("@supabase/supabase-js");
-      return createClient(cfg.url, cfg.anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-        realtime: { params: { eventsPerSecond: 20 } },
-      });
-    })().catch(() => null);
-  }
-  return clientPromise;
-}
+export const getRealtimeClient = createRetryingClient<SupabaseClient>(async (signal) => {
+  const cfg = await getPhoneSyncConfigFn();
+  if (!cfg.ok || signal.aborted) return null;
+  const { createClient } = await import("@supabase/supabase-js");
+  if (signal.aborted) return null;
+  return createClient(cfg.url, cfg.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    realtime: { params: { eventsPerSecond: 20 } },
+  });
+});
 
 export interface SyncChannel {
   send: (event: string, payload: unknown) => void;
