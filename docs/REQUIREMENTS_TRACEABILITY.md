@@ -232,3 +232,5 @@ production-complete release yet. The hard blockers are:
 - P3 Journey Memories: `src/lib/journey/memories.ts`, `src/routes/journeys.tsx`, `src/lib/journey/memories.test.ts`, `e2e/journey-memories.spec.ts`. Same-ID deduplication, chronological local date, local-only bounded labels/favorites, no recording edits, partial-read protection and retained Replay/Drive Song navigation.
 
 - Global centered Sounds quick selection: `src/components/BrandNav.tsx`, `src/components/HeaderSoundsMenu.tsx`, `e2e/header-sounds.spec.ts`. Preserve categorized search, exact centered position, independent Discover destination, motion safety and accurate bounded catalog preview.
+
+- Time Machine / Zen Drive New Year signature sound and cockpit: `src/lib/sound/dsp/time-machine-layer.ts`, `src/lib/sound/dsp/zen-drive-layer.ts`, profile-specific strategies; `src/lib/drive/signature-display.ts`, `src/components/drive/SignatureDriveInstrument.tsx`, `src/components/drive/DriveCockpit.tsx`; focused DSP and display unit tests and `e2e/new-year-signatures.spec.ts` (mock motion, genuine parked browser audition, 2× Stop and unrelated profile regression).

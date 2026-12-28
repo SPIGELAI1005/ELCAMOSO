@@ -1,6 +1,7 @@
 import { createDebrisLayer } from "@/lib/sound/dsp/debris-layer";
-import { createRocketLayer, createThrustBassLayer } from "@/lib/sound/dsp/rocket-layer";
+import { createRocketLayer } from "@/lib/sound/dsp/rocket-layer";
 import { createTimeMachineLayer } from "@/lib/sound/dsp/time-machine-layer";
+import { createZenDriveLayers } from "@/lib/sound/dsp/zen-drive-layer";
 /**
  * Improved-synth strategies for expansion Sound Profiles.
  */
@@ -845,49 +846,7 @@ export const EXPANSION_STRATEGIES: ProfileStrategy[] = [
   {
     id: "zen-drive",
     build(ctx, buses) {
-      return [
-        createWindLayer(ctx, {
-          id: "wind",
-          destination: buses.beds,
-          level: 1.25,
-          idlePresence: 0.9,
-          bands: [
-            { tone: 115, level: 0.26, q: 0.45 },
-            { tone: 200, level: 0.35, q: 0.55 },
-            { tone: 900, level: 0.52, q: 0.65 },
-            { tone: 2400, level: 0.22, q: 0.75 },
-          ],
-        }),
-        createResonantBodyLayer(ctx, {
-          id: "drone",
-          destination: buses.body,
-          freqs: [85, 130, 175],
-          level: 0.48,
-        }),
-        createResonantBodyLayer(ctx, {
-          id: "sub",
-          destination: buses.body,
-          freqs: [52],
-          level: 0.75,
-        }),
-        createFilteredNoiseLayer(ctx, {
-          id: "body-warmth",
-          destination: buses.body,
-          color: "brown",
-          filterType: "bandpass",
-          tone: 125,
-          q: 0.45,
-          level: 0.28,
-          speedWeight: 0.3,
-          throttleWeight: 0.15,
-        }),
-        createOneShotEventLayer(ctx, {
-          id: "chimes",
-          destination: buses.accents,
-          level: 1,
-          events: [{ kind: "bell", everySeconds: 55, jitter: 28, level: 0.1, tone: 1320 }],
-        }),
-      ];
+      return createZenDriveLayers(ctx, buses);
     },
   },
   {
@@ -993,22 +952,7 @@ export const EXPANSION_STRATEGIES: ProfileStrategy[] = [
           accents: buses.accents,
           level: 1.0,
         }),
-        // Deep propulsion bed (Rocket Car thrust), silent at rest.
-        createThrustBassLayer(ctx, {
-          id: "chrono-thrust",
-          destination: buses.body,
-          level: 0.45,
-          subHz: 42,
-          roar: 0.3,
-          cruise: 0.15,
-        }),
-        createDebrisLayer(ctx, {
-          id: "chrono-debris",
-          destination: buses.accents,
-          level: 4.0,
-          metal: 0.4,
-          pitch: 1.05,
-        }),
+        // A self-contained temporal field; no borrowed rocket roar or debris strikes.
       ];
     },
   },

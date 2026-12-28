@@ -6,6 +6,9 @@ import { TACH_THEMES, type TachThemeId } from "@/lib/drive/tach-theme";
 
 /** Dev-only: real DriveCockpit in a mocked active drive, for layout checks. */
 export const Route = createFileRoute("/debug_/cockpit")({
+  // The debug fixture intentionally derives mock motion from the browser query.
+  // It is client-only, avoiding SSR/client mismatch for this non-production view.
+  ssr: false,
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw redirect({ to: "/" });
   },

@@ -1,19 +1,14 @@
 /**
- * Time Machine voice: temporal flux, crystalline hum, and jump-arc events.
- *
- * Layers (all synthesized, lightly randomized):
- * - flux bed: brown/pink noise through a load-driven band, stereo wander
- * - chrono drone: two detuned low tones that climb with energy
- * - crystal shimmer: high partials that bloom with speed
- * - tick lattice: sparse clockwork clicks whose density follows load
- * - jump arc: upward chirp + whoosh on hard launches from low speed
+ * Time Machine: continuous temporal field, glass shimmer and clockwork escapement.
+ * Original procedural effects only. A calm, slowly changing flux stays under the motion
+ * response; a rare, broad-band jump arc follows a genuine pull-away, not a brake or
+ * a synthetic load spike. No gear events, score or speed target.
  */
 import { createBassEnhancer, getBassEnhancerConfig } from "./bass-enhancer";
-import { createWhistleGovernor } from "./whistle-governor";
 import { createLiftOffThunder, TIME_MACHINE_LIFTOFF_THUNDER } from "./liftoff-thunder";
-import { clamp } from "@/lib/sound/dsp/math";
+import { clamp, smoothstep } from "@/lib/sound/dsp/math";
 import { createLoopingNoise, getNoiseBuffer } from "@/lib/sound/dsp/noise";
-import { targetParam } from "@/lib/sound/dsp/smoother";
+import { smoothToward, targetParam } from "@/lib/sound/dsp/smoother";
 import { audioRandom } from "@/lib/sound/rng";
 import type { LayerHandle } from "@/lib/sound/dsp/layers";
 import type { MotionFrame } from "@/lib/sound/realism/types";
@@ -25,19 +20,80 @@ export interface TimeMachineLayerOpts {
   level?: number;
 }
 
+type ChronoMotion = Pick<MotionFrame, "accelMps2" | "syntheticLoad" | "throttle" | "speedKmh">;
+
+/** Magnitude-only acceleration is deliberately not used: braking must not charge the arc. */
+export function timeMachineLoad(m: ChronoMotion): number {
+  const motion = smoothstep(0, 7, m.speedKmh);
+  const forward = clamp(m.accelMps2 / 3.8);
+  const intent = clamp(m.syntheticLoad * 0.5 + m.throttle * 0.26, 0, 0.3);
+  const release = 1 - 0.78 * clamp(-m.accelMps2 / 1.5);
+  return clamp((intent * motion + forward * 0.76) * release);
+}
+
+/** Sparse mechanical escapement. Its interval never becomes a continuous high-speed buzz. */
+export function timeMachineTickRate(speed: number, load: number): number {
+  const moving = smoothstep(1, 10, speed);
+  return moving * (0.32 + clamp(speed / 145) * 1.3 + clamp(load) * 3.05);
+}
+
+/** Slow, non-coincident drift cycles prevent the cruise texture repeating every few seconds. */
+export function timeMachineDrift(elapsed: number, phase: number): number {
+  return (
+    0.48 * Math.sin(elapsed * ((2 * Math.PI) / 13.7) + phase) +
+    0.32 * Math.sin(elapsed * ((2 * Math.PI) / 23.9) + phase * 0.57) +
+    0.2 * Math.sin(elapsed * ((2 * Math.PI) / 39.1) + phase * 1.31)
+  );
+}
+
+/** Single-shot, bounded pull-away detection, independent of sample/animation frame rate. */
+export function createTimeMachineJumpGate() {
+  let armed = false;
+  let first = true;
+  let quietSince: number | null = null;
+  let pull: { time: number; speed: number } | null = null;
+  let nextOk = -Infinity;
+  let lastTime = -Infinity;
+  return (m: Pick<ChronoMotion, "accelMps2" | "speedKmh">, t: number, load: number): number => {
+    if (!Number.isFinite(t) || !Number.isFinite(m.accelMps2) || !Number.isFinite(m.speedKmh)) {
+      pull = null;
+      armed = false;
+      quietSince = null;
+      return 0;
+    }
+    if (t <= lastTime || t - lastTime > 1) {
+      pull = null;
+      quietSince = null;
+      armed = false;
+    }
+    lastTime = t;
+    const quiet = m.speedKmh < 5 && Math.abs(m.accelMps2) < 0.35;
+    if (quiet) {
+      quietSince ??= t;
+      if (first || t - quietSince >= 0.7) armed = true;
+    } else quietSince = null;
+    first = false;
+    const pulling = m.speedKmh < 38 && m.accelMps2 > 1.05 && load > 0.29;
+    if (!armed || !pulling || t < nextOk) {
+      pull = null;
+      return 0;
+    }
+    pull ??= { time: t, speed: m.speedKmh };
+    if (t - pull.time < 0.18 || m.speedKmh - pull.speed < 0.7) return 0;
+    // One subdued effect per distinct pull-away; no repeated effects during a sustained pull.
+    pull = null;
+    armed = false;
+    nextOk = t + 12;
+    return 0.62 + 0.38 * clamp(load);
+  };
+}
+
 function stopSafe(node: AudioScheduledSourceNode) {
   try {
     node.stop();
   } catch {
     /* already stopped */
   }
-}
-
-/** Energy the time machine reacts to: accel + synthetic load + throttle intent. */
-export function timeMachineLoad(
-  m: Pick<MotionFrame, "accelFast" | "syntheticLoad" | "throttle">,
-): number {
-  return clamp(Math.max(m.accelFast * 1.05, m.syntheticLoad * 0.95, m.throttle * 0.75));
 }
 
 export function createTimeMachineLayer(
@@ -53,138 +109,160 @@ export function createTimeMachineLayer(
   const bassCfg = getBassEnhancerConfig("time-machine");
   const bass = bassCfg ? createBassEnhancer(ctx, opts.destination, bassCfg) : null;
   output.connect(bass ? bass.input : opts.destination);
-  // Decel thunder: cut-off thump + lift-off bass bloom (routed through the bass enhancer).
-  const thunder = createLiftOffThunder(ctx, input, TIME_MACHINE_LIFTOFF_THUNDER);
-  const accentOut = ctx.createGain();
-  accentOut.gain.value = 1;
-  accentOut.connect(opts.accents ?? opts.destination);
+  const thunder = createLiftOffThunder(ctx, input, {
+    ...TIME_MACHINE_LIFTOFF_THUNDER,
+    level: 0.16,
+    cooldownS: 7,
+  });
+  const accents = ctx.createGain();
+  accents.gain.value = 1;
+  accents.connect(opts.accents ?? opts.destination);
 
-  // Flux bed -----------------------------------------------------------------
-  const fluxSrc = createLoopingNoise(ctx, "pink", 0.91);
+  // Longer, differently paced noise beds; the spectral center stays out of the whistle range.
+  const fluxSrc = createLoopingNoise(ctx, "pink", 0.87, 19.3);
   const fluxBp = ctx.createBiquadFilter();
   fluxBp.type = "bandpass";
-  fluxBp.frequency.value = 420;
-  fluxBp.Q.value = 0.55;
+  fluxBp.frequency.value = 300;
+  fluxBp.Q.value = 0.62;
   const fluxG = ctx.createGain();
   fluxG.gain.value = 0.0001;
   const fluxPan = ctx.createStereoPanner();
   fluxSrc.connect(fluxBp).connect(fluxG).connect(fluxPan).connect(input);
 
-  const rumbleSrc = createLoopingNoise(ctx, "brown", 1.07);
+  const rumble = createLoopingNoise(ctx, "brown", 1.03, 23.7);
   const rumbleLp = ctx.createBiquadFilter();
   rumbleLp.type = "lowpass";
-  rumbleLp.frequency.value = 110;
+  rumbleLp.frequency.value = 118;
   const rumbleG = ctx.createGain();
   rumbleG.gain.value = 0.0001;
-  rumbleSrc.connect(rumbleLp).connect(rumbleG).connect(input);
+  rumble.connect(rumbleLp).connect(rumbleG).connect(input);
 
-  // Chrono drone -------------------------------------------------------------
-  const droneA = ctx.createOscillator();
-  droneA.type = "triangle";
-  droneA.frequency.value = 55;
-  const droneB = ctx.createOscillator();
-  droneB.type = "sine";
-  droneB.frequency.value = 82.5;
+  // Deep flux: one warm fundamental plus a softer, independently drifting partial.
+  const drone = ctx.createOscillator();
+  drone.type = "triangle";
+  drone.frequency.value = 48;
+  const partial = ctx.createOscillator();
+  partial.type = "sine";
+  partial.frequency.value = 73;
+  const partialG = ctx.createGain();
+  partialG.gain.value = 0.36;
   const droneLp = ctx.createBiquadFilter();
   droneLp.type = "lowpass";
-  droneLp.frequency.value = 520;
-  droneLp.Q.value = 0.7;
+  droneLp.frequency.value = 390;
+  droneLp.Q.value = 0.68;
   const droneG = ctx.createGain();
   droneG.gain.value = 0.0001;
-  droneA.connect(droneLp);
-  droneB.connect(droneLp);
+  drone.connect(droneLp);
+  partial.connect(partialG).connect(droneLp);
   droneLp.connect(droneG).connect(input);
 
-  // Crystal shimmer ----------------------------------------------------------
+  // Crystal wash: breathy filtered air under two inharmonic, quiet glass partials.
+  // The wash supplies the rise; the partials are too subdued to become a cabin whistle.
+  const crystalAir = createLoopingNoise(ctx, "pink", 0.97, 17.1);
+  const crystalBp = ctx.createBiquadFilter();
+  crystalBp.type = "bandpass";
+  crystalBp.frequency.value = 880;
+  crystalBp.Q.value = 1.2;
+  const airG = ctx.createGain();
+  airG.gain.value = 0.0001;
   const crystalA = ctx.createOscillator();
   crystalA.type = "sine";
-  crystalA.frequency.value = 1480;
+  crystalA.frequency.value = 420;
   const crystalB = ctx.createOscillator();
   crystalB.type = "sine";
-  crystalB.frequency.value = 2220;
-  const crystalHp = ctx.createBiquadFilter();
-  crystalHp.type = "highpass";
-  crystalHp.frequency.value = 900;
-  const crystalG = ctx.createGain();
-  crystalG.gain.value = 0.0001;
+  crystalB.frequency.value = 690;
+  const glassG = ctx.createGain();
+  glassG.gain.value = 0.0001;
+  const glassUpperG = ctx.createGain();
+  glassUpperG.gain.value = 0.22;
   const crystalPan = ctx.createStereoPanner();
-  crystalA.connect(crystalHp);
-  crystalB.connect(crystalHp);
-  crystalHp.connect(crystalG).connect(crystalPan).connect(input);
+  crystalAir.connect(crystalBp).connect(airG).connect(crystalPan);
+  crystalA.connect(glassG);
+  crystalB.connect(glassUpperG).connect(glassG);
+  glassG.connect(crystalPan).connect(input);
 
-  // Tick lattice -------------------------------------------------------------
-  const tickSrc = createLoopingNoise(ctx, "white", 1.19);
+  // Short, rounded mechanical clicks (one running noise source, no per-tick allocation).
+  const tickSrc = createLoopingNoise(ctx, "white", 1.11, 11.9);
   const tickBp = ctx.createBiquadFilter();
   tickBp.type = "bandpass";
-  tickBp.frequency.value = 3200;
-  tickBp.Q.value = 4.5;
+  tickBp.frequency.value = 1500;
+  tickBp.Q.value = 2.8;
+  const tickLp = ctx.createBiquadFilter();
+  tickLp.type = "lowpass";
+  tickLp.frequency.value = 2500;
   const tickG = ctx.createGain();
   tickG.gain.value = 0;
   const tickPan = ctx.createStereoPanner();
-  tickSrc.connect(tickBp).connect(tickG).connect(tickPan).connect(accentOut);
+  tickSrc.connect(tickBp).connect(tickLp).connect(tickG).connect(tickPan).connect(accents);
 
   const sources: AudioScheduledSourceNode[] = [
+    rumble,
     fluxSrc,
-    rumbleSrc,
-    droneA,
-    droneB,
+    drone,
+    partial,
     crystalA,
     crystalB,
+    crystalAir,
     tickSrc,
   ];
   sources.forEach((s) => s.start());
-
-  const white = getNoiseBuffer(ctx, "white");
   const pink = getNoiseBuffer(ctx, "pink");
+  const eventSources = new Set<AudioScheduledSourceNode>();
 
   function jumpArc(t: number, strength: number) {
+    // A soft low resonant sweep, not a chirp; the broad, rising/falling air is the signature.
     const o = ctx.createOscillator();
     o.type = "sine";
-    o.frequency.setValueAtTime(180, t);
-    o.frequency.exponentialRampToValueAtTime(2400 + audioRandom() * 800, t + 0.12);
-    o.frequency.exponentialRampToValueAtTime(90, t + 0.85);
+    o.frequency.setValueAtTime(92, t);
+    o.frequency.exponentialRampToValueAtTime(285 + audioRandom() * 45, t + 0.32);
+    o.frequency.exponentialRampToValueAtTime(73, t + 1.1);
     const og = ctx.createGain();
     og.gain.setValueAtTime(0, t);
-    og.gain.linearRampToValueAtTime(0.22 * strength, t + 0.02);
-    og.gain.setTargetAtTime(0, t + 0.14, 0.22);
-    o.connect(og).connect(accentOut);
+    og.gain.linearRampToValueAtTime(0.055 * strength, t + 0.1);
+    og.gain.setTargetAtTime(0, t + 0.32, 0.32);
+    o.connect(og).connect(accents);
     o.start(t);
-    o.stop(t + 1.4);
+    o.stop(t + 2.2);
+    eventSources.add(o);
+    o.onended = () => {
+      eventSources.delete(o);
+      o.disconnect();
+      og.disconnect();
+    };
 
     const src = ctx.createBufferSource();
     src.buffer = pink;
     src.loop = true;
-    src.playbackRate.value = 0.9 + audioRandom() * 0.35;
+    src.playbackRate.value = 0.86 + audioRandom() * 0.28;
     const f = ctx.createBiquadFilter();
     f.type = "bandpass";
-    f.Q.value = 0.7;
-    f.frequency.setValueAtTime(600, t);
-    f.frequency.exponentialRampToValueAtTime(4200, t + 0.18);
-    f.frequency.exponentialRampToValueAtTime(280, t + 1.1);
+    f.Q.value = 0.58;
+    f.frequency.setValueAtTime(340, t);
+    f.frequency.exponentialRampToValueAtTime(1840, t + 0.34);
+    f.frequency.exponentialRampToValueAtTime(390, t + 1.32);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 3400;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.18 * strength, t + 0.03);
-    g.gain.setTargetAtTime(0, t + 0.2, 0.35);
-    const p = ctx.createStereoPanner();
-    p.pan.value = (audioRandom() - 0.5) * 0.9;
-    src.connect(f).connect(g).connect(p).connect(accentOut);
-    src.start(t, audioRandom() * 1.2);
-    src.stop(t + 2.2);
-
-    // Soft sparkle trail
-    const spark = ctx.createBufferSource();
-    spark.buffer = white;
-    spark.loop = true;
-    const sh = ctx.createBiquadFilter();
-    sh.type = "highpass";
-    sh.frequency.value = 2800 + audioRandom() * 1200;
-    const sg = ctx.createGain();
-    sg.gain.setValueAtTime(0, t);
-    sg.gain.linearRampToValueAtTime(0.06 * strength, t + 0.05);
-    sg.gain.setTargetAtTime(0, t + 0.25, 0.4);
-    spark.connect(sh).connect(sg).connect(accentOut);
-    spark.start(t, audioRandom());
-    spark.stop(t + 1.6);
+    g.gain.linearRampToValueAtTime(0.5 * strength, t + 0.12);
+    g.gain.setTargetAtTime(0, t + 0.42, 0.4);
+    const pan = ctx.createStereoPanner();
+    const side = audioRandom() < 0.5 ? -1 : 1;
+    pan.pan.setValueAtTime(0.22 * side, t);
+    pan.pan.linearRampToValueAtTime(-0.2 * side, t + 1.1);
+    src.connect(f).connect(lp).connect(g).connect(pan).connect(accents);
+    src.start(t, audioRandom() * 1.4);
+    src.stop(t + 2.5);
+    eventSources.add(src);
+    src.onended = () => {
+      eventSources.delete(src);
+      src.disconnect();
+      f.disconnect();
+      lp.disconnect();
+      g.disconnect();
+      pan.disconnect();
+    };
   }
 
   let muted = false;
@@ -192,18 +270,20 @@ export function createTimeMachineLayer(
   let identity = 1;
   const applyGate = () => {
     output.gain.value = muted || soloed === false ? 0.0001 : identity;
-    accentOut.gain.value = muted || soloed === false ? 0 : identity;
+    accents.gain.value = muted || soloed === false ? 0 : identity * level;
   };
+  applyGate();
 
   let disposed = false;
   let load = 0;
-  const crystalGov = createWhistleGovernor({ floor: 0.3, duck: 0.5, holdS: 0.6, decayS: 0.5 });
-  let crystalArmed = true;
-  let prevLoad = 0;
-  let drift = audioRandom() * 10;
-  let nextTick = 0;
-  let nextJumpOk = 0;
-  let jumpArmed = true;
+  let speed = 0;
+  let charge = 0;
+  let elapsed = 0;
+  const phase = audioRandom() * Math.PI * 2;
+  let tickPhase = 0;
+  let tickThreshold = 0.8 + audioRandom() * 0.4;
+  let tickBeat = 0;
+  const jumpGate = createTimeMachineJumpGate();
 
   return {
     id: opts.id,
@@ -211,71 +291,84 @@ export function createTimeMachineLayer(
     output,
     update(m, t) {
       if (disposed) return;
-      const dt = Math.max(0.001, Math.min(0.1, m.dt || 1 / 60));
+      const dt = clamp(m.dt || 1 / 60, 0.001, 0.1);
+      elapsed += dt;
       const target = timeMachineLoad(m);
-      const tau = target > load ? 0.16 : 0.75;
-      load += (target - load) * (1 - Math.exp(-dt / tau));
-      const speed = clamp(m.speedKmh / 160);
-      drift += dt * (0.28 + audioRandom() * 0.1);
-      const wander = Math.sin(drift) * Math.sin(drift * 0.37 + 0.9);
-
-      targetParam(input.gain, level, t, 0.28);
-      const bed = 0.1 + 0.38 * Math.pow(load, 0.85) + 0.22 * speed;
-      targetParam(fluxG.gain, bed * (0.92 + 0.08 * wander), t, load > prevLoad ? 0.12 : 0.55);
-      targetParam(fluxBp.frequency, 280 + 1800 * load + 700 * speed + 90 * wander, t, 0.28);
-      fluxPan.pan.setTargetAtTime(0.32 * wander * m.stereoWidth, t, 0.7);
-      targetParam(rumbleG.gain, 0.14 + 0.48 * load, t, load > prevLoad ? 0.14 : 0.65);
-
-      const droneHz = 48 + 36 * load + 22 * speed + 2.5 * wander;
-      targetParam(droneA.frequency, droneHz, t, 0.55);
-      targetParam(droneB.frequency, droneHz * 1.5, t, 0.55);
-      targetParam(droneLp.frequency, 380 + 900 * load + 400 * speed, t, 0.4);
-      targetParam(droneG.gain, 0.08 + 0.22 * load + 0.1 * speed, t, 0.35);
-
-      const crystalHz = 1100 + 1600 * Math.pow(speed, 0.9) + 400 * load;
-      targetParam(crystalA.frequency, crystalHz, t, 0.9);
-      targetParam(crystalB.frequency, crystalHz * 1.5 + 40 * wander, t, 0.9);
-      // Crystal shimmer only blooms briefly on a surge, then stays low (no sustained whistle).
-      if (crystalArmed && target >= 0.4) {
-        crystalGov.trigger(t, 1);
-        crystalArmed = false;
-      } else if (target < 0.25) crystalArmed = true;
-      const crystalF = crystalGov.factor(t, load, clamp((m.speedKmh - 3) / 10));
-      targetParam(
-        crystalG.gain,
-        (0.004 + 0.055 * Math.pow(speed, 0.85) * (0.55 + 0.45 * load)) * crystalF,
-        t,
-        0.5,
+      load = smoothToward(load, target, dt, target > load ? 0.21 : 0.94);
+      speed = smoothToward(speed, clamp(m.speedKmh / 145), dt, 0.72);
+      charge = smoothToward(
+        charge,
+        clamp(m.accelMps2 / 3) * smoothstep(0, 10, m.speedKmh),
+        dt,
+        m.accelMps2 > 0.35 ? 0.48 : 1.9,
       );
-      crystalPan.pan.setTargetAtTime(-0.25 * wander * m.stereoWidth, t, 0.9);
-      bass?.setDrive(load, thunder.update(target, m.speedMps, t), t);
+      const drift = timeMachineDrift(elapsed, phase);
+      const secondDrift = timeMachineDrift(elapsed * 0.81 + 7, phase + 1.4);
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * ((2 * Math.PI) / 5.3) + phase + drift * 1.4);
+      const motion = smoothstep(0, 12, m.speedKmh);
 
-      if (t >= nextTick) {
-        const density = 1.4 + 18 * load * load;
-        nextTick = t + (0.25 + audioRandom() * 1.1) / density;
-        if (load > 0.1) {
-          const a = (0.03 + 0.16 * load) * (0.45 + audioRandom() * 0.55);
-          tickG.gain.cancelScheduledValues(t);
-          tickG.gain.setValueAtTime(tickG.gain.value, t);
-          tickG.gain.linearRampToValueAtTime(a, t + 0.002);
-          tickG.gain.setTargetAtTime(0, t + 0.003, 0.005 + audioRandom() * 0.01);
-          tickBp.frequency.setValueAtTime(2200 + audioRandom() * 2800, t);
-          tickPan.pan.setValueAtTime((audioRandom() - 0.5) * 1.1, t);
-        }
-      }
+      targetParam(input.gain, level, t, 0.36);
+      const bed = (0.085 + 0.21 * load + 0.18 * speed) * (1 + 0.16 * drift);
+      targetParam(fluxG.gain, bed, t, 0.45);
+      targetParam(fluxBp.frequency, 230 + 450 * load + 540 * speed + 55 * drift, t, 0.48);
+      targetParam(fluxSrc.playbackRate, 0.85 + 0.13 * speed + 0.025 * drift, t, 1.2);
+      fluxPan.pan.setTargetAtTime(0.18 * drift * m.stereoWidth, t, 0.9);
+      targetParam(
+        rumbleG.gain,
+        (0.11 + 0.32 * load + 0.13 * speed) * (1 + 0.12 * secondDrift),
+        t,
+        0.56,
+      );
 
-      if (m.speedKmh < 6) jumpArmed = true;
-      const rising = target - prevLoad > 0.004 || m.accelFast > 0.35;
-      if (jumpArmed && m.speedKmh < 30 && target > 0.4 && rising && t >= nextJumpOk) {
-        jumpArc(t, 0.7 + 0.3 * target);
-        jumpArmed = false;
-        nextJumpOk = t + 7.5;
+      const droneHz = 47 + 28 * speed + 19 * load + 1.2 * drift;
+      targetParam(drone.frequency, droneHz, t, 0.65);
+      targetParam(partial.frequency, droneHz * 1.53 + 0.9 * secondDrift, t, 0.81);
+      targetParam(droneLp.frequency, 285 + 300 * speed + 330 * load, t, 0.65);
+      targetParam(droneG.gain, (0.068 + 0.13 * load + 0.12 * speed) * (1 + 0.11 * drift), t, 0.55);
+      targetParam(partialG.gain, 0.29 + 0.13 * pulse + 0.04 * speed, t, 0.85);
+
+      const crystalHz = 420 + 550 * speed + 130 * charge + 13 * secondDrift;
+      targetParam(crystalA.frequency, crystalHz, t, 1.0);
+      targetParam(crystalB.frequency, crystalHz * 1.67 + 11 * drift, t, 1.2);
+      targetParam(
+        crystalBp.frequency,
+        690 + 1100 * speed + 550 * charge + 75 * secondDrift,
+        t,
+        0.9,
+      );
+      const veil = 0.66 + 0.19 * pulse + 0.15 * drift;
+      targetParam(airG.gain, (0.018 + 0.095 * speed + 0.1 * charge) * veil * motion, t, 0.8);
+      targetParam(glassG.gain, (0.001 + 0.018 * speed + 0.02 * charge) * veil * motion, t, 0.92);
+      crystalPan.pan.setTargetAtTime(-0.16 * secondDrift * m.stereoWidth, t, 1.2);
+      bass?.setDrive(load * 0.75, thunder.update(target, m.speedMps, t) * 0.4, t);
+
+      // Integrate cadence instead of making every frame noisy. Stronger movement tightens
+      // the escapement, and the slight alternating attack gives a clockwork character.
+      tickPhase += timeMachineTickRate(speed * 145, load) * dt;
+      if (tickPhase >= tickThreshold) {
+        tickPhase -= tickThreshold;
+        tickThreshold = 0.86 + 0.36 * audioRandom();
+        tickBeat += 1;
+        const accent = tickBeat % 2 === 0 ? 1 : 0.69;
+        const a =
+          (0.06 + 0.105 * speed + 0.13 * load) * accent * (0.74 + 0.26 * audioRandom()) * motion;
+        tickG.gain.cancelScheduledValues(t);
+        tickG.gain.setValueAtTime(0, t);
+        tickG.gain.linearRampToValueAtTime(a, t + 0.005);
+        tickG.gain.setTargetAtTime(0, t + 0.009, 0.012 + audioRandom() * 0.009);
+        tickBp.frequency.setValueAtTime(1180 + 420 * speed + 260 * audioRandom(), t);
+        tickPan.pan.setValueAtTime((tickBeat % 2 === 0 ? -0.18 : 0.18) * m.stereoWidth, t);
       }
-      prevLoad = target;
+      if (m.speedKmh < 1) tickPhase = Math.min(tickPhase, 0.35);
+      const jump = jumpGate(m, t, target);
+      if (jump > 0) jumpArc(t, jump);
     },
     dispose() {
       disposed = true;
       sources.forEach(stopSafe);
+      eventSources.forEach(stopSafe);
+      output.disconnect();
+      accents.disconnect();
       bass?.dispose();
     },
     setMuted(v) {
@@ -286,9 +379,12 @@ export function createTimeMachineLayer(
       soloed = v;
       applyGate();
     },
-    setIdentityGain(gain) {
-      identity = gain;
-      applyGate();
+    setIdentityGain(gain, audioTime, tau) {
+      identity = clamp(gain, 0.0001, 1.35);
+      if (!muted && soloed !== false) {
+        targetParam(output.gain, identity, audioTime, tau);
+        targetParam(accents.gain, identity * level, audioTime, tau);
+      }
     },
   };
 }
