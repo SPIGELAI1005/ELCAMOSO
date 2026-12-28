@@ -222,3 +222,9 @@ production-complete release yet. The hard blockers are:
 | Requirement | Implementation | Evidence |
 | --- | --- | --- |
 | Bounded configuration and claim, honest retry | Retriable client, lobby readiness, validated 12-hex capability, fixed expiry, retry UI | retry-client.test.ts, realtime-link.test.ts, realtime-pairing.test.ts, e2e/relay-pairing.spec.ts; physical car still required |
+
+## 2026-12-28 P2 native readiness
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Native registered bridge, explicit deployment and private local storage | iOS scene root, native-origin guard, OS backup exclusion | native-origin.test.ts, native-import.test.ts, Capacitor config copy; physical tests pending |
