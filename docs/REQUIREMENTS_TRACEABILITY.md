@@ -66,6 +66,14 @@ Status meanings:
 | Offline direct canonical guest app, recorded sound bank preparation | Build manifest, versioned pointer, offline browser recovery checks | Candidate; other routes/private streaming and hardware unverified |
 | Preserve approved public cache boundaries and unchanged banks | `scripts/sw-privacy.test.mjs`, `sw-precache.test.ts`; allowlist migration only, no new audio bytes | Candidate; production not exercised |
 
+## P2 range validation and reporting scale (2026-12-28 candidate)
+
+| Requirement | Evidence / gate | Status |
+| --- | --- | --- |
+| Measure first-sound with realistic range responses before changing audio | Local built browser range A/B, optional benchmark and documented M4A layout | Verified locally; production CDN and physical devices not exercised |
+| Preserve recent report data within bounded storage reads | `usage-report.test.ts` dense/unrelated day cases; receipt coverage displayed | Candidate; actual admin figures unverified |
+| Transactional aggregation and safe historical reconciliation | Future v3 ledger design, approval and migration gate | Design only; no schema/data changes |
+
 ## Journey capture, replay, remix, and songs
 
 | Requirement                                                          | Implementation                                                                                  | Evidence / gate                                                                                         | Status                                                       |

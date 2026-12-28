@@ -744,3 +744,8 @@ The initial landing picture uses one browser-selected format, with AVIF preload 
 ### P2 offline preparation
 
 Do not make fresh service-worker activation wait for the full recorded library. Offer an explicit parked offline-package preparation in Settings → Driving, with progress, cancel and retry, locale-aware instructions and active driving/capture lock. The package verifies bounded same-origin hashed client assets and credential-free public canonical shells plus the existing recorded bank list. Never cache real personalized SSR, private/signed/query/range/API responses, or fallback HTML masquerading as static assets. Retain the previous complete shell until a new package succeeds, preserve only known unchanged v91 bank assets on upgrade, and keep normal navigation network-first. Communicate that premium streaming and other features may still require connectivity. See `docs/P2_OFFLINE_PREPARATION.md`.
+
+
+### P2 range validation and report completeness
+
+Measure first-sound with correct HTTP byte ranges and the unchanged selected sample before altering audio for speed. Usage reports list exact relevant receipt-day partitions under explicit record/page/concurrency caps; display receipt listing coverage without claiming completeness of opt-in population or event-day data. Future durable ledger/aggregate rollout requires a distinct protocol, idempotent transactions and separately approved migration/reconciliation; preserve original historical data and avoid summing distinct users across stores. See `docs/P2_RANGE_AND_REPORT_SCALING.md`.

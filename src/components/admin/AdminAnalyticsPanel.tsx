@@ -232,6 +232,14 @@ export function AdminAnalyticsPanel() {
           </span>
         ) : null}
       </div>
+      {s?.receiptCoverage && (
+        <p className="mt-1 text-xs opacity-70">
+          Receipt-date listings complete: {s.receiptCoverage.complete}/{s.receiptCoverage.requested}
+          {s.receiptCoverage.partial || s.receiptCoverage.unscanned
+            ? ` · ${s.receiptCoverage.partial} partial, ${s.receiptCoverage.unscanned} unscanned. Charts show observed events; missing activity is not a verified zero.`
+            : " · Complete listings do not establish opt-in population coverage."}
+        </p>
+      )}
       {usage?.status === "partial" ? (
         <ul className="mt-2 text-xs text-amber-300">
           {usage.issues.map((issue) => (
