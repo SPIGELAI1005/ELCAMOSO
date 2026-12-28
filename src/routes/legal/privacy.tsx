@@ -69,9 +69,9 @@ function Privacy() {
           both pages are open and are not stored by us. The pairing code expires after inactivity.
         </p>
         <p>
-          <strong className="font-normal text-foreground">ELCAMOSO Cloud (opt-in).</strong> If you
-          enable Cloud sync, we process the Garage / settings document you choose to sync, tied to a
-          local account identifier you create. Do not put secrets in free-text fields.
+          <strong className="font-normal text-foreground">ELCAMOSO Cloud Garage backup.</strong> Cloud
+          Garage backup is currently unavailable. You can export your Garage directly to a local
+          file; this does not upload it. The file may contain your own recorded snippets. Keep it private.
         </p>
         <p>
           <strong className="font-normal text-foreground">Free guest minutes.</strong> If you drive
@@ -132,7 +132,7 @@ function Privacy() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             Provide the service you request (Art. 6 (1)(b) GDPR) - running the app, saving your
-            on-device preferences, optional Cloud sync you enable.
+            on-device preferences and local backup export.
           </li>
           <li>
             Legitimate interests (Art. 6 (1)(f) GDPR) - securing the service, preventing abuse,

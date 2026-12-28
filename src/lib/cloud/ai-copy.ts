@@ -24,8 +24,6 @@ const en = {
   replayHelp:
     "Last drives stay on this device. Replay any of them through the Sound Profile you have selected now. Coach creates a local summary. Refine with AI sends only rounded duration, average speed, throttle and regenerative braking percentages to OpenAI, never GPS, routes, timestamps or raw samples.",
   replayFallback: "Cloud AI unavailable; local summary.",
-  historyHelp:
-    "Include drive history if I opt into ELCAMOSO Cloud. This does not opt into AI processing; Refine with AI is a separate choice.",
 };
 type AiCopy = typeof en;
 
@@ -54,8 +52,6 @@ const de: AiCopy = {
   replayHelp:
     "Die letzten Fahrten bleiben auf diesem Gerät. Spiele sie mit dem aktuell gewählten Sound-Profil ab. Coach erstellt eine lokale Zusammenfassung. Nur „Mit KI verfeinern“ sendet gerundete Dauer, Durchschnittsgeschwindigkeit sowie die Anteile von Beschleunigung und Rekuperation an OpenAI. Keine GPS-Daten, Strecken, Zeitstempel oder Rohdaten.",
   replayFallback: "Cloud-KI nicht verfügbar; lokale Zusammenfassung.",
-  historyHelp:
-    "Fahrtenverlauf bei Einwilligung in ELCAMOSO Cloud einbeziehen. Dies ist keine Einwilligung zur KI-Verarbeitung; „Mit KI verfeinern“ ist eine separate Wahl.",
 };
 
 const ro: AiCopy = {
@@ -82,8 +78,6 @@ const ro: AiCopy = {
   replayHelp:
     "Ultimele călătorii rămân pe acest dispozitiv. Redă-le cu profilul de sunet selectat acum. Coach creează un rezumat local. „Rafinează cu IA” trimite către OpenAI doar valorile rotunjite pentru durată, viteza medie și procentele de accelerare și frânare regenerativă. Niciodată GPS, trasee, marcaje temporale sau date brute.",
   replayFallback: "IA în cloud indisponibilă; rezumat local.",
-  historyHelp:
-    "Include istoricul călătoriilor dacă optez pentru ELCAMOSO Cloud. Aceasta nu înseamnă acord pentru procesarea cu IA; „Rafinează cu IA” este o opțiune separată.",
 };
 
 export function aiCopyFor(locale: Locale): AiCopy {

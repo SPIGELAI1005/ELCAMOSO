@@ -61,9 +61,8 @@ function Cookies() {
           you have not yet made a choice. You can reset that choice below.
         </p>
         <p>
-          <strong className="font-normal text-foreground">ELCAMOSO Cloud</strong> - only if you
-          enable Cloud sync. Uses network requests authenticated by your local account identifier;
-          not an advertising cookie.
+          <strong className="font-normal text-foreground">ELCAMOSO Cloud Garage backup</strong> - currently unavailable.
+          Local Garage export does not require a cloud request or additional cookies.
         </p>
       </LegalSection>
 

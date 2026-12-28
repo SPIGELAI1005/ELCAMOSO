@@ -210,3 +210,9 @@ production-complete release yet. The hard blockers are:
 | Requirement | Implementation | Evidence |
 | --- | --- | --- |
 | Bounded ephemeral preview; real Drive pick untouched | DriveSession preview lease; Discover/Header/Find controls | e2e/catalog-preview.spec.ts, existing discovery and entitlement tests |
+
+## 2026-12-28 P2 Garage backup privacy
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| No false durability, whole-settings upload or foreign-session restore | Retired Garage sync; portable allowlist and account/device-preserving import | portable-backup.test.ts, e2e/garage-backup.spec.ts |
