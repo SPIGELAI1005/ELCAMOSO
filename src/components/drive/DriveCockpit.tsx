@@ -69,6 +69,13 @@ import { DRIVE_PLUS_LOCKED_MESSAGE } from "@/lib/sound/profile-access-config";
 import { visibleProfileList } from "@/lib/sound/admin-only-profiles";
 import { useAccount } from "@/lib/account/AccountProvider";
 import { ModeTachometer } from "@/components/drive/ModeTachometer";
+import {
+  SignatureDriveInstrument,
+  SignatureDriveSubtitle,
+} from "@/components/drive/SignatureDriveInstrument";
+import { signatureDriveId, signatureFlow } from "@/lib/drive/signature-display";
+import { ERA_JOURNEY_ID, ERAS, eraForSpeed } from "@/lib/sound/era-journey";
+import { useSessionSelector } from "@/lib/store/session-store";
 import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
 import { NoiseMaskingDriveToggle } from "@/components/NoiseMaskingToggle";
 import { DRIVE_PILL_BADGE_ON_CLASS, DrivePillBadge } from "@/components/drive/DrivePillBadge";
@@ -318,7 +325,38 @@ export function DriveCockpit({
     speedFreshness: freshness,
     sessionKind,
   });
-  const speedView = formatCockpitSpeed(speedMps, availability, speedUnit, displaySpeed);
+  const signatureId = signatureDriveId(profile.id);
+  const eraJourney = profile.id === ERA_JOURNEY_ID;
+  const eraStatus = useSessionSelector((snap) => ({
+    index: snap.eraJourney?.index ?? null,
+    incoming: snap.eraJourney?.incoming ?? null,
+    transitioning: snap.eraJourney?.transitioning ?? false,
+  }));
+  const era = ERAS[eraStatus.index ?? eraForSpeed(driveState.speed * 3.6)] ?? ERAS[0];
+  const nextEra = eraStatus.incoming !== null ? ERAS[eraStatus.incoming] : undefined;
+  const eraCaption = { en: "Simulated era", de: "Simulierte Epoche", ro: "Epocă simulată" }[
+    settings.language
+  ];
+  // The chronograph keeps the user's playful light-speed fraction, but real road
+  // speed remains large and readable in the selected metric/imperial units.
+  const chronographLightSpeed = signatureId === "time-machine" && speedUnit === "c";
+  const primarySpeedUnit = chronographLightSpeed
+    ? settings.units === "imperial"
+      ? "mph"
+      : "km/h"
+    : speedUnit;
+  const primaryDisplaySpeed = chronographLightSpeed
+    ? Math.round(Math.max(0, speedMps) * (settings.units === "imperial" ? 2.236936 : 3.6))
+    : displaySpeed;
+  const speedView = formatCockpitSpeed(
+    speedMps,
+    signatureId && !Number.isFinite(speedMps) ? "unavailable" : availability,
+    primarySpeedUnit,
+    primaryDisplaySpeed,
+  );
+  const signature = signatureId
+    ? signatureFlow(signatureId, settings.language, driveState, availability)
+    : null;
   const drivetrain = useMemo(() => resolveDrivetrain(profile), [profile]);
   const gearRatioCount = drivetrain.personality.transmission.gearRatios.length;
   const shiftPersona = useMemo(
@@ -556,6 +594,7 @@ export function DriveCockpit({
             {profile.name}
           </p>
           <DriveGenreSubtitle profileId={profile.id} />
+          <SignatureDriveSubtitle profileId={profile.id} locale={settings.language} />
           {switchStatus ? (
             <p
               className="mt-0.5 truncate text-[11px] tracking-[0.12em] text-muted-foreground uppercase"
@@ -629,36 +668,48 @@ export function DriveCockpit({
         aria-label="Speed and drivetrain"
       >
         <div className="drive-display-instrument relative mx-auto mt-3 aspect-square w-[min(58vw,220px)] max-w-full place-items-center sm:mt-5 sm:w-[280px]">
-          <ModeTachometer
-            themeId={tachThemeId}
-            introKey={`${profile.id}:${activeMoodId}`}
-            progress={arcProgress}
-            size={300}
-            reducedMotion={reducedMotion}
-            redlineRpm={showTachRedline ? redline : null}
-            showZone={showTachRedline || tachThemeId === "rocket" || tachThemeId === "warp"}
-            raceReadout={
-              tachThemeId === "race"
-                ? {
-                    gear: String(secondary.value),
-                    speed: String(speedView.value),
-                    unit: speedUnit,
-                    rpmText: secondary.showRpm ? secondary.rpmText : null,
-                  }
-                : null
-            }
-          />
+          {signatureId && signature ? (
+            <SignatureDriveInstrument profileId={signatureId} response={signature.response} />
+          ) : (
+            <ModeTachometer
+              themeId={tachThemeId}
+              introKey={`${profile.id}:${activeMoodId}`}
+              progress={arcProgress}
+              size={300}
+              reducedMotion={reducedMotion}
+              redlineRpm={showTachRedline ? redline : null}
+              showZone={showTachRedline || tachThemeId === "rocket" || tachThemeId === "warp"}
+              raceReadout={
+                tachThemeId === "race"
+                  ? {
+                      gear: String(secondary.value),
+                      speed: String(speedView.value),
+                      unit: speedUnit,
+                      rpmText: secondary.showRpm ? secondary.rpmText : null,
+                    }
+                  : null
+              }
+            />
+          )}
           <div
             className={cn(
               "absolute inset-0 z-[1] flex flex-col items-center justify-center px-5 text-center",
-              tachThemeId === "race" && "sr-only",
+              !signatureId && tachThemeId === "race" && "sr-only",
             )}
           >
+            {eraJourney ? (
+              <p
+                data-testid="era-journey-year"
+                className="mb-1 text-[clamp(0.65rem,2vw,0.9rem)] tracking-[0.12em] font-medium text-[#f1d29a]"
+              >
+                {era.year}
+              </p>
+            ) : null}
             <p
               className={cn(
                 "drive-cockpit__speed font-extralight tabular-nums leading-none tracking-tight transition-colors duration-200",
                 inRedline ? "text-[var(--cockpit-redline)]" : null,
-                speedUnit === "c" ? "!text-[clamp(1.6rem,7vw,3rem)]" : null,
+                primarySpeedUnit === "c" ? "!text-[clamp(1.6rem,7vw,3rem)]" : null,
               )}
               aria-live="off"
             >
@@ -668,15 +719,17 @@ export function DriveCockpit({
               <p
                 className={cn(
                   "mt-1.5 text-[11px] tracking-[0.34em] text-muted-foreground uppercase",
-                  speedUnit === "c" ? "tracking-[0.22em]" : null,
+                  primarySpeedUnit === "c" ? "tracking-[0.22em]" : null,
                 )}
               >
-                {speedUnit === "c" ? "of light speed" : speedUnit}
+                {primarySpeedUnit === "c" ? "of light speed" : primarySpeedUnit}
               </p>
             ) : null}
             {speedView.showUnit && speedUnit === "c" ? (
-              <p className="mt-1 text-[10px] tracking-[0.18em] text-muted-foreground/70 tabular-nums">
-                ≈ {Math.round(Math.max(0, speedMps) * 3.6)} km/h
+              <p className="mt-1 text-[10px] tracking-[0.18em] text-muted-foreground tabular-nums">
+                {chronographLightSpeed
+                  ? `${displaySpeed} c`
+                  : `≈ ${Math.round(Math.max(0, speedMps) * 3.6)} km/h`}
               </p>
             ) : null}
             {speedView.caption ? (
@@ -687,121 +740,160 @@ export function DriveCockpit({
           </div>
         </div>
 
-        <div className="mt-2 flex w-full flex-col items-center gap-0.5 sm:mt-3 sm:gap-1">
-          {/* Race dash already shows gear + rpm inside the tach: hide the duplicate row
-              but keep its space so the controls below never shift between modes. */}
+        {signature ? (
           <div
-            className={cn("flex items-baseline gap-3", tachThemeId === "race" && "invisible")}
-            aria-hidden={tachThemeId === "race" ? true : undefined}
+            className="mt-2 flex w-full flex-col items-center gap-1 sm:mt-3"
+            data-testid="signature-drive-readout"
           >
+            <p className="text-[10px] tracking-[0.23em] uppercase text-muted-foreground">
+              {eraJourney ? eraCaption : signature.label}
+            </p>
             <p
-              className={cn(
-                "text-3xl font-extralight tabular-nums transition-colors duration-200 sm:text-4xl",
-                isShifting ? "text-[var(--cockpit-redline)]" : null,
-              )}
+              className="text-xl font-light sm:text-2xl"
+              style={{ color: signatureId === "time-machine" ? "#f1d29a" : "#b6dcca" }}
               aria-live="off"
             >
-              {secondary.value}
+              {eraJourney ? (
+                <span data-testid="era-journey-source">{era.name}</span>
+              ) : (
+                signature.value
+              )}
             </p>
-            {secondary.showRpm ? (
+            {eraJourney && eraStatus.transitioning && nextEra ? (
               <p
-                className={cn(
-                  "text-lg font-light tabular-nums sm:text-xl",
-                  inRedline ? "text-[var(--cockpit-redline)]" : "text-muted-foreground",
-                )}
+                className="text-[10px] tracking-wide text-[#f1d29a]"
                 aria-live="off"
+                data-testid="era-journey-transition"
               >
-                {secondary.rpmText}
+                → {nextEra.year}
               </p>
             ) : null}
-          </div>
-          <p
-            className={cn(
-              "text-[10px] tracking-[0.28em] text-muted-foreground uppercase",
-              tachThemeId === "race" && "invisible",
-            )}
-          >
-            {secondary.label}
-            {secondary.showRpm ? " · Rev" : ""}
-          </p>
-          {secondary.kind === "gear" && ladderCount >= 2 ? (
-            <CockpitGearLadder
-              gearCount={ladderCount}
-              activeGear={activeLadderGear}
-              shifting={usesPowertrainGears && isShifting}
-              reducedMotion={reducedMotion}
-              modeLabel={activeMoodLabel}
-              stageNames={usesPowertrainGears ? null : shiftPersona.stageNames}
-              onStop={onStop}
-              onGearDown={() => {
-                if (usesPowertrainGears) {
-                  getSession().requestManualShift("down");
-                  return;
-                }
-                const current = stageOverride ?? motionStage;
-                const next = current < 1 ? 1 : Math.max(1, current - 1);
-                setStageOverride(next);
-                if (stageHoldTimer.current) window.clearTimeout(stageHoldTimer.current);
-                stageHoldTimer.current = window.setTimeout(() => setStageOverride(null), 2200);
-              }}
-              onGearUp={() => {
-                if (usesPowertrainGears) {
-                  getSession().requestManualShift("up");
-                  return;
-                }
-                const current = stageOverride ?? motionStage;
-                const next = current < 1 ? 1 : Math.min(ladderCount, current + 1);
-                setStageOverride(next);
-                if (stageHoldTimer.current) window.clearTimeout(stageHoldTimer.current);
-                stageHoldTimer.current = window.setTimeout(() => setStageOverride(null), 2200);
-              }}
-              modeLocked={isSingleModePersona(shiftPersona)}
-              onCycleMode={() => {
-                if (isSingleModePersona(shiftPersona)) {
-                  setModeNotice(true);
-                  if (modeNoticeTimer.current) window.clearTimeout(modeNoticeTimer.current);
-                  modeNoticeTimer.current = window.setTimeout(() => setModeNotice(false), 1800);
-                  return;
-                }
-                if (shiftPersona.modeBinding === "shift-map") {
-                  update({ shiftMapPreset: nextShiftPreset(settings.shiftMapPreset) });
-                  return;
-                }
-                const next = nextMoodId(shiftPersona, activeMoodId);
-                update({
-                  driveMoodByProfile: {
-                    ...settings.driveMoodByProfile,
-                    [profile.id]: next,
-                  },
-                });
-              }}
-            />
-          ) : (
             <button
               type="button"
               data-inline-drive-stop
-              className={cn(
-                COCKPIT_FOOTER_BTN,
-                "drive-display-fallback-stop drive-display-stop mt-2 hidden min-w-32 px-4 text-foreground",
-              )}
+              className="drive-display-stop mt-1 flex min-h-14 min-w-32 items-center justify-center rounded-full border border-[#e53935]/75 bg-black/70 px-6 text-sm font-medium tracking-[0.16em] text-[#ff7771] uppercase hover:bg-[#e53935]/15 focus-visible:outline-2 focus-visible:outline-offset-2"
               onClick={onStop}
             >
               Stop Drive
             </button>
-          )}
-          {modeNotice ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className="rounded-full bg-foreground px-3 py-1.5 text-[10px] tracking-[0.12em] text-background uppercase"
+          </div>
+        ) : (
+          <div className="mt-2 flex w-full flex-col items-center gap-0.5 sm:mt-3 sm:gap-1">
+            {/* Race dash already shows gear + rpm inside the tach: hide the duplicate row
+              but keep its space so the controls below never shift between modes. */}
+            <div
+              className={cn("flex items-baseline gap-3", tachThemeId === "race" && "invisible")}
+              aria-hidden={tachThemeId === "race" ? true : undefined}
             >
-              {SINGLE_MODE_MESSAGE}
+              <p
+                className={cn(
+                  "text-3xl font-extralight tabular-nums transition-colors duration-200 sm:text-4xl",
+                  isShifting ? "text-[var(--cockpit-redline)]" : null,
+                )}
+                aria-live="off"
+              >
+                {secondary.value}
+              </p>
+              {secondary.showRpm ? (
+                <p
+                  className={cn(
+                    "text-lg font-light tabular-nums sm:text-xl",
+                    inRedline ? "text-[var(--cockpit-redline)]" : "text-muted-foreground",
+                  )}
+                  aria-live="off"
+                >
+                  {secondary.rpmText}
+                </p>
+              ) : null}
+            </div>
+            <p
+              className={cn(
+                "text-[10px] tracking-[0.28em] text-muted-foreground uppercase",
+                tachThemeId === "race" && "invisible",
+              )}
+            >
+              {secondary.label}
+              {secondary.showRpm ? " · Rev" : ""}
             </p>
-          ) : null}
-          <p className="text-[10px] tracking-[0.16em] text-muted-foreground/80 uppercase">
-            {secondary.simulatedCaption}
-          </p>
-        </div>
+            {secondary.kind === "gear" && ladderCount >= 2 ? (
+              <CockpitGearLadder
+                gearCount={ladderCount}
+                activeGear={activeLadderGear}
+                shifting={usesPowertrainGears && isShifting}
+                reducedMotion={reducedMotion}
+                modeLabel={activeMoodLabel}
+                stageNames={usesPowertrainGears ? null : shiftPersona.stageNames}
+                onStop={onStop}
+                onGearDown={() => {
+                  if (usesPowertrainGears) {
+                    getSession().requestManualShift("down");
+                    return;
+                  }
+                  const current = stageOverride ?? motionStage;
+                  const next = current < 1 ? 1 : Math.max(1, current - 1);
+                  setStageOverride(next);
+                  if (stageHoldTimer.current) window.clearTimeout(stageHoldTimer.current);
+                  stageHoldTimer.current = window.setTimeout(() => setStageOverride(null), 2200);
+                }}
+                onGearUp={() => {
+                  if (usesPowertrainGears) {
+                    getSession().requestManualShift("up");
+                    return;
+                  }
+                  const current = stageOverride ?? motionStage;
+                  const next = current < 1 ? 1 : Math.min(ladderCount, current + 1);
+                  setStageOverride(next);
+                  if (stageHoldTimer.current) window.clearTimeout(stageHoldTimer.current);
+                  stageHoldTimer.current = window.setTimeout(() => setStageOverride(null), 2200);
+                }}
+                modeLocked={isSingleModePersona(shiftPersona)}
+                onCycleMode={() => {
+                  if (isSingleModePersona(shiftPersona)) {
+                    setModeNotice(true);
+                    if (modeNoticeTimer.current) window.clearTimeout(modeNoticeTimer.current);
+                    modeNoticeTimer.current = window.setTimeout(() => setModeNotice(false), 1800);
+                    return;
+                  }
+                  if (shiftPersona.modeBinding === "shift-map") {
+                    update({ shiftMapPreset: nextShiftPreset(settings.shiftMapPreset) });
+                    return;
+                  }
+                  const next = nextMoodId(shiftPersona, activeMoodId);
+                  update({
+                    driveMoodByProfile: {
+                      ...settings.driveMoodByProfile,
+                      [profile.id]: next,
+                    },
+                  });
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                data-inline-drive-stop
+                className={cn(
+                  COCKPIT_FOOTER_BTN,
+                  "drive-display-fallback-stop drive-display-stop mt-2 hidden min-w-32 px-4 text-foreground",
+                )}
+                onClick={onStop}
+              >
+                Stop Drive
+              </button>
+            )}
+            {modeNotice ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-full bg-foreground px-3 py-1.5 text-[10px] tracking-[0.12em] text-background uppercase"
+              >
+                {SINGLE_MODE_MESSAGE}
+              </p>
+            ) : null}
+            <p className="text-[10px] tracking-[0.16em] text-muted-foreground/80 uppercase">
+              {secondary.simulatedCaption}
+            </p>
+          </div>
+        )}
       </section>
 
       <footer className="drive-cockpit__footer relative z-[1] mx-auto flex w-full max-w-lg flex-col gap-3 pt-1 sm:gap-4 sm:pt-2">

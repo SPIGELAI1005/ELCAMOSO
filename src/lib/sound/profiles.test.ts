@@ -50,13 +50,14 @@ const EXPECTED_NEW_IDS = [
   "heartbeat",
   "rocket-car",
   "time-machine",
+  "time-machine-classic",
   "f1-v10",
 ];
 
 describe("built-in sound profiles", () => {
-  it("has 70 built-in profiles (56 engines/worlds + 7 Symphony + 3 World engine + 4 Fusion)", () => {
-    expect(SOUND_PROFILES).toHaveLength(73);
-    expect(EXPANSION_PROFILES).toHaveLength(36);
+  it("has 74 registered built-in profiles, including the era journey", () => {
+    expect(SOUND_PROFILES).toHaveLength(74);
+    expect(EXPANSION_PROFILES).toHaveLength(37);
   });
 
   it("has unique ids and names", () => {
@@ -116,6 +117,7 @@ describe("built-in sound profiles", () => {
     const ids = listStrategyIds();
     expect(ids.length).toBeGreaterThanOrEqual(47);
     for (const p of SOUND_PROFILES) {
+      if (p.id === "time-machine") continue; // composite engine tested separately
       if (p.id.startsWith("symphony-")) continue;
       if (p.id.startsWith("fusion-")) continue;
       if (p.id.startsWith("world-")) continue;

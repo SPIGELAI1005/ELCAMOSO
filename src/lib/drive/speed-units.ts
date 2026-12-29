@@ -29,6 +29,7 @@ export const LIGHT_SPEED_PROFILE_IDS: ReadonlySet<string> = new Set([
   "ufo",
   "world-space-drive",
   "time-machine",
+  "time-machine-classic",
 ]);
 
 export const SPEED_OF_LIGHT_MPS = 299_792_458;

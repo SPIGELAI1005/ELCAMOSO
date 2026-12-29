@@ -1,3 +1,4 @@
+import type { EraJourneyStatus } from "@/lib/sound/era-journey";
 import { PENDING_DRIVE_KEY } from "@/lib/inbox/inbox";
 import {
   applyDemoDriveOverrides,
@@ -181,6 +182,7 @@ export interface SessionSnapshot {
   safetyMode: boolean;
   profileId: string;
   profileName: string;
+  eraJourney?: EraJourneyStatus | null;
   meter: MeterReading | null;
   demo: DemoControls;
   auditionKmh: number;
@@ -536,6 +538,7 @@ class DriveSession {
       safetyMode,
       profileId: this.config.profileId,
       profileName: profile.name,
+      eraJourney: this.engine?.getEraJourneyStatus?.() ?? null,
       meter: this.safeMeter(),
       demo: this.demo,
       auditionKmh: this.auditionKmh,

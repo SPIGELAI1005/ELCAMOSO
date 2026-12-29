@@ -55,6 +55,7 @@ export function computeSyntheticLoad(
 export const ESTIMATED_ACCEL_PROFILE_IDS: ReadonlySet<string> = new Set([
   "rocket-car",
   "time-machine",
+  "time-machine-classic",
   "ufo",
 ]);
 

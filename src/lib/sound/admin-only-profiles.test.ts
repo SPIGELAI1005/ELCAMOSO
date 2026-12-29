@@ -3,7 +3,11 @@ import { SOUND_PROFILES, DEFAULT_PROFILE_ID, allProfiles } from "@/lib/sound/pro
 import { FALLBACK_SOUND_PROFILE_ID } from "@/lib/sound/profile-access-config";
 import { findSoundsFromPrompt } from "@/lib/sound/find-sound";
 import { profilesByMood, searchProfiles } from "@/lib/sound/moods";
-import { parseSharedSoundParam, shouldApplySharedSound, soundShareSocialMeta } from "@/lib/drive/sound-share";
+import {
+  parseSharedSoundParam,
+  shouldApplySharedSound,
+  soundShareSocialMeta,
+} from "@/lib/drive/sound-share";
 import { getSitemapPaths, buildSitemapXml } from "@/lib/seo";
 import {
   ADMIN_ONLY_PROFILE_IDS,
@@ -15,17 +19,17 @@ import {
 const CARAVAN = "caravan-carriage";
 
 describe("admin-only sound profiles", () => {
-  it("treats Caravan Carriage as admin-only and keeps the public catalog at the pre-PR size", () => {
+  it("treats Caravan Carriage as admin-only and hides the rights-held recording while preserving the public catalog", () => {
     expect(ADMIN_ONLY_PROFILE_IDS).toContain(CARAVAN);
     expect(isAdminOnlyProfile(CARAVAN)).toBe(true);
     expect(isAdminOnlyProfile("classic-vespa")).toBe(false);
     expect(isAdminOnlyProfile(null)).toBe(false);
     const publicCatalog = visibleProfileList(SOUND_PROFILES, false);
     expect(publicCatalog.some((p) => p.id === CARAVAN)).toBe(false);
-    expect(publicCatalog).toHaveLength(72);
+    expect(publicCatalog).toHaveLength(73);
     expect(visibleProfileList(SOUND_PROFILES, true).some((p) => p.id === CARAVAN)).toBe(true);
     expect(visibleProfileList(SOUND_PROFILES, true)).toHaveLength(SOUND_PROFILES.length);
-    expect(SOUND_PROFILES).toHaveLength(73);
+    expect(SOUND_PROFILES).toHaveLength(74);
   });
 
   it("falls back to the default profile for non-admins and keeps the id for admins", () => {
@@ -40,10 +44,12 @@ describe("admin-only sound profiles", () => {
     expect(findSoundsFromPrompt("fiare vechi", 5, false).some((m) => m.profileId === CARAVAN)).toBe(
       false,
     );
-    expect(findSoundsFromPrompt("caravan carriage", 5, false).some((m) => m.profileId === CARAVAN)).toBe(
-      false,
+    expect(
+      findSoundsFromPrompt("caravan carriage", 5, false).some((m) => m.profileId === CARAVAN),
+    ).toBe(false);
+    expect(findSoundsFromPrompt("fiare vechi", 5, true).some((m) => m.profileId === CARAVAN)).toBe(
+      true,
     );
-    expect(findSoundsFromPrompt("fiare vechi", 5, true).some((m) => m.profileId === CARAVAN)).toBe(true);
     expect(searchProfiles("caravan", "all", false).some((p) => p.id === CARAVAN)).toBe(false);
     expect(searchProfiles("caravan", "all", true).some((p) => p.id === CARAVAN)).toBe(true);
     expect(profilesByMood("all", false).some((p) => p.id === CARAVAN)).toBe(false);

@@ -110,7 +110,8 @@ export type AcousticRendererKind =
   | "physical-machine"
   | "symphony"
   | "world"
-  | "fusion";
+  | "fusion"
+  | "era-journey";
 
 export type AcousticCapability =
   | "virtual-transmission"

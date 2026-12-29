@@ -105,6 +105,7 @@ import {
 import { isSymphonyProfileId, loadSymphonyPackBuffers, SymphonySynth } from "@/lib/symphony";
 import { AdaptiveMusicSynth } from "@/lib/symphony/adaptive";
 import { FusionSynth, isFusionProfileId } from "@/lib/fusion";
+import { ERA_JOURNEY_ID, EraJourneySynth, type EraJourneyStatus } from "@/lib/sound/era-journey";
 import { RetroArcadeSynth, isRetroArcadeProfileId } from "@/lib/sound/retro-arcade";
 /** Non-symphony profiles whose sound is the adaptive music engine (genre via genre-store). */
 const ADAPTIVE_MUSIC_PROFILE_IDS: ReadonlySet<string> = new Set(["deep-bass-pulse"]);
@@ -384,6 +385,8 @@ export class SoundEngine {
   private sleighSong: SleighSong | null = null;
   private jetAirfield: JetAirfield | null = null;
   private fusion: FusionSynth | null = null;
+  private eraJourney: EraJourneySynth | null = null;
+  private routedVoice = false;
   private world: WorldSynth | null = null;
   private retroArcade: RetroArcadeSynth | null = null;
   /** Dev A/B: current engine vs Realism V2. Default v2 for combustion when eligible. */
@@ -581,6 +584,10 @@ export class SoundEngine {
     this.fusion?.setHarmonicResonance(depth, this.now());
   }
 
+  getEraJourneyStatus(): EraJourneyStatus | null {
+    return this.eraJourney?.snapshot() ?? null;
+  }
+
   getWorldDiagnostics() {
     return this.world?.getDiagnostics() ?? null;
   }
@@ -597,6 +604,7 @@ export class SoundEngine {
         this.dynamicDrive,
         this.symphony,
         this.fusion,
+        this.eraJourney,
         this.world,
         this.hybrid,
         this.snowmobile,
@@ -788,7 +796,7 @@ export class SoundEngine {
    */
   private resumeIfUnexpectedlySuspended() {
     const ctx = this.live();
-    if (!ctx || this.intentionalSuspend || ctx.state !== "suspended") return;
+    if (!ctx || this.routedVoice || this.intentionalSuspend || ctx.state !== "suspended") return;
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (now - this.lastResumeAttemptMs < RESUME_RETRY_INTERVAL_MS) return;
     this.lastResumeAttemptMs = now;
@@ -903,6 +911,41 @@ export class SoundEngine {
       });
     }
 
+    this.initialiseGraph(ctx, profile, options, ctx.destination);
+  }
+
+  /** Internal composite voice: shares a parent context, never resumes, closes or outputs directly. */
+  startRoutedVoice(
+    ctx: BaseAudioContext,
+    profile: SoundProfile,
+    destination: AudioNode,
+    seed: number,
+  ) {
+    if (this.ctx) throw new Error("Routed voice already active");
+    this.routedVoice = true;
+    this.ctx = ctx;
+    this.experienceSeed = seed >>> 0;
+    this.volume = 1;
+    try {
+      this.initialiseGraph(ctx, profile, undefined, destination);
+    } catch (error) {
+      this.releaseGraph();
+      throw error;
+    }
+  }
+
+  private initialiseGraph(
+    ctx: BaseAudioContext,
+    profile: SoundProfile,
+    options:
+      | {
+          environmentId?: string | undefined;
+          mix?: LayerMix | undefined;
+          snippets?: SoundSnippet[] | undefined;
+        }
+      | undefined,
+    destination: AudioNode,
+  ) {
     this.environment = getEnvironment(options?.environmentId ?? profile.environmentId);
     this.mix = normalizeMix(options?.mix ?? profile.mix);
 
@@ -914,7 +957,7 @@ export class SoundEngine {
     // Calm cabin is mixed at cabinIn so it follows user volume and peak protect.
     const duck = ctx.createGain();
     duck.gain.value = 1;
-    duck.connect(ctx.destination);
+    duck.connect(destination);
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
@@ -1508,6 +1551,31 @@ export class SoundEngine {
       profile.id === "retro-arcade" ? 10 ** (-0.5 / 20) : 1,
       this.now(),
     );
+    if (profile.id === ERA_JOURNEY_ID && this.cabinIn) {
+      const output = this.cabinIn;
+      this.eraJourney = new EraJourneySynth(ctx, output, (source, destination, era) => {
+        const voice = new SoundEngine();
+        voice.setRealismEngine(this.realismEngine);
+        voice.setAdvancedTransientsEnabled(this.advancedTransientsEnabled);
+        voice.startRoutedVoice(ctx, source, destination, this.experienceSeed + era * 107);
+        // Sample-backed combustion can take a moment to initialise. Other sources are immediate.
+        const ready =
+          source.id === "american-muscle-v8" || source.id === "racing-v10" || source.id === "traby"
+            ? voice.whenSamplesReady()
+            : undefined;
+        return {
+          update(state, time) {
+            voice.setRenderTime(time);
+            voice.update(state);
+          },
+          dispose() {
+            voice.disposeRoutedVoice();
+          },
+          ...(ready ? { ready } : {}),
+        };
+      });
+      return;
+    }
     this.buildRecordedBed(profile);
 
     const busesOk = Boolean(this.body && this.accents && this.beds);
@@ -1666,6 +1734,7 @@ export class SoundEngine {
       // Mark the context only once the flare really plays: drive start often builds the
       // profile twice, and the first synth is disposed before its bank has decoded.
       const startup =
+        !this.routedVoice &&
         !(globalThis as { __ELC_COYOTE_NO_STARTUP?: boolean }).__ELC_COYOTE_NO_STARTUP &&
         this.coyoteStartupCtx !== ctx;
       const requestedId = this.requestedProfile?.id ?? profile.id;
@@ -2322,6 +2391,12 @@ export class SoundEngine {
     this.resumeIfUnexpectedlySuspended();
     this.applyRoadCabin(state.speed);
     const t = this.now();
+    if (this.eraJourney) {
+      this.eraJourney.update(state, t);
+      this.lastLoadScale = mildMasterLoadScale(state.load, state.regen);
+      this.applyUserStageGain(0.12);
+      return;
+    }
     this.updateRecordedBed(state, t);
     if (this.snorts && isHorseSnortProfile(profile.id)) this.snorts.update(state, t);
     if (this.whinnies && isHorseSnortProfile(profile.id)) this.whinnies.update(state, t);
@@ -3171,6 +3246,8 @@ export class SoundEngine {
     this.jetAirfield = null;
     this.fusion?.dispose();
     this.fusion = null;
+    this.eraJourney?.dispose();
+    this.eraJourney = null;
     this.world?.dispose();
     this.world = null;
     this.retroArcade?.dispose();
@@ -3240,12 +3317,28 @@ export class SoundEngine {
     this.hybridLoadController = null;
     if (this.master) this.master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
     await new Promise((r) => setTimeout(r, 380));
+    this.releaseGraph();
+    if (!this.routedVoice && "close" in ctx && typeof ctx.close === "function") await ctx.close();
+  }
+
+  disposeRoutedVoice() {
+    if (!this.routedVoice || !this.ctx) return;
+    this.releaseGraph();
+  }
+
+  private releaseGraph() {
+    if (this.swapTimer) clearTimeout(this.swapTimer);
+    this.swapTimer = null;
+    this.swapping = false;
+    this.hybridLoadController?.abort();
+    this.hybridLoadController = null;
     this.stopSnippetBeds();
     this.snippets = [];
     this.teardownVoices();
     this.live()?.removeEventListener("statechange", this.onStateChange);
     this.gestureResumeCleanup?.();
-    if ("close" in ctx && typeof ctx.close === "function") await ctx.close();
+    this.duck?.disconnect();
+    this.profileBus?.dispose();
     this.ctx = null;
     this.master = null;
     this.duck = null;

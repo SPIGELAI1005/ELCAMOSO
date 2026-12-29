@@ -10,6 +10,7 @@ import { isSymphonyProfileId, SymphonySynth } from "@/lib/symphony";
 import { isWorldProfileId, WorldSynth } from "@/lib/worlds";
 import { PUBLIC_PROFILE_IDS } from "@/lib/sound/profile-experience-config";
 import { getProfile } from "@/lib/sound/profiles";
+import { EraJourneySynth, ERA_JOURNEY_ID } from "@/lib/sound/era-journey";
 import { ImprovedSynth } from "@/lib/sound/realism/improved-synth";
 import {
   allCatalogTuningEntries,
@@ -156,8 +157,27 @@ interface DisposableSynth {
   getDiagnostics?: () => { combustionGain?: number; intakeGain?: number; firingHz?: number };
 }
 
-function buildForProfile(id: string, ctx: BaseAudioContext, profile: ReturnType<typeof getProfile>) {
+function buildForProfile(
+  id: string,
+  ctx: BaseAudioContext,
+  profile: ReturnType<typeof getProfile>,
+) {
   const b = buses();
+  if (id === ERA_JOURNEY_ID) {
+    // Composite layer lifecycle is separately tested with all six actual engine voices.
+    return new EraJourneySynth(ctx, b.body, (source, destination) => {
+      const synth = new ImprovedSynth();
+      expect(
+        synth.build(ctx, source, {
+          body: destination,
+          accents: destination,
+          beds: destination,
+          profile: destination,
+        }),
+      ).toBe(true);
+      return { update: (state, time) => synth.update(state, time), dispose: () => synth.dispose() };
+    });
+  }
   if (isCombustionRealismV2Profile(id)) {
     const synth = new HybridCombustionSynth();
     expect(synth.build(ctx, profile, b), id).toBe(true);
@@ -185,7 +205,7 @@ function buildForProfile(id: string, ctx: BaseAudioContext, profile: ReturnType<
 
 describe("Prompt 07 all-profile finite / lifecycle", () => {
   it("builds, regime-updates, and disposes every public profile with finite params", () => {
-    expect(PUBLIC_PROFILE_IDS).toHaveLength(73);
+    expect(PUBLIC_PROFILE_IDS).toHaveLength(74);
     const failures: string[] = [];
 
     for (const id of PUBLIC_PROFILE_IDS) {
@@ -200,7 +220,9 @@ describe("Prompt 07 all-profile finite / lifecycle", () => {
           if ("getDiagnostics" in synth && typeof synth.getDiagnostics === "function") {
             const d = synth.getDiagnostics();
             if (d && "combustionGain" in d && typeof d.combustionGain === "number") {
-              expect(Number.isFinite(d.combustionGain), `${id}/${regime.name}/combustion`).toBe(true);
+              expect(Number.isFinite(d.combustionGain), `${id}/${regime.name}/combustion`).toBe(
+                true,
+              );
               expect(d.combustionGain, `${id}/${regime.name}`).toBeGreaterThanOrEqual(0);
               // Raised from 2 to 10 to accommodate per-engine outputTrimDb loudness normalization
               // (+17 dB superbike = ~7x linear; max total ~9 at full load with character scaling)
