@@ -232,3 +232,5 @@ production-complete release yet. The hard blockers are:
 - P3 Journey Memories: `src/lib/journey/memories.ts`, `src/routes/journeys.tsx`, `src/lib/journey/memories.test.ts`, `e2e/journey-memories.spec.ts`. Same-ID deduplication, chronological local date, local-only bounded labels/favorites, no recording edits, partial-read protection and retained Replay/Drive Song navigation.
 
 - Global centered Sounds quick selection: `src/components/BrandNav.tsx`, `src/components/HeaderSoundsMenu.tsx`, `e2e/header-sounds.spec.ts`. Preserve categorized search, exact centered position, independent Discover destination, motion safety and accurate bounded catalog preview.
+
+- Canonical Time Machine era change: `src/lib/sound/era-journey.ts`, routed-voice composition in `src/lib/sound/engine.ts`, `src/lib/sound/era-journey.test.ts`, catalog finite checks, `e2e/era-journey.spec.ts`. Canonical and former preview link mapping, prior Classic voice continuity and grants, parent profile identity and guest preview boundaries, sound-backed chronograph, 2× Stop, unchanged source profiles.

@@ -62,6 +62,7 @@ import type { JourneySummary } from "@/lib/journey/types";
 import { DriveModePicker } from "@/components/drive/DriveModePicker";
 import { DriveCockpit } from "@/components/drive/DriveCockpit";
 import { DriveProfileBackdrop } from "@/components/drive/DriveProfileBackdrop";
+import { SignatureDriveSubtitle } from "@/components/drive/SignatureDriveInstrument";
 import { SilentCaptureHud } from "@/components/drive/SilentCaptureHud";
 import { PostSilentCaptureExperience } from "@/components/drive/PostSilentCaptureExperience";
 import { IncompleteJourneyRecovery } from "@/components/drive/IncompleteJourneyRecovery";
@@ -723,6 +724,7 @@ function DriveScreen() {
                 >
                   {selectedExperience.name}
                 </button>
+                <SignatureDriveSubtitle profileId={displayed.id} locale={settings.language} />
                 {displayed.lockedPreview ? (
                   <p
                     data-testid="shared-sound-locked"

@@ -49,6 +49,7 @@ const PROFILE_IDS_WITH_HERO = [
   "heartbeat",
   "rocket-car",
   "time-machine",
+  "time-machine-classic",
   "rain-drive",
   "ocean-drive",
   "wild-west-carriage",
@@ -91,6 +92,7 @@ const HERO_BASE = "/hero/sound-profiles";
  */
 const PROFILE_HERO_SRC_OVERRIDES: Record<string, string> = {
   "fusion-midnight-boost": "/hero/genres/darkrave.png",
+  "time-machine-classic": "/hero/sound-profiles/time-machine.png",
 };
 
 /** Resolve a still for a sound profile, or null when none is curated. */
@@ -210,7 +212,9 @@ export interface HeroOptimizedSources {
  * Map a canonical `/hero/....png` URL to versioned WebP/AVIF siblings.
  * Does not change which file a profile uses; PNG fallback stays at the same URL.
  */
-export function heroOptimizedSources(pngSrc: string | null | undefined): HeroOptimizedSources | null {
+export function heroOptimizedSources(
+  pngSrc: string | null | undefined,
+): HeroOptimizedSources | null {
   if (!pngSrc || !pngSrc.startsWith("/hero/") || !pngSrc.endsWith(".png")) return null;
   if (pngSrc.startsWith("/hero/opt/")) return null;
   const rest = pngSrc.slice("/hero/".length, -".png".length);
@@ -223,4 +227,3 @@ export function heroOptimizedSources(pngSrc: string | null | undefined): HeroOpt
     height: HERO_IMAGE_HEIGHT,
   };
 }
-

@@ -906,6 +906,7 @@ export function allProfiles(): SoundProfile[] {
 }
 
 export function getProfile(id: string | null | undefined): SoundProfile {
+  if (id === "time-machine-eras") id = "time-machine"; // compatibility with previous preview links
   return (
     CUSTOM_PROFILES.find((p) => p.id === id) ??
     SOUND_PROFILES.find((p) => p.id === id) ??

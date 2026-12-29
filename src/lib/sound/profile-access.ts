@@ -65,6 +65,9 @@ export function canDriveWithSoundProfile(
   if (allSoundsFreeAt(now)) return true;
   if (hasAllSoundProfiles) return true;
   if (grantedProfileIds.includes(profile.id)) return true;
+  // Existing Time Machine grants retain access to the prior sound after the canonical upgrade.
+  if (profile.id === "time-machine-classic" && grantedProfileIds.includes("time-machine"))
+    return true;
   return resolveProfileAccess(profile, resolveBase, now) === "free";
 }
 

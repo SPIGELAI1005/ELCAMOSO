@@ -31,6 +31,7 @@ const RENDERER_KINDS: readonly AcousticRendererKind[] = [
   "symphony",
   "world",
   "fusion",
+  "era-journey",
 ];
 
 const CAPABILITIES: readonly AcousticCapability[] = [
@@ -104,8 +105,7 @@ function clampCycle(cycle: AcousticCycleGeometry | undefined): AcousticCycleGeom
       ? cycle.bankRouting
       : "none";
   const cylinders = Math.round(clamp(cycle?.cylinders ?? 0, 0, 16));
-  const cycleDegrees =
-    stroke === "four-stroke" ? 720 : stroke === "two-stroke" ? 360 : 0;
+  const cycleDegrees = stroke === "four-stroke" ? 720 : stroke === "two-stroke" ? 360 : 0;
   return {
     cylinders: stroke === "none" ? 0 : Math.max(0, cylinders),
     stroke,
@@ -131,8 +131,7 @@ function clampLayer(layer: AcousticLayerRecipe): AcousticLayerRecipe {
       onLoad: clamp(layer.gains?.onLoad ?? 0, 0, 2),
       overrun: clamp(layer.gains?.overrun ?? 0, 0, 2),
     },
-    filterLowpassHz:
-      layer.filterLowpassHz == null ? null : clamp(layer.filterLowpassHz, 40, 20000),
+    filterLowpassHz: layer.filterLowpassHz == null ? null : clamp(layer.filterLowpassHz, 40, 20000),
     filterHighpassHz:
       layer.filterHighpassHz == null ? null : clamp(layer.filterHighpassHz, 10, 8000),
     saturation: clamp(layer.saturation ?? 0, 0, 1),
@@ -192,8 +191,7 @@ function clampSampleBank(bank: AcousticSampleBankRecipe | undefined): AcousticSa
   const stretchMin = clamp(bank?.permissibleStretch?.min ?? 0.85, 0.5, 1.5);
   const stretchMax = clamp(bank?.permissibleStretch?.max ?? 1.18, stretchMin, 2);
   return {
-    personalityHint:
-      typeof bank?.personalityHint === "string" ? bank.personalityHint : null,
+    personalityHint: typeof bank?.personalityHint === "string" ? bank.personalityHint : null,
     approvedAssetsPresent: Boolean(bank?.approvedAssetsPresent),
     sourceRpmAnchors: Array.isArray(bank?.sourceRpmAnchors)
       ? bank!.sourceRpmAnchors.map((r) => clamp(r, 0, 20000)).slice(0, 32)
@@ -225,9 +223,7 @@ function clampHeadroom(h: AcousticHeadroomRecipe | undefined): AcousticHeadroomR
     userVolumeMin: clamp(h?.userVolumeMin ?? 0, 0, 1),
     userVolumeMax: clamp(h?.userVolumeMax ?? 1, 0, 1),
     antiHarshnessHighShelfHz:
-      h?.antiHarshnessHighShelfHz == null
-        ? null
-        : clamp(h.antiHarshnessHighShelfHz, 1000, 16000),
+      h?.antiHarshnessHighShelfHz == null ? null : clamp(h.antiHarshnessHighShelfHz, 1000, 16000),
     antiHarshnessGainDb: clamp(h?.antiHarshnessGainDb ?? 0, -12, 0),
   };
 }
@@ -287,7 +283,9 @@ function clampRecipe(recipe: AcousticRecipe | undefined, profileId: string): Aco
     capabilities: Array.from(new Set(safeCapabilities)).sort(),
     inheritance: {
       familyDefaultsId:
-        typeof familyDefaultsId === "string" ? familyDefaultsId : fallback.inheritance.familyDefaultsId,
+        typeof familyDefaultsId === "string"
+          ? familyDefaultsId
+          : fallback.inheritance.familyDefaultsId,
       overrides: Array.isArray(src.inheritance?.overrides)
         ? src.inheritance!.overrides.filter((o): o is string => typeof o === "string").slice(0, 200)
         : fallback.inheritance.overrides,
@@ -403,9 +401,7 @@ export function validateAcousticProfileSpec(spec: AcousticProfileSpec): Acoustic
         maxEventVoices: 2,
       },
     ),
-    loudness: clampLoudness(
-      spec.loudness ?? { profileTrim: 1, maxGainCeiling: 0.85 },
-    ),
+    loudness: clampLoudness(spec.loudness ?? { profileTrim: 1, maxGainCeiling: 0.85 }),
     sampleBank: {
       personalityHint:
         typeof spec.sampleBank?.personalityHint === "string"

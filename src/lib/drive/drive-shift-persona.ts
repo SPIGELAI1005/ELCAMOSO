@@ -689,7 +689,11 @@ export function resolveDriveShiftPersona(
       ladderCount: count,
     };
   }
-  return BY_PROFILE[profile.id] ?? BY_CATEGORY[profile.category] ?? CONTINUOUS_FALLBACK;
+  return (
+    BY_PROFILE[profile.id === "time-machine-classic" ? "time-machine" : profile.id] ??
+    BY_CATEGORY[profile.category] ??
+    CONTINUOUS_FALLBACK
+  );
 }
 
 /** 0 = idle/N, 1..count = active stage from motion energy. */

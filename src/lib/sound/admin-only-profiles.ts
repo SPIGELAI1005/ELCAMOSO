@@ -34,6 +34,7 @@ export function resolveVisibleProfileId(
   fallback: string = FALLBACK_SOUND_PROFILE_ID,
 ): string {
   if (!id) return fallback;
+  if (id === "time-machine-eras") return "time-machine";
   if (isAdminOnlyProfile(id) && !isAdmin) return fallback;
   return id;
 }

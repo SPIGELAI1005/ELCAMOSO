@@ -28,7 +28,8 @@ const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** Returns a known, shareable profile id, or undefined. */
 export function parseSharedSoundParam(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
-  const id = raw.trim().toLowerCase();
+  const normalized = raw.trim().toLowerCase();
+  const id = normalized === "time-machine-eras" ? "time-machine" : normalized;
   if (!ID_RE.test(id)) return undefined;
   return SOUND_PROFILES.some((p) => p.id === id) ? id : undefined;
 }

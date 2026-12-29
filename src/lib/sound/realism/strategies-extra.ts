@@ -984,7 +984,7 @@ export const EXPANSION_STRATEGIES: ProfileStrategy[] = [
     },
   },
   {
-    id: "time-machine",
+    id: "time-machine-classic",
     build(ctx, buses) {
       return [
         createTimeMachineLayer(ctx, {
