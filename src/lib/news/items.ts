@@ -243,6 +243,24 @@ export const NEWS_ITEMS: NewsItem[] = [
     text: "Tesla's Christmas update is lovely, but I felt Santa deserved more torque. So ELCAMOSO has Santa V8 Sleigh: a sleigh with a muscle V8 under the hood and bright Christmas jingle bells. The reindeer have been demoted to passengers.",
     image: "/news/christmas-2026/02-alt-santa-v8-sleigh.png",
   },
+  {
+    id: "new-year-time-machine-2026",
+    publishAt: "2026-12-31T17:32:00+01:00",
+    text: "Silvester, and I'm jumping from 2026 into 2027 before midnight. Time Machine in ELCAMOSO takes me from a Romanian carriage in 1700 through a two-stroke classic, a V8, a V10 and a rocket car, all the way to a UFO. Tesla drivers, the fireworks can catch up.",
+    image: "/news/new-year-2027/01-2026-12-31-time-machine.png",
+  },
+  {
+    id: "new-year-zen-drive-2027",
+    publishAt: "2027-01-01T17:32:00+01:00",
+    text: "Happy New Year. My first drive of 2027 gets a quiet reset. Zen Drive in ELCAMOSO: soft wind, a breath-like resonance and rare chimes, calming even at speed. Tesla drivers, if the fireworks kept you up, this is the gentle way into the new year.",
+    image: "/news/new-year-2027/02-2027-01-01-zen-drive.png",
+  },
+  {
+    id: "new-year-racing-v10-2027",
+    publishAt: "2027-01-02T17:32:00+01:00",
+    text: "New Year resolutions usually last until the first cold morning. Mine is simpler: make the everyday drive more fun. Racing V10 in ELCAMOSO is tight, urgent and metallic, climbs fast and reacts the instant I ask. Tesla and Cybertruck drivers, this is my kind of resolution.",
+    image: "/news/new-year-2027/03-2027-01-02-racing-v10.png",
+  },
 ];
 
 /** Items already published at `now`, newest first. */
