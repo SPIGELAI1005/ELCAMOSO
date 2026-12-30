@@ -123,7 +123,9 @@ describe("news items", () => {
     expect(before.some((i) => i.id === "new-year-time-machine-2026")).toBe(false);
     const after = getVisibleNewsItems(Date.parse("2026-12-31T17:32:00+01:00"));
     expect(after[0]?.id).toBe("new-year-time-machine-2026");
-    expect(after[0]?.text).toBe("Silvester, and I'm jumping from 2026 into 2027 before midnight. Time Machine in ELCAMOSO takes me from a Romanian carriage in 1700 through a two-stroke classic, a V8, a V10 and a rocket car, all the way to a UFO. Tesla drivers, the fireworks can catch up.");
+    expect(after[0]?.text).toBe(
+      "Silvester, and I'm jumping from 2026 into 2027 before midnight. Time Machine in ELCAMOSO takes me from a Romanian carriage in 1700 through a two-stroke classic, a V8, a V10 and a rocket car, all the way to a UFO. Tesla drivers, the fireworks can catch up.",
+    );
     expect(after[0]?.image).toBe("/news/new-year-2027/01-2026-12-31-time-machine.png");
   });
   it("keeps new-year-zen-drive-2027 hidden until its X publish time", () => {
@@ -131,7 +133,9 @@ describe("news items", () => {
     expect(before.some((i) => i.id === "new-year-zen-drive-2027")).toBe(false);
     const after = getVisibleNewsItems(Date.parse("2027-01-01T17:32:00+01:00"));
     expect(after[0]?.id).toBe("new-year-zen-drive-2027");
-    expect(after[0]?.text).toBe("Happy New Year. My first drive of 2027 gets a quiet reset. Zen Drive in ELCAMOSO: soft wind, a breath-like resonance and rare chimes, calming even at speed. Tesla drivers, if the fireworks kept you up, this is the gentle way into the new year.");
+    expect(after[0]?.text).toBe(
+      "Happy New Year. My first drive of 2027 gets a quiet reset. Zen Drive in ELCAMOSO: soft wind, a breath-like resonance and rare chimes, calming even at speed. Tesla drivers, if the fireworks kept you up, this is the gentle way into the new year.",
+    );
     expect(after[0]?.image).toBe("/news/new-year-2027/02-2027-01-01-zen-drive.png");
   });
   it("keeps new-year-racing-v10-2027 hidden until its X publish time", () => {
@@ -139,7 +143,9 @@ describe("news items", () => {
     expect(before.some((i) => i.id === "new-year-racing-v10-2027")).toBe(false);
     const after = getVisibleNewsItems(Date.parse("2027-01-02T17:32:00+01:00"));
     expect(after[0]?.id).toBe("new-year-racing-v10-2027");
-    expect(after[0]?.text).toBe("New Year resolutions usually last until the first cold morning. Mine is simpler: make the everyday drive more fun. Racing V10 in ELCAMOSO is tight, urgent and metallic, climbs fast and reacts the instant I ask. Tesla and Cybertruck drivers, this is my kind of resolution.");
+    expect(after[0]?.text).toBe(
+      "New Year resolutions usually last until the first cold morning. Mine is simpler: make the everyday drive more fun. Racing V10 in ELCAMOSO is tight, urgent and metallic, climbs fast and reacts the instant I ask. Tesla and Cybertruck drivers, this is my kind of resolution.",
+    );
     expect(after[0]?.image).toBe("/news/new-year-2027/03-2027-01-02-racing-v10.png");
   });
 });
